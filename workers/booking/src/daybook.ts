@@ -90,7 +90,7 @@ function serviceLabelEs(raw: string): string {
 
 /** A first call is free; a paid session is paid or still waiting for it. */
 function paymentLabel(service: string, paid: boolean): string {
-  if (service === SERVICE_LABEL.es['first-call']) return 'gratis';
+  if (service === SERVICE_LABEL.es['first-call'] || service === SERVICE_LABEL.es['signing-session']) return 'gratis';
   return paid ? 'pagada' : 'sin pagar';
 }
 

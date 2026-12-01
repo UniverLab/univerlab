@@ -36,6 +36,7 @@ const copy = JSON.stringify({
   form: b.form,
   errors: b.errors,
   success: b.success,
+  signing: { title: b.signingTitle, intro: b.signingIntro, successWhen: b.signingSuccessWhen },
 }).replace(/</g, '\\u003c');
 const [headPre, headPost] = w.head.split(w.headEm);
 const proof = w.proof.items.map((id) => ({

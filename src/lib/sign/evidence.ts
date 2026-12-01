@@ -33,6 +33,12 @@ export interface SigningRequest {
    *  empty. */
   signerIp: string;
   signerUserAgent: string;
+  /** SHA-256 of the booking capability for the optional signing session.
+   *  Only the hash is stored, never the raw token. Old sidecars predate it
+   *  and read as null: no booking was ever offered for them. */
+  bookingTokenHash: string | null;
+  /** ISO start of the booked signing session, once the signer books it. */
+  bookedAt: string | null;
   status: 'pending' | 'signed' | 'expired' | 'revoked';
   /** ISO time the signature was completed, once signed. */
   signedAt: string | null;

@@ -31,6 +31,7 @@ interface OwnerStrings {
   daysLeft: string;
   openVerify: string;
   downloadOriginal: string;
+  bookedSession: string;
 }
 
 interface OwnerRequest {
@@ -44,6 +45,7 @@ interface OwnerRequest {
   status?: 'pending' | 'signed' | 'expired' | 'revoked';
   signedAt?: string | null;
   signedHash: string | null;
+  bookedAt?: string | null;
 }
 
 /** Milliseconds of signing time in the 30-day window. */
@@ -100,6 +102,10 @@ export function initOwnerPage(s: OwnerStrings): void {
 
   const isoDay = (iso: string | null | undefined): string =>
     typeof iso === 'string' && iso.length >= 10 ? iso.slice(0, 10) : '';
+
+  /** The booked session start as `YYYY-MM-DD HH:MM`; the raw ISO otherwise. */
+  const isoHour = (iso: string | null | undefined): string =>
+    typeof iso === 'string' && iso.length >= 16 ? `${iso.slice(0, 10)} ${iso.slice(11, 16)}` : (iso ?? '');
 
   const fail = (e: unknown): void => {
     if (error) {
@@ -187,6 +193,11 @@ export function initOwnerPage(s: OwnerStrings): void {
     } else if (display === 'pending') {
       sub.textContent = s.daysLeft.replace('{n}', String(daysLeft(r)));
       tdState.append(sub);
+    }
+    if (r.bookedAt) {
+      const booked = document.createElement('small');
+      booked.textContent = s.bookedSession.replace('{date}', isoHour(r.bookedAt));
+      tdState.append(booked);
     }
 
     const tdActions = document.createElement('td');

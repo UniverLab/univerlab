@@ -19,5 +19,10 @@ export interface Env {
   GOOGLE_REFRESH_TOKEN?: string;
   WORKBENCH_CALENDAR_ID?: string;
   BOOKING_CONFIG?: string;
+  /** Origin of the site Pages that own the signing requests, used to check
+   *  a signing-session capability before quoting and reserving it. */
+  SIGN_PAGES_ORIGIN?: string;
+  /** Shared secret with Pages, used only to confirm a reserved session. */
+  SIGN_BOOKING_SECRET?: string;
   BOOKING_DIGEST_CONFIG?: string;
 }

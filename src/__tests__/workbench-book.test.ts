@@ -12,6 +12,7 @@ import {
   fetchSlots,
   formatBookedWhen,
   groupSlotsByDay,
+  parseSigningParams,
   postBooking,
   reasonMessage,
   validateBooking,
@@ -84,6 +85,17 @@ describe('workbench-book copy', () => {
     expect(en.book.intro).toContain('only books the free first call');
     expect(es.book.intro).toContain('solo agenda la primera llamada gratis');
   });
+
+  it('both languages carry the signing-session copy with its 30-minute session', () => {
+    expect(en.book.signingTitle).toBe('Book your signing session.');
+    expect(es.book.signingTitle).toBe('Agenda tu sesión de firma.');
+    for (const b of [en.book, es.book]) {
+      expect(b.signingIntro).toContain('30');
+      expect(b.signingSuccessWhen).toContain('30');
+      expect(b.signingSuccessWhen).toContain('{date}');
+    }
+    expect(en.book.signingIntro).not.toBe(es.book.signingIntro);
+  });
 });
 
 describe('workbench-book view', () => {
@@ -132,6 +144,12 @@ describe('workbench-book view', () => {
     expect(VIEW).toContain('id="book-i18n"');
     expect(VIEW).toContain('bindBookForm(document)');
     expect(VIEW).toContain("import { bindBookForm } from '../lib/book-client'");
+  });
+
+  it('the booking island carries the signing-session copy', () => {
+    expect(VIEW).toContain(
+      'signing: { title: b.signingTitle, intro: b.signingIntro, successWhen: b.signingSuccessWhen }',
+    );
   });
 
   it('the service address and site key are build configuration with local defaults', () => {
@@ -228,6 +246,47 @@ describe('workbench-book slots', () => {
     expect(when).toContain('Colombia time');
     const local = formatBookedWhen(SLOTS[0], 'en', 'America/Bogota', '{time} Colombia time');
     expect(local).not.toContain('Colombia time');
+  });
+});
+
+describe('workbench-book signing capability', () => {
+  const ID = 'a1b2c3d4e5f60718293a4b5c6d7e8f90';
+  const CAP = { id: ID, token: 'booking-capability-token' };
+
+  it('reads a signing capability from the query string', () => {
+    expect(parseSigningParams(`?signing=${ID}&key=${CAP.token}`)).toEqual(CAP);
+    expect(parseSigningParams('')).toBeNull();
+    expect(parseSigningParams('?signing=short&key=x')).toBeNull();
+    expect(parseSigningParams(`?signing=${ID}`)).toBeNull();
+    expect(parseSigningParams(`?signing=${ID}&key=short`)).toBeNull();
+  });
+
+  it('sends the capability on slot reads and bookings, and never without it', async () => {
+    const seen: string[] = [];
+    const bodies: string[] = [];
+    const stub = (async (input: unknown, init?: { body?: unknown }) => {
+      seen.push(String(input));
+      if (init?.body) bodies.push(String(init.body));
+      return { ok: true, json: async () => ({ ok: true, slot: 's', meet: 'm', slots: [] }) };
+    }) as unknown as typeof fetch;
+    await fetchSlots('https://x.test', stub, CAP);
+    expect(seen[0]).toBe(`https://x.test/slots?signing=${ID}&key=${CAP.token}`);
+    await fetchSlots('https://x.test', stub);
+    expect(seen[1]).toBe('https://x.test/slots');
+    await postBooking(
+      'https://x.test',
+      { name: 'n', email: 'a@e.com', lang: 'en', note: '', slot: 's', turnstileToken: 't', signing: CAP },
+      stub,
+    );
+    expect(JSON.parse(bodies[0])).toEqual(
+      expect.objectContaining({ signing: CAP }),
+    );
+    await postBooking(
+      'https://x.test',
+      { name: 'n', email: 'a@e.com', lang: 'en', note: '', slot: 's', turnstileToken: 't' },
+      stub,
+    );
+    expect(JSON.parse(bodies[1])).not.toHaveProperty('signing');
   });
 });
 
@@ -484,5 +543,129 @@ describe('workbench-book entry points', () => {
     }
     expect(en.workbench.altCta.length).toBeGreaterThan(0);
     expect(es.workbench.altCta.length).toBeGreaterThan(0);
+  });
+});
+
+describe('workbench-book signing mode', () => {
+  const ID = 'a1b2c3d4e5f60718293a4b5c6d7e8f90';
+  const TOKEN = 'booking-capability-token';
+  const SLOTS = ['2026-11-20T15:00:00.000Z', '2026-11-21T15:00:00.000Z'];
+
+  const flush = async (): Promise<void> => {
+    await new Promise((r) => setTimeout(r, 0));
+    await new Promise((r) => setTimeout(r, 0));
+  };
+
+  const skeleton = (signingCopy: unknown): HTMLDivElement => {
+    const island = JSON.stringify({
+      loading: en.book.loading,
+      empty: en.book.empty,
+      tzLine: en.book.tzLine,
+      colombiaSuffix: en.book.colombiaSuffix,
+      pickDay: en.book.pickDay,
+      prevMonth: en.book.prevMonth,
+      nextMonth: en.book.nextMonth,
+      dayFull: en.book.dayFull,
+      noTimes: en.book.noTimes,
+      chosenDay: en.book.chosenDay,
+      form: en.book.form,
+      errors: en.book.errors,
+      success: en.book.success,
+      signing: signingCopy,
+    });
+    const root = document.createElement('div');
+    root.innerHTML =
+      '<header class="book-hero"><h2>Start with a free call.</h2><p class="book-intro">Free intro.</p></header>' +
+      '<form id="book-form" hidden data-api="https://x.test" data-lang="en" novalidate>' +
+      '<p id="book-status" role="status"></p>' +
+      '<fieldset id="book-slots"><legend>slots</legend><div id="book-cal"></div><div id="book-day-times"></div><p id="book-slot-err" hidden></p></fieldset>' +
+      '<div><label for="book-name">n</label><input id="book-name" name="name" type="text" /><p id="book-name-err" hidden></p></div>' +
+      '<div><label for="book-email">e</label><input id="book-email" name="email" type="email" /><p id="book-email-err" hidden></p></div>' +
+      '<div><label for="book-note">t</label><textarea id="book-note" name="note"></textarea><p id="book-note-err" hidden></p></div>' +
+      '<div class="cf-turnstile" data-sitekey="test"></div>' +
+      '<button type="submit">Book</button>' +
+      '</form>' +
+      '<div id="book-success" hidden><h2 id="book-success-title">T</h2><p id="book-success-when"></p><p id="book-success-meet"></p><p id="book-success-invite"></p></div>' +
+      `<script type="application/json" id="book-i18n">${island}</script>`;
+    document.body.appendChild(root);
+    return root;
+  };
+
+  const stubFetch = (validate: { ok: boolean; body: unknown }): typeof fetch =>
+    (async (input: unknown) => {
+      const url = String(input);
+      if (url.includes('/slots')) {
+        expect(url).toContain(`signing=${ID}`);
+        expect(url).toContain(`key=${TOKEN}`);
+        return { ok: true, json: async () => ({ ok: true, slots: SLOTS }) };
+      }
+      if (url.startsWith('/api/sign-booking')) {
+        expect(url).toContain(`id=${ID}`);
+        expect(url).toContain(`token=${TOKEN}`);
+        return { ok: validate.ok, json: async () => validate.body };
+      }
+      throw new Error(`unexpected fetch ${url}`);
+    }) as typeof fetch;
+
+  beforeEach(() => {
+    window.history.replaceState({}, '', `/workbench?signing=${ID}&key=${TOKEN}`);
+  });
+
+  afterEach(() => {
+    document.body.innerHTML = '';
+    document.getElementById('cf-turnstile-api')?.remove();
+    window.history.replaceState({}, '', '/workbench');
+  });
+
+  it('prefills and locks the signer identity and swaps the signing copy', async () => {
+    const realFetch = globalThis.fetch;
+    (globalThis as { fetch?: typeof fetch }).fetch = stubFetch({
+      ok: true,
+      body: { ok: true, signerName: 'María López', signerEmail: 'maria@example.com', lang: 'en', title: 'Doc' },
+    });
+    try {
+      const root = skeleton({ title: 'Book your signing session.', intro: 'Signing intro.', successWhen: 'When {date}.' });
+      bindBookForm(root);
+      await flush();
+      await flush();
+      const name = root.querySelector('#book-name') as HTMLInputElement;
+      const email = root.querySelector('#book-email') as HTMLInputElement;
+      expect(name.value).toBe('María López');
+      expect(email.value).toBe('maria@example.com');
+      expect(name.disabled).toBe(true);
+      expect(email.disabled).toBe(true);
+      expect(root.querySelector('.book-hero h2')?.textContent).toBe('Book your signing session.');
+      expect(root.querySelector('.book-hero .book-intro')?.textContent).toBe('Signing intro.');
+      // The capability-gated slots loaded: the calendar is painted.
+      expect(root.querySelector('.book-cal-grid')).not.toBe(null);
+      expect(root.querySelector('#book-form')?.hasAttribute('hidden')).toBe(false);
+    } finally {
+      (globalThis as { fetch?: typeof fetch }).fetch = realFetch;
+    }
+  });
+
+  it('a dead signing link shows the invalid message and loads no slots', async () => {
+    const realFetch = globalThis.fetch;
+    let slotsHit = 0;
+    (globalThis as { fetch?: typeof fetch }).fetch = (async (input: unknown) => {
+      const url = String(input);
+      if (url.startsWith('/api/sign-booking')) {
+        return { ok: false, json: async () => ({ ok: false, error: 'signed' }) };
+      }
+      if (url.includes('/slots')) slotsHit += 1;
+      throw new Error(`unexpected fetch ${url}`);
+    }) as typeof fetch;
+    try {
+      const root = skeleton({ title: 'T', intro: 'I', successWhen: 'W {date}.' });
+      bindBookForm(root);
+      await flush();
+      await flush();
+      expect(root.querySelector('#book-status')?.textContent).toBe(en.book.errors.invalid);
+      expect(slotsHit).toBe(0);
+      expect(root.querySelector('#book-form')?.hasAttribute('hidden')).toBe(true);
+      expect(root.querySelector('.book-cal-grid')).toBe(null);
+    } finally {
+      (globalThis as { fetch?: typeof fetch }).fetch = realFetch;
+    }
   });
 });

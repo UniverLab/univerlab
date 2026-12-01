@@ -7,6 +7,7 @@
 export interface SignMailStrings {
   mailInviteSubject: string;
   mailInviteBody: string;
+  mailInviteBooking: string;
   mailSignedSubject: string;
   mailSignedBody: string;
   mailOwnerSignedSubject: string;
@@ -35,13 +36,18 @@ const fill = (t: string, vars: Record<string, string>): string => {
 };
 
 // `lang` selects which language dictionary the caller passes; the strings
-// carry the language, so the builder itself needs no branch.
-export function inviteMail(s: SignMailStrings, opts: { to: string; signerName: string; title: string; link: string; lang: 'en' | 'es' }): InviteMail {
+// carry the language, so the builder itself needs no branch. Without
+// `bookingLink` the text is byte-for-byte the legacy invitation.
+export function inviteMail(
+  s: SignMailStrings,
+  opts: { to: string; signerName: string; title: string; link: string; lang: 'en' | 'es'; bookingLink?: string },
+): InviteMail {
   void opts.lang;
+  const text = fill(s.mailInviteBody, { name: opts.signerName, title: opts.title, link: opts.link });
   return {
     to: opts.to,
     subject: fill(s.mailInviteSubject, { title: opts.title }),
-    text: fill(s.mailInviteBody, { name: opts.signerName, title: opts.title, link: opts.link }),
+    text: opts.bookingLink ? `${text}\n\n${fill(s.mailInviteBooking, { bookingLink: opts.bookingLink })}` : text,
   };
 }
 

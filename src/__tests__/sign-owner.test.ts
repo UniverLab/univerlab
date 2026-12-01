@@ -28,6 +28,7 @@ const STRINGS = {
   daysLeft: '{n} days left',
   openVerify: 'Verify',
   downloadOriginal: 'Original',
+  bookedSession: 'Session: {date}',
 };
 
 const NOW_ISO = new Date().toISOString();
@@ -140,6 +141,24 @@ describe('initOwnerPage list', () => {
     expect(w.list.textContent).toContain('Audit A');
     pendingChip.dispatchEvent(new Event('click', { bubbles: true }));
     expect(w.list.querySelectorAll('tr')).toHaveLength(4);
+  });
+
+  it('shows the booked session time on the request', async () => {
+    const w = mount();
+    const booked = {
+      ...ROWS[0],
+      bookedAt: '2026-11-19T15:00:00.000Z',
+    };
+    (globalThis as Record<string, unknown>)['fetch'] = jest.fn().mockResolvedValue(
+      okJson({ ok: true, requests: [booked, ROWS[1]] }),
+    );
+    initOwnerPage(STRINGS);
+    await flush();
+    const trs = w.list.querySelectorAll('tr');
+    expect(trs).toHaveLength(2);
+    expect(trs[0].textContent).toContain('Session: 2026-11-19 15:00');
+    expect(trs[0].textContent).toContain('Pending');
+    expect(trs[1].textContent).not.toContain('Session:');
   });
 
   it('treats an aged-out pending request as expired', async () => {

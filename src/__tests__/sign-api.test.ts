@@ -8,12 +8,14 @@
  */
 import { PDFDocument, PDFPage } from 'pdf-lib';
 import {
+  handleConfirmSignBooking,
   handleCreateRequest,
   handleListRequests,
   handleResendRequest,
   handleRevokeRequest,
   handleSignComplete,
   handleSignFile,
+  handleValidateSignBooking,
   type SignDeps,
   type SignEnv,
 } from '../lib/sign/handlers';
@@ -91,6 +93,7 @@ function envOf(bucket: SignBucket, fetchImpl: FetchImpl, extra: Partial<SignEnv>
     RESEND_API_KEY: 'test-key',
     SIGN_NOTIFY_URL: 'https://hooks.test/internal/signed',
     SIGN_NOTIFY_SECRET: 's3cret',
+    SIGN_BOOKING_SECRET: 'booking-secret',
     ...extra,
   };
 }
@@ -141,7 +144,7 @@ async function createOk(
   fetchImpl: FetchImpl,
   over: Record<string, string> = {},
   pdf?: Uint8Array,
-): Promise<{ id: string; link: string; hash: string }> {
+): Promise<{ id: string; link: string; hash: string; bookingLink?: string }> {
   const bytes = pdf ?? (await mintPdf());
   const res = await handleCreateRequest(
     post('/api/sign-request', createForm(bytes, over), 'owner-jwt'),
@@ -149,10 +152,20 @@ async function createOk(
     depsOf(fetchImpl),
   );
   expect(res.status).toBe(200);
-  const body = (await res.json()) as { ok: boolean; id: string; link: string };
+  const body = (await res.json()) as { ok: boolean; id: string; link: string; bookingLink?: string };
   expect(body.ok).toBe(true);
-  return { id: body.id, link: body.link, hash: await sha256Hex(bytes) };
+  return { id: body.id, link: body.link, hash: await sha256Hex(bytes), bookingLink: body.bookingLink };
 }
+
+const sidecarOf = (bucket: SignBucket & { files: Map<string, Uint8Array> }, id: string): Record<string, unknown> =>
+  JSON.parse(Buffer.from(bucket.files.get(`requests/${id}.json`)!).toString('utf8')) as Record<string, unknown>;
+
+/** Every invitation mail text sent so far, in send order. */
+const inviteTexts = (calls: SeenCall[]): string[] =>
+  calls
+    .filter((c) => c.url === 'https://api.resend.com/emails')
+    .map((c) => (JSON.parse(String(c.init!.body)) as { text: string }).text)
+    .filter((t) => t.includes('asks you to sign') || t.includes('te pide firmar'));
 
 describe('handleCreateRequest', () => {
   it('refuses anonymous callers', async () => {
@@ -821,6 +834,8 @@ describe('revoked requests in lists and pages', () => {
         lang: 'en',
         signerIp: '',
         signerUserAgent: '',
+        bookingTokenHash: null,
+        bookedAt: null,
         status: 'revoked',
         signedAt: null,
         signedHash: null,
@@ -846,6 +861,8 @@ describe('revoked requests in lists and pages', () => {
         lang: 'en',
         signerIp: '',
         signerUserAgent: '',
+        bookingTokenHash: null,
+        bookedAt: null,
         status: 'revoked',
         signedAt: null,
         signedHash: null,
@@ -855,5 +872,227 @@ describe('revoked requests in lists and pages', () => {
     );
     expect(html).toContain('Revoked: no signature');
     expect(html).not.toContain('Waiting for signature');
+  });
+});
+
+describe('signing-session invite option', () => {
+  it('without the option the invite is byte-for-byte the legacy mail', async () => {
+    const bucket = makeBucket();
+    const { calls, fetch } = makeFetch();
+    const { id, link, bookingLink } = await createOk(bucket, fetch);
+    expect(bookingLink).toBeUndefined();
+    const texts = inviteTexts(calls);
+    expect(texts).toHaveLength(1);
+    expect(texts[0]).toBe(
+      `Hello María López:\n\nThe lab asks you to sign "Service order 7".\nOpen this link to read the document and sign it: ${link}\n\nThe link expires after 30 days and works once.\n— UniverLab · https://univerlab.org`,
+    );
+    expect(texts[0]).not.toContain('workbench?signing=');
+    const sidecar = sidecarOf(bucket, id);
+    expect(sidecar['bookingTokenHash']).toBeNull();
+    expect(sidecar['bookedAt']).toBeNull();
+    expect(sidecar).not.toHaveProperty('bookingToken');
+    // The owner list carries no booked time either.
+    const list = await handleListRequests(
+      new Request('https://univerlab.org/api/sign-request', { headers: { 'Cf-Access-Jwt-Assertion': 'owner-jwt' } }),
+      envOf(bucket, fetch),
+      depsOf(fetch),
+    );
+    const listed = (await list.json()) as { requests: { id: string; bookedAt: unknown }[] };
+    expect(listed.requests.find((r) => r.id === id)?.bookedAt).toBeNull();
+  });
+
+  it('with the option the invite carries the localized booking link and only a hash is stored', async () => {
+    const bucket = makeBucket();
+    const { calls, fetch } = makeFetch();
+    const { id, bookingLink } = await createOk(bucket, fetch, { bookSession: '1' });
+    expect(bookingLink).toMatch(new RegExp(`^https://univerlab\\.org/workbench\\?signing=${id}&key=[0-9a-f]{32}#first-call$`));
+    const token = new URL(bookingLink!).searchParams.get('key')!;
+    const texts = inviteTexts(calls);
+    expect(texts).toHaveLength(1);
+    expect(texts[0]).toContain(
+      `If you prefer to sign together, book a free 30-minute signing session here: ${bookingLink}`,
+    );
+    const sidecar = sidecarOf(bucket, id);
+    expect(sidecar['bookingTokenHash']).toMatch(/^[0-9a-f]{64}$/);
+    expect(sidecar['bookingTokenHash']).not.toContain(token);
+    expect(sidecar).not.toHaveProperty('bookingToken');
+    expect(sidecar['bookedAt']).toBeNull();
+  });
+
+  it('with the option the Spanish invite carries the localized booking link', async () => {
+    const bucket = makeBucket();
+    const { calls, fetch } = makeFetch();
+    const { id, bookingLink } = await createOk(bucket, fetch, { bookSession: '1', lang: 'es' });
+    expect(bookingLink).toMatch(
+      new RegExp(`^https://univerlab\\.org/es/workbench\\?signing=${id}&key=[0-9a-f]{32}#primera-llamada$`),
+    );
+    const texts = inviteTexts(calls);
+    expect(texts).toHaveLength(1);
+    expect(texts[0]).toContain(
+      `Si prefieres firmar en compañía, agenda aquí tu sesión de firma gratuita de 30 minutos: ${bookingLink}`,
+    );
+  });
+
+  it('the resend rotates the capability while pending and drops the link once booked', async () => {
+    const bucket = makeBucket();
+    const { calls, fetch } = makeFetch();
+    const env = envOf(bucket, fetch);
+    const deps = depsOf(fetch);
+    const first = await createOk(bucket, fetch, { bookSession: '1' });
+    const firstToken = new URL(first.bookingLink!).searchParams.get('key')!;
+    const resend = (id: string) => post('/api/sign-resend', JSON.stringify({ id }), 'owner-jwt', true);
+    const res = await handleResendRequest(resend(first.id), env, deps);
+    expect(res.status).toBe(200);
+    const secondLink = ((await res.json()) as { bookingLink?: string }).bookingLink!;
+    expect(secondLink).toMatch(/workbench\?signing=/);
+    expect(secondLink).not.toBe(first.bookingLink);
+    const secondToken = new URL(secondLink).searchParams.get('key')!;
+    // The rotated link validates; the old mailed link is dead.
+    const validate = (token: string) =>
+      handleValidateSignBooking(
+        new Request(`https://univerlab.org/api/sign-booking?id=${first.id}&token=${token}`),
+        env,
+        deps,
+      );
+    expect((await validate(firstToken)).status).toBe(404);
+    expect((await validate(secondToken)).status).toBe(200);
+    // Without the option the resend stays link-free.
+    const plain = await createOk(bucket, fetch);
+    const plainRes = await handleResendRequest(resend(plain.id), env, deps);
+    expect(plainRes.status).toBe(200);
+    expect(((await plainRes.json()) as { bookingLink?: string }).bookingLink).toBeUndefined();
+    expect(inviteTexts(calls).pop()).not.toContain('workbench?signing=');
+  });
+});
+
+describe('sign-booking capability', () => {
+  const validate = (env: SignEnv, deps: SignDeps, id: string, token: string) =>
+    handleValidateSignBooking(new Request(`https://univerlab.org/api/sign-booking?id=${id}&token=${token}`), env, deps);
+  const confirm = (env: SignEnv, deps: SignDeps, id: string, token: string, start: string) =>
+    handleConfirmSignBooking(
+      post('/api/sign-booking', JSON.stringify({ id, token, start }), undefined, true, {
+        Authorization: 'Bearer booking-secret',
+      }),
+      env,
+      deps,
+    );
+
+  it('validates the capability and confirms the exact start, shown on the owner list', async () => {
+    const bucket = makeBucket();
+    const { fetch } = makeFetch();
+    const env = envOf(bucket, fetch);
+    const deps = depsOf(fetch);
+    const { id, bookingLink } = await createOk(bucket, fetch, { bookSession: '1' });
+    const token = new URL(bookingLink!).searchParams.get('key')!;
+    const ok = await validate(env, deps, id, token);
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toEqual({
+      ok: true,
+      id,
+      signerName: 'María López',
+      signerEmail: SIGNER,
+      lang: 'en',
+      title: TITLE,
+    });
+    const start = '2026-11-19T15:00:00.000Z';
+    const done = await confirm(env, deps, id, token, start);
+    expect(done.status).toBe(200);
+    expect(await done.json()).toEqual({ ok: true, id, bookedAt: start });
+    // The owner sees the booked time on the request.
+    const list = await handleListRequests(
+      new Request('https://univerlab.org/api/sign-request', { headers: { 'Cf-Access-Jwt-Assertion': 'owner-jwt' } }),
+      env,
+      deps,
+    );
+    const listed = (await list.json()) as { requests: { id: string; bookedAt: string | null }[] };
+    expect(listed.requests.find((r) => r.id === id)?.bookedAt).toBe(start);
+    // The used link refuses the replay.
+    expect((await validate(env, deps, id, token)).status).toBe(409);
+    expect((((await (await validate(env, deps, id, token)).json()) as { error: string }).error)).toBe('booked');
+    expect((await confirm(env, deps, id, token, start)).status).toBe(200);
+    expect((await confirm(env, deps, id, token, '2026-11-20T15:00:00.000Z')).status).toBe(409);
+  });
+
+  it('only the booking Worker can confirm a session', async () => {
+    const bucket = makeBucket();
+    const { fetch } = makeFetch();
+    const env = envOf(bucket, fetch);
+    const deps = depsOf(fetch);
+    const { id, bookingLink } = await createOk(bucket, fetch, { bookSession: '1' });
+    const token = new URL(bookingLink!).searchParams.get('key')!;
+    const direct = await handleConfirmSignBooking(
+      post('/api/sign-booking', JSON.stringify({ id, token, start: '2026-11-19T15:00:00.000Z' }), undefined, true),
+      env,
+      deps,
+    );
+    expect(direct.status).toBe(401);
+    expect(sidecarOf(bucket, id)['bookedAt']).toBeNull();
+  });
+
+  it('rejects missing, forged and malformed capabilities', async () => {
+    const bucket = makeBucket();
+    const { fetch } = makeFetch();
+    const env = envOf(bucket, fetch);
+    const deps = depsOf(fetch);
+    const { id, bookingLink } = await createOk(bucket, fetch, { bookSession: '1' });
+    const token = new URL(bookingLink!).searchParams.get('key')!;
+    expect((await validate(env, deps, '0'.repeat(32), token)).status).toBe(404);
+    expect((await validate(env, deps, id, 'f'.repeat(32))).status).toBe(404);
+    expect((await validate(env, deps, id, '')).status).toBe(400);
+    const plain = await createOk(bucket, fetch);
+    expect((await validate(env, deps, plain.id, token)).status).toBe(404);
+    // A forged start never records a booked time.
+    expect((await confirm(env, deps, id, token, 'tomorrow')).status).toBe(400);
+    expect(sidecarOf(bucket, id)['bookedAt']).toBeNull();
+  });
+
+  it('refuses the link once the request is signed', async () => {
+    const bucket = makeBucket();
+    const { fetch } = makeFetch();
+    const env = envOf(bucket, fetch);
+    const deps = depsOf(fetch);
+    const { id, hash, bookingLink } = await createOk(bucket, fetch, { bookSession: '1' });
+    const token = new URL(bookingLink!).searchParams.get('key')!;
+    const signed = await handleSignComplete(
+      post(
+        '/api/sign-complete',
+        JSON.stringify({ id, name: 'María López', idNumber: '12345678', accept: true, hash }),
+        'signer-jwt',
+        true,
+      ),
+      env,
+      deps,
+    );
+    expect(signed.status).toBe(200);
+    expect((await validate(env, deps, id, token)).status).toBe(409);
+    expect((((await (await validate(env, deps, id, token)).json()) as { error: string }).error)).toBe('signed');
+    expect((await confirm(env, deps, id, token, '2026-11-19T15:00:00.000Z')).status).toBe(409);
+    // Signing clears the stored hash: nothing capability-shaped remains.
+    expect(sidecarOf(bucket, id)['bookingTokenHash']).toBeNull();
+  });
+
+  it('refuses the link once the request is revoked or expired', async () => {
+    const bucket = makeBucket();
+    const { fetch } = makeFetch();
+    const env = envOf(bucket, fetch);
+    const deps = depsOf(fetch);
+    const revoked = await createOk(bucket, fetch, { bookSession: '1' });
+    const revokedToken = new URL(revoked.bookingLink!).searchParams.get('key')!;
+    const wasRevoked = await handleRevokeRequest(
+      post('/api/sign-revoke', JSON.stringify({ id: revoked.id }), 'owner-jwt', true),
+      env,
+      deps,
+    );
+    expect(wasRevoked.status).toBe(200);
+    expect((await validate(env, deps, revoked.id, revokedToken)).status).toBe(410);
+    expect(sidecarOf(bucket, revoked.id)['bookingTokenHash']).toBeNull();
+
+    const old = await createOk(bucket, fetch, { bookSession: '1' });
+    const oldToken = new URL(old.bookingLink!).searchParams.get('key')!;
+    const aged = sidecarOf(bucket, old.id) as Record<string, unknown>;
+    aged['createdAt'] = new Date(NOW - 31 * 24 * 60 * 60 * 1000).toISOString();
+    bucket.files.set(`requests/${old.id}.json`, new TextEncoder().encode(JSON.stringify(aged)));
+    expect((await validate(env, deps, old.id, oldToken)).status).toBe(410);
+    expect((((await (await validate(env, deps, old.id, oldToken)).json()) as { error: string }).error)).toBe('expired');
   });
 });

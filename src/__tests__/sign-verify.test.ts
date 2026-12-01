@@ -38,6 +38,8 @@ function requestDoc(over: Partial<SigningRequest> = {}): SigningRequest {
     lang: 'en',
     signerIp: '',
     signerUserAgent: '',
+    bookingTokenHash: null,
+    bookedAt: null,
     status: 'pending',
     signedAt: null,
     signedHash: null,

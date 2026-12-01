@@ -20,6 +20,9 @@ import { changeLine, postOperatorNote, sameDayAfterBookingDigest } from './daybo
 
 const SITE = 'https://univerlab.org';
 const BOOKING_HOST = 'https://booking.univerlab.org';
+/** The signing-session service: one 30-minute session tied to a request. */
+const SIGNING_SERVICE = 'signing-session';
+const SIGNING_MINUTES = 30;
 const VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 const CANCEL_HMAC_PREFIX = 'univerlab-cancel:';
 const MAX_BODY = 8192;
@@ -113,6 +116,111 @@ function renderCopy(template: string, vars: Record<string, string>): string {
   return out;
 }
 
+/** Cancel-link page copy for a signing session, fixed strings like the rest. */
+const SIGNING_CANCEL_COPY: Record<
+  Lang,
+  { title: string; heading: string; confirm: string; done: string; gone: string; bad: string; down: string }
+> = {
+  es: {
+    title: 'Cancelar sesión de firma',
+    heading: 'Cancela tu sesión de firma del {slot}',
+    confirm: 'Sí, cancela mi sesión de firma',
+    done: 'Listo, tu sesión de firma del {slot} quedó cancelada. El espacio vuelve a estar libre.',
+    gone: 'Esta reserva ya no existe o la sesión ya empezó: no hay nada que cancelar.',
+    bad: 'Este enlace de cancelación no es válido.',
+    down: 'La agenda no responde ahora mismo: intenta de nuevo en unos minutos.',
+  },
+  en: {
+    title: 'Cancel signing session',
+    heading: 'Cancel your signing session on {slot}',
+    confirm: 'Yes, cancel my signing session',
+    done: 'Done, your signing session on {slot} is cancelled. The slot is free again.',
+    gone: 'This booking no longer exists or the session already started: there is nothing to cancel.',
+    bad: 'This cancel link is not valid.',
+    down: 'The calendar is not responding right now: try again in a few minutes.',
+  },
+};
+
+function cancelCopyFor(claim: CancelClaim): Record<Lang, { title: string; heading: string; confirm: string; done: string; gone: string; bad: string; down: string }> {
+  return claim.service === SIGNING_SERVICE ? SIGNING_CANCEL_COPY : CANCEL_COPY;
+}
+
+/** A signing-session capability: the request id plus its unguessable token. */
+export interface SigningCapability {
+  id: string;
+  token: string;
+}
+
+/** Read a capability from parsed input; null when malformed, without any
+ *  network check. The capability selects only the signing session: it can
+ *  never name another service or duration. */
+export function parseSigningCapability(input: unknown): SigningCapability | null {
+  if (typeof input !== 'object' || input === null) return null;
+  const s = input as Record<string, unknown>;
+  if (typeof s.id !== 'string' || !/^[0-9a-f]{32}$/.test(s.id)) return null;
+  if (typeof s.token !== 'string' || s.token.length < 8 || s.token.length > 256) return null;
+  return { id: s.id, token: s.token };
+}
+
+function pagesOrigin(env: Env): string {
+  const raw = (env.SIGN_PAGES_ORIGIN ?? '').trim();
+  return raw === '' ? SITE : raw.replace(/\/+$/, '');
+}
+
+export interface SigningCheck {
+  signerName: string;
+  signerEmail: string;
+  lang: Lang;
+  title: string;
+}
+
+/** Check a capability with the Pages that own the signing request: ok only
+ *  while that request is pending, unexpired and still unbooked. Any refusal
+ *  — missing, invalid, booked, signed, revoked, expired, or a down Pages —
+ *  reads as null, and the caller refuses the slot read or the booking. */
+export async function checkSigningCapability(env: Env, cap: SigningCapability): Promise<SigningCheck | null> {
+  try {
+    const res = await fetch(
+      pagesOrigin(env) + '/api/sign-booking?id=' + encodeURIComponent(cap.id) + '&token=' + encodeURIComponent(cap.token)
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      ok?: unknown;
+      signerName?: unknown;
+      signerEmail?: unknown;
+      lang?: unknown;
+      title?: unknown;
+    } | null;
+    if (!data || data.ok !== true) return null;
+    if (typeof data.signerName !== 'string' || !data.signerName) return null;
+    if (typeof data.signerEmail !== 'string' || !data.signerEmail) return null;
+    if (!isLang(data.lang)) return null;
+    if (typeof data.title !== 'string') return null;
+    return { signerName: data.signerName, signerEmail: data.signerEmail, lang: data.lang, title: data.title };
+  } catch {
+    return null;
+  }
+}
+
+/** Confirm the exact start just reserved, so the request records its booked
+ *  time and every later check refuses the replay. */
+export async function confirmSigningBooking(env: Env, cap: SigningCapability, start: string): Promise<boolean> {
+  const secret = env.SIGN_BOOKING_SECRET;
+  if (!secret) return false;
+  try {
+    const res = await fetch(pagesOrigin(env) + '/api/sign-booking', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${secret}` },
+      body: JSON.stringify({ id: cap.id, token: cap.token, start }),
+    });
+    if (!res.ok) return false;
+    const data = (await res.json()) as { ok?: unknown } | null;
+    return !!data && data.ok === true;
+  } catch {
+    return false;
+  }
+}
+
 export interface ParsedBooking {
   name: string;
   email: string;
@@ -187,6 +295,8 @@ export interface CancelClaim {
   s: string;
   n: string;
   l: Lang;
+  /** Only present for a signing session; older first-call links omit it. */
+  service?: string;
 }
 
 /** Sign a cancel link that cannot be guessed and dies with its secret. */
@@ -214,7 +324,9 @@ export async function openCancelToken(token: string, secret: string): Promise<Ca
     if (typeof parsed.s !== 'string' || !Number.isFinite(Date.parse(parsed.s))) return null;
     if (typeof parsed.n !== 'string') return null;
     if (!isLang(parsed.l)) return null;
-    return { k: parsed.k, s: parsed.s, n: parsed.n, l: parsed.l };
+    const claim: CancelClaim = { k: parsed.k, s: parsed.s, n: parsed.n, l: parsed.l };
+    if (typeof parsed.service === 'string' && parsed.service) claim.service = parsed.service;
+    return claim;
   } catch {
     return null;
   }
@@ -236,8 +348,8 @@ export async function verifyTurnstile(secret: string, token: string, ip: string)
   }
 }
 
-function bookingDescription(f: ParsedBooking, cancelUrl: string): string {
-  const serviceLabel = SERVICE_LABEL[f.lang]['first-call'];
+function bookingDescription(f: ParsedBooking, cancelUrl: string, service = 'first-call'): string {
+  const serviceLabel = SERVICE_LABEL[f.lang][service] ?? SERVICE_LABEL[f.lang]['first-call'];
   const langLabel = f.lang === 'es' ? 'español' : 'English';
   const lines = [
     'UniverLab · ' + f.name + ' <' + f.email + '>',
@@ -284,6 +396,27 @@ async function handleSlots(req: Request, env: Env, origin: string | null, ip: st
   if (!(await gateAllow(env, addr, 'read', 30, 60000, now))) {
     return refused('limit', 429, origin);
   }
+  // A signing-session read carries its capability: checked with the Pages
+  // that own the request before quoting, never served from the shared
+  // first-call cache, and quoted at the 30-minute signing length.
+  const url = new URL(req.url);
+  if (url.searchParams.has('signing') || url.searchParams.has('key')) {
+    const signing = parseSigningCapability({ id: url.searchParams.get('signing'), token: url.searchParams.get('key') });
+    if (!signing) return refused('invalid', 400, origin);
+    if (!env.SIGN_BOOKING_SECRET) return refused('unavailable', 503, origin);
+    if (!(await checkSigningCapability(env, signing))) return refused('invalid', 400, origin);
+    const quoted = await calendarCall(env, { action: 'quote', service: SIGNING_SERVICE, minutes: SIGNING_MINUTES, now });
+    const quotedSlots = (quoted as { slots?: unknown }).slots;
+    if (!quoted.ok || !Array.isArray(quotedSlots)) {
+      return refused('unavailable', 503, origin);
+    }
+    const quotedDays = (quoted as { days?: unknown }).days;
+    const quotedRoom =
+      quotedDays && typeof quotedDays === 'object' && !Array.isArray(quotedDays)
+        ? (quotedDays as Record<string, { hasRoom: boolean }>)
+        : undefined;
+    return json({ ok: true, slots: quotedSlots, days: quotedRoom }, 200, origin);
+  }
   if (slotsCache && now - slotsCache.at < SLOTS_TTL_MS) {
     return json({ ok: true, slots: slotsCache.slots, days: slotsCache.days }, 200, origin);
   }
@@ -327,33 +460,71 @@ async function handleBook(req: Request, env: Env, origin: string | null, ip: str
   if (!(await gateAllow(env, addr, 'book', 3, 3600000, now))) {
     return refused('limit', 429, origin);
   }
-  const fields = parseBooking(body);
+  let fields = parseBooking(body);
   if (!fields) return refused('invalid', 400, origin);
+  // A signing-session booking carries its capability: checked with the Pages
+  // immediately before reserving, and the service and length are forced —
+  // the capability can never select another service or duration. The
+  // reservation runs under the signer's validated identity.
+  const rawSigning = (body as Record<string, unknown>).signing;
+  let signing: SigningCapability | null = null;
+  if (rawSigning !== undefined) {
+    signing = parseSigningCapability(rawSigning);
+    if (!signing) return refused('invalid', 400, origin);
+    if (!env.SIGN_BOOKING_SECRET) return refused('unavailable', 503, origin);
+  }
+  let check: SigningCheck | null = null;
+  if (signing) {
+    check = await checkSigningCapability(env, signing);
+    if (!check) return refused('invalid', 400, origin);
+    fields = {
+      ...fields,
+      name: check.signerName,
+      email: check.signerEmail.toLowerCase(),
+      lang: check.lang,
+    };
+  }
+  const service = signing ? SIGNING_SERVICE : 'first-call';
+  const minutes = signing ? SIGNING_MINUTES : 15;
   const key = contactKey('web', fields.email);
   const cancelToken = await signCancelToken(
-    { k: key, s: fields.slot, n: fields.name, l: fields.lang },
+    { k: key, s: fields.slot, n: fields.name, l: fields.lang, ...(signing ? { service } : {}) },
     secret
   );
   const res = await calendarCall(env, {
     action: 'reserve',
-    service: 'first-call',
-    minutes: 15,
+    service,
+    minutes,
     contactKey: key,
     attendee: fields.email,
     conference: true,
     sendUpdates: 'all',
-    summary: SERVICE_LABEL[fields.lang]['first-call'] + ' · ' + fields.name,
-    description: bookingDescription(fields, BOOKING_HOST + '/cancel?t=' + cancelToken),
+    summary: (SERVICE_LABEL[fields.lang][service] ?? SERVICE_LABEL[fields.lang]['first-call']) + ' · ' + fields.name,
+    description: bookingDescription(fields, BOOKING_HOST + '/cancel?t=' + cancelToken, service),
     startIso: fields.slot,
     now,
   });
   if (res.ok) {
+    // The booked time is confirmed with the Pages only after the successful
+    // reservation, so the owner list reads it and the link stops working.
+    if (signing && !(await confirmSigningBooking(env, signing, fields.slot))) {
+      // Do not report a successful signing session if Pages could not mark
+      // the capability used. Compensate by releasing the calendar event.
+      await calendarCall(env, { action: 'cancel', contactKey: key, startIso: fields.slot, now });
+      return refused('unavailable', 503, origin);
+    }
     // A web booking for a later day waits for that day's booking digest; a
     // same-day booking after the digest went out still goes at once.
     if (await sameDayAfterBookingDigest(env, fields.slot, now)) {
       await postOperatorNote(env, {
         name: nameBase(fields.email),
-        text: changeLine('Primera llamada agendada (web)', 'first-call', fields.slot, fields.name, true),
+        text: changeLine(
+          signing ? 'Sesión de firma agendada (web)' : 'Primera llamada agendada (web)',
+          service,
+          fields.slot,
+          fields.name,
+          true
+        ),
         tag: 'CITA',
         priority: 'normal',
       });
@@ -382,7 +553,7 @@ async function handleCancelGet(
   if (!claim) {
     return page(CANCEL_COPY.es.bad, 'es', '<p>' + escapeHtml(CANCEL_COPY.es.bad) + '</p>', 400, origin);
   }
-  const copy = CANCEL_COPY[claim.l];
+  const copy = cancelCopyFor(claim)[claim.l];
   const slotText = formatSlot(claim.s, claim.l);
   if (now >= Date.parse(claim.s)) {
     return page(copy.title, claim.l, '<p>' + escapeHtml(copy.gone) + '</p>', 410, origin);
@@ -423,7 +594,7 @@ async function handleCancelPost(req: Request, env: Env, origin: string | null): 
   if (!claim) {
     return page(CANCEL_COPY.es.bad, 'es', '<p>' + escapeHtml(CANCEL_COPY.es.bad) + '</p>', 400, origin);
   }
-  const copy = CANCEL_COPY[claim.l];
+  const copy = cancelCopyFor(claim)[claim.l];
   const slotText = formatSlot(claim.s, claim.l);
   const now = Date.now();
   if (now >= Date.parse(claim.s)) {
