@@ -1,5 +1,6 @@
 /** @jest-environment node */
 import {
+  buildInput,
   DEFAULT_VOICE_MAX_SECONDS,
   DEFAULT_VOICE_MODEL,
   transcribe,
@@ -30,7 +31,7 @@ function env(aiRun: jest.Mock) {
 
 test('voiceConfig falls back to the whisper default and 180 seconds', () => {
   expect(voiceConfig({})).toEqual({ model: DEFAULT_VOICE_MODEL, options: {}, maxSeconds: 180 });
-  expect(DEFAULT_VOICE_MODEL).toBe('@cf/openai/whisper');
+  expect(DEFAULT_VOICE_MODEL).toBe('@cf/openai/whisper-large-v3-turbo');
   expect(DEFAULT_VOICE_MAX_SECONDS).toBe(180);
 });
 
@@ -54,10 +55,34 @@ test('the handoff copy tells the client a person will listen', () => {
   expect(VOICE_HANDOFF.en).toContain('Someone at the lab will listen');
 });
 
+test('buildInput sends base64 audio with a language hint for whisper-large', () => {
+  const input = buildInput('@cf/openai/whisper-large-v3-turbo', audioBytes(), 'es');
+  expect(typeof input.audio).toBe('string');
+  expect(input.language).toBe('es');
+});
+
+test('buildInput sends raw bytes with no language hint for whisper', () => {
+  const input = buildInput('@cf/openai/whisper', audioBytes(), 'en');
+  expect(input.audio).toBeInstanceOf(Uint8Array);
+  expect(input).not.toHaveProperty('language');
+});
+
+test('transcribe with the turbo model sends base64 audio and the language', async () => {
+  const aiRun = jest.fn(async () => ({ text: 'hola' }));
+  const turbo = { model: '@cf/openai/whisper-large-v3-turbo', options: {}, maxSeconds: 180 };
+  await expect(
+    transcribe(env(aiRun), turbo, 'media-1', 'es', stubFetch(response(audioBytes())) as never)
+  ).resolves.toEqual({ ok: true, text: 'hola' });
+  expect(aiRun).toHaveBeenCalledWith('@cf/openai/whisper-large-v3-turbo', {
+    audio: expect.any(String),
+    language: 'es',
+  });
+});
+
 test('transcribe returns the trimmed transcript and never the audio', async () => {
   const aiRun = jest.fn(async () => ({ text: ' hola ' }));
   const fetchFn = stubFetch(response(audioBytes()));
-  await expect(transcribe(env(aiRun), CFG, 'media-1', fetchFn as never)).resolves.toEqual({
+  await expect(transcribe(env(aiRun), CFG, 'media-1', 'es', fetchFn as never)).resolves.toEqual({
     ok: true,
     text: 'hola',
   });
@@ -70,7 +95,7 @@ test('transcribe returns the trimmed transcript and never the audio', async () =
 
 test('transcribe merges the configured model options into the request', async () => {
   const aiRun = jest.fn(async () => ({ text: 'hola' }));
-  await transcribe(env(aiRun), { ...CFG, options: { foo: 1 } }, 'media-1', stubFetch(
+  await transcribe(env(aiRun), { ...CFG, options: { foo: 1 } }, 'media-1', 'es', stubFetch(
     response(audioBytes())
   ) as never);
   expect(aiRun).toHaveBeenCalledWith('voice-model', { foo: 1, audio: expect.any(Uint8Array) });
@@ -83,7 +108,7 @@ test('transcribe follows the media document url once', async () => {
   const fetchFn = jest.fn(async (url: string) =>
     String(url).startsWith('https://cdn.example') ? response(audio) : response(meta)
   );
-  await expect(transcribe(env(aiRun), CFG, 'media-1', fetchFn as never)).resolves.toEqual({
+  await expect(transcribe(env(aiRun), CFG, 'media-1', 'es', fetchFn as never)).resolves.toEqual({
     ok: true,
     text: 'hola',
   });
@@ -94,7 +119,7 @@ test('transcribe fails closed on download and transcription failures', async () 
   const ok = stubFetch(response(audioBytes()));
   // The endpoint refuses.
   await expect(
-    transcribe(env(jest.fn()), CFG, 'media-1', stubFetch(response(audioBytes(), false)) as never)
+    transcribe(env(jest.fn()), CFG, 'media-1', 'es', stubFetch(response(audioBytes(), false)) as never)
   ).resolves.toEqual({ ok: false });
   // The endpoint answers with no body.
   await expect(
@@ -102,6 +127,7 @@ test('transcribe fails closed on download and transcription failures', async () 
       env(jest.fn()),
       CFG,
       'media-1',
+      'es',
       stubFetch(response(new Uint8Array(0))) as never
     )
   ).resolves.toEqual({ ok: false });
@@ -109,7 +135,7 @@ test('transcribe fails closed on download and transcription failures', async () 
   const throwing = jest.fn(async () => {
     throw new Error('down');
   });
-  await expect(transcribe(env(jest.fn()), CFG, 'media-1', throwing as never)).resolves.toEqual({
+  await expect(transcribe(env(jest.fn()), CFG, 'media-1', 'es', throwing as never)).resolves.toEqual({
     ok: false,
   });
   // The model throws, answers nothing, or answers blank.
@@ -122,13 +148,14 @@ test('transcribe fails closed on download and transcription failures', async () 
       ),
       CFG,
       'media-1',
+      'es',
       ok as never
     )
   ).resolves.toEqual({ ok: false });
   await expect(
-    transcribe(env(jest.fn(async () => ({}))), CFG, 'media-1', ok as never)
+    transcribe(env(jest.fn(async () => ({}))), CFG, 'media-1', 'es', ok as never)
   ).resolves.toEqual({ ok: false });
   await expect(
-    transcribe(env(jest.fn(async () => ({ text: '   ' }))), CFG, 'media-1', ok as never)
+    transcribe(env(jest.fn(async () => ({ text: '   ' }))), CFG, 'media-1', 'es', ok as never)
   ).resolves.toEqual({ ok: false });
 });

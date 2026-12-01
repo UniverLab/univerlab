@@ -169,7 +169,7 @@ is processed exactly as if the client had typed it. The
 `WA_VOICE_MODEL_OPTIONS` (a JSON object merged into the request)
 and `WA_VOICE_MAX_SECONDS` reach the Worker as `VOICE_MODEL`,
 `VOICE_MODEL_OPTIONS` and `VOICE_MAX_SECONDS`. Unset, it uses
-`@cf/openai/whisper` with a 180-second limit. A note longer than
+`@cf/openai/whisper-large-v3-turbo` with a 180-second limit. A note longer than
 the limit, or one that fails to download or transcribe, goes to a
 person at the lab untranscribed, like any other non-text message.
 To switch, set them and re-run the deploy workflow:

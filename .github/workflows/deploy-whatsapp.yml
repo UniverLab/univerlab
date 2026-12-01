@@ -65,6 +65,9 @@ jobs:
             META_MAX_TOKENS
             MODEL_TIMEOUT_MS
             GUARD_CONFIG
+            VOICE_MODEL
+            VOICE_MODEL_OPTIONS
+            VOICE_MAX_SECONDS
         env:
           WA_APP_SECRET: ${{ secrets.WA_APP_SECRET }}
           WA_VERIFY_TOKEN: ${{ secrets.WA_VERIFY_TOKEN }}
@@ -81,3 +84,6 @@ jobs:
           META_MAX_TOKENS: ${{ vars.WA_META_MAX_TOKENS }}
           MODEL_TIMEOUT_MS: ${{ vars.WA_MODEL_TIMEOUT_MS }}
           GUARD_CONFIG: ${{ vars.WA_GUARD_CONFIG }}
+          VOICE_MODEL: ${{ vars.WA_VOICE_MODEL }}
+          VOICE_MODEL_OPTIONS: ${{ vars.WA_VOICE_MODEL_OPTIONS }}
+          VOICE_MAX_SECONDS: ${{ vars.WA_VOICE_MAX_SECONDS }}

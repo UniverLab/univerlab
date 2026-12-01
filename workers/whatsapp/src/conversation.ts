@@ -1544,7 +1544,7 @@ export class Conversation extends DurableObject<Env> {
         } else if (!(await guardModelTake(this.env, this.clientLang()))) {
           voiceGlobalOver = true;
         } else {
-          const t = await transcribe(this.env, cfg, m.mediaId);
+          const t = await transcribe(this.env, cfg, m.mediaId, this.clientLang());
           if (t.ok) {
             m.text = t.text;
             m.mediaId = undefined;

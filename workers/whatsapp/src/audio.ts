@@ -5,7 +5,21 @@ import type { Lang } from './lang';
  *  configuration, like the text model in brain.ts: the production
  *  environment's WA_VOICE_MODEL / WA_VOICE_MODEL_OPTIONS variables
  *  reach the Worker as VOICE_MODEL / VOICE_MODEL_OPTIONS (see README). */
-export const DEFAULT_VOICE_MODEL = '@cf/openai/whisper';
+export const DEFAULT_VOICE_MODEL = '@cf/openai/whisper-large-v3-turbo';
+
+/** The request input for the speech model, built per model family:
+ *  whisper-large takes the audio as a base64 string with a language
+ *  hint; the plain whisper model takes the raw bytes instead. */
+export function buildInput(model: string, bytes: Uint8Array, lang: Lang): Record<string, unknown> {
+  if (model.includes('whisper-large')) {
+    let binary = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) {
+      binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    }
+    return { audio: btoa(binary), language: lang };
+  }
+  return { audio: bytes };
+}
 
 /** Notes longer than this are handed to the operator untranscribed. */
 export const DEFAULT_VOICE_MAX_SECONDS = 180;
@@ -66,14 +80,15 @@ export async function transcribe(
   env: VoiceEnv,
   cfg: VoiceConfig,
   mediaId: string,
+  lang: Lang,
   fetchFn: typeof fetch = fetch
 ): Promise<Transcription> {
   try {
     const bytes = await downloadAudio(env, mediaId, fetchFn);
     if (bytes === null) return { ok: false };
     const res = (await env.AI.run(cfg.model, {
+      ...buildInput(cfg.model, bytes, lang),
       ...cfg.options,
-      audio: bytes,
     })) as { text?: unknown };
     if (!res || typeof res.text !== 'string') return { ok: false };
     const text = res.text.trim();
