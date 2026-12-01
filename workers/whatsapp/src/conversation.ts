@@ -28,6 +28,7 @@ import {
   guardConfig,
   GUARD_OVER,
   GUARD_PAUSED,
+  guardFallbackTake,
   guardHandoff,
   guardModelTake,
   guardQuietHold,
@@ -35,6 +36,7 @@ import {
   pausedNoticeDue,
   type PausedNotice,
 } from './guard';
+import { chainRunner } from './provider';
 import { awayNotice, isQuietHour, nextBusinessMorning, quietStartBefore } from './quiet';
 import {
   brief,
@@ -328,18 +330,21 @@ export class Conversation extends DurableObject<Env> {
 
   /** Every text-model call goes through here so the Worker-wide daily
    *  counter admits it first. Past the limit the call never runs and the
-   *  burst falls back to the fixed sentence with a handoff. */
+   *  burst falls back to the fixed sentence with a handoff; admitted calls
+   *  run the provider chain, falling back to the Meta API per Bogota day
+   *  count when Workers AI fails. */
   private ai(): { run(model: string, input: unknown): Promise<unknown> } {
     const env = this.env;
     const self = this;
     return {
-      run: async (model: string, input: unknown): Promise<unknown> => {
-        if (!(await guardModelTake(env, self.guardLang))) throw new Error(GUARD_OVER);
-        const run = env.AI.run.bind(env.AI) as (
-          model: string,
-          input: unknown
-        ) => Promise<unknown>;
-        return run(model, input);
+      run: (model: string, input: unknown): Promise<unknown> => {
+        const admitted = guardModelTake(env, self.guardLang).then((ok) => {
+          if (!ok) throw new Error(GUARD_OVER);
+        });
+        const chained = admitted.then(() =>
+          chainRunner(env, () => guardFallbackTake(env)).run(model, input)
+        );
+        return chained;
       },
     };
   }

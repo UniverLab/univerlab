@@ -16,6 +16,12 @@ export interface Env {
   OPERATOR_PHONE: string;
   TEXT_MODEL?: string;
   TEXT_MODEL_OPTIONS?: string;
+  META_API_KEY?: string;
+  META_MODEL?: string;
+  META_BASE_URL?: string;
+  META_MODEL_OPTIONS?: string;
+  META_MAX_TOKENS?: string;
+  MODEL_TIMEOUT_MS?: string;
   VOICE_MODEL?: string;
   VOICE_MODEL_OPTIONS?: string;
   VOICE_MAX_SECONDS?: string;

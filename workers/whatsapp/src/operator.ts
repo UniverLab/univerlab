@@ -2,13 +2,14 @@ import { DurableObject } from 'cloudflare:workers';
 import type { Env } from './env';
 import { sendText, markRead, type Inbound } from './meta';
 import { bogotaDateKey, formatSlot } from './schedule';
-import { guardConfig, bogotaHourKey, OPERATOR_DAILY, operatorQueue, type GuardConfig } from './guard';
+import { guardConfig, bogotaHourKey, OPERATOR_DAILY, operatorQueue, guardFallbackTake, type GuardConfig } from './guard';
 import { isQuietHour, nextQuietEnd, formatHeldSummary } from './quiet';
 import { es } from '../../../src/i18n/es.ts';
 import { HELP, parseCommand, looksLegacy, err, type Parsed } from './commands';
 import { nameBase, formatNote } from './registry';
 import { FOUNDING_TOTAL, writeFoundingLeft } from '../../../src/lib/founding-spots.ts';
 import { modelConfig, runModel } from './brain';
+import { chainRunner } from './provider';
 import { recapPrompt, recapData, parseRecap } from './recap';
 
 interface RegistryRow {
@@ -243,6 +244,11 @@ export class Operator extends DurableObject<Env> {
         }
         return { ok: false };
       }
+      this.guardSet(key, String(this.guardNum(key) + 1));
+      return { ok: true };
+    }
+    if (op === 'fallback') {
+      const key = 'guard:fallback:' + bogotaDateKey(now);
       this.guardSet(key, String(this.guardNum(key) + 1));
       return { ok: true };
     }
@@ -787,12 +793,14 @@ export class Operator extends DurableObject<Env> {
   }
 
   private async recapList(now: number): Promise<string> {
+    const fallback = this.guardNum('guard:fallback:' + bogotaDateKey(now));
+    const prefix = fallback > 0 ? 'Fallback Meta hoy: ' + fallback + '\n' : '';
     const rows = this.ctx.storage.sql
       .exec(
         'SELECT name, phone, lang, kind, service, start, event_id, created_at, tag, priority FROM conversations ORDER BY created_at ASC, rowid ASC'
       )
       .toArray() as unknown as RegistryRow[];
-    if (rows.length === 0) return 'Sin conversaciones abiertas.';
+    if (rows.length === 0) return prefix + 'Sin conversaciones abiertas.';
     const enriched = await Promise.all(
       rows.map(async (r) => {
         const data = await this.controlData<{ lastAt?: unknown; phase?: unknown }>(r.phone, { action: 'summary' });
@@ -804,16 +812,19 @@ export class Operator extends DurableObject<Env> {
     enriched.sort(
       (a, b) => prioRank(a.r.priority) - prioRank(b.r.priority) || a.r.created_at - b.r.created_at
     );
-    return enriched
-      .map(({ r, lastAt, phase }) => {
-        const ago = lastAt === null ? '—' : 'hace ' + Math.max(0, Math.floor((now - lastAt) / 60000)) + ' min';
-        const slot = r.start ? ' · ' + (formatSlot(r.start, 'es') || r.start) : '';
-        const booking = phase ? ' · ' + phase : '';
-        const tag = r.tag ?? '—';
-        const prio = r.priority ? PRIO_WORD[asPriority(r.priority)] : '—';
-        return '· [' + r.name + '] ' + tag + ' · ' + prio + ' · ' + ago + booking + slot;
-      })
-      .join('\n');
+    return (
+      prefix +
+      enriched
+        .map(({ r, lastAt, phase }) => {
+          const ago = lastAt === null ? '—' : 'hace ' + Math.max(0, Math.floor((now - lastAt) / 60000)) + ' min';
+          const slot = r.start ? ' · ' + (formatSlot(r.start, 'es') || r.start) : '';
+          const booking = phase ? ' · ' + phase : '';
+          const tag = r.tag ?? '—';
+          const prio = r.priority ? PRIO_WORD[asPriority(r.priority)] : '—';
+          return '· [' + r.name + '] ' + tag + ' · ' + prio + ' · ' + ago + booking + slot;
+        })
+        .join('\n')
+    );
   }
 
   private async recapOne(operator: string, name: string): Promise<void> {
@@ -837,9 +848,8 @@ export class Operator extends DurableObject<Env> {
       return;
     }
     try {
-      const ai = this.env.AI;
       const raw = await runModel(
-        { run: ai.run.bind(ai) } as never,
+        chainRunner(this.env, () => guardFallbackTake(this.env)),
         modelConfig(this.env),
         [
           { role: 'system', content: recapPrompt() },
