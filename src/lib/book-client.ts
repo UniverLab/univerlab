@@ -10,6 +10,7 @@
  * Cloudflare Turnstile token. Nothing in here is framework-specific: every
  * network and pure-logic unit is exported for the jest suite.
  */
+import { MAX_GUESTS, readGuestEmails } from './book-guests';
 
 export type ServiceReason =
   | 'slot-taken'
@@ -69,6 +70,8 @@ export interface BookCopy {
     title: string;
     intro: string;
     successWhen: string;
+    guestsLabel: string;
+    guestsError: string;
   };
 }
 
@@ -430,7 +433,9 @@ export interface Booking {
   note: string;
   slot: string;
   turnstileToken: string;
-  /** A signing session books only its own request at the forced 30-minute
+  /** Guest emails for a signing-session booking; ignored without it. */
+  guests?: string[];
+  /** A signing session books only its own request at the forced 45-minute
    *  service; without it the booking is the ordinary free first call. */
   signing?: SigningCapability;
 }
@@ -928,7 +933,7 @@ export function bindBookForm(root: ParentNode): void {
   });
 
   /** Signing-session mode: check the capability with the Pages, prefill
-   *  and lock the signer's identity, and show the 30-minute session copy.
+   *  and lock the signer's identity, and show the 45-minute kickoff copy.
    *  False when the link is dead: the form stays hidden behind the error. */
   const enterSigningMode = async (): Promise<boolean> => {
     if (!signing) return true;
@@ -977,8 +982,29 @@ export function bindBookForm(root: ParentNode): void {
       if (heroTitle) heroTitle.textContent = copy.signing.title;
       const heroIntro = root.querySelector('.book-hero .book-intro');
       if (heroIntro) heroIntro.textContent = copy.signing.intro;
+      // The kickoff session can bring guests: reveal the guest inputs.
+      const guests = root.querySelector('#book-guests');
+      if (guests instanceof HTMLElement) guests.hidden = false;
     }
     return true;
+  };
+
+  /** Guest emails from the signing-mode inputs; null when refused. */
+  const guestEmails = (): string[] | null => {
+    const values: string[] = [];
+    for (let i = 1; i <= MAX_GUESTS; i++) {
+      const input = root.querySelector(`#book-guest-${i}`) as HTMLInputElement | null;
+      if (input) values.push(input.value);
+    }
+    return readGuestEmails(values);
+  };
+
+  const showGuestsError = (message: string): void => {
+    const err = root.querySelector('#book-guests-err') as HTMLElement | null;
+    if (err) {
+      err.textContent = message;
+      err.hidden = message === '';
+    }
   };
 
   const showSuccess = (slot: string, meet: string, email: string): void => {
@@ -1033,6 +1059,18 @@ export function bindBookForm(root: ParentNode): void {
         say(copy.errors.verification);
         return;
       }
+      // Signing mode parses the guest inputs here; the parse itself
+      // lives in `./book-guests`. A refused list stops the submit.
+      let guests: string[] = [];
+      if (signing) {
+        const parsed = guestEmails();
+        if (parsed === null) {
+          showGuestsError(copy.signing?.guestsError ?? copy.errors.invalid);
+          return;
+        }
+        showGuestsError('');
+        guests = parsed;
+      }
       const submit = form.querySelector(
         'button[type="submit"]',
       ) as HTMLButtonElement | null;
@@ -1049,6 +1087,7 @@ export function bindBookForm(root: ParentNode): void {
           slot: current.slot,
           turnstileToken: token,
           ...(signing ? { signing } : {}),
+          ...(signing && guests.length > 0 ? { guests } : {}),
         });
         if (result.ok) {
           showSuccess(result.slot, result.meet, current.email.trim());

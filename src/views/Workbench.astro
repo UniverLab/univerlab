@@ -36,7 +36,7 @@ const copy = JSON.stringify({
   form: b.form,
   errors: b.errors,
   success: b.success,
-  signing: { title: b.signingTitle, intro: b.signingIntro, successWhen: b.signingSuccessWhen },
+  signing: { title: b.signingTitle, intro: b.signingIntro, successWhen: b.signingSuccessWhen, guestsLabel: b.signingGuestsLabel, guestsError: b.signingGuestsError },
 }).replace(/</g, '\\u003c');
 const [headPre, headPost] = w.head.split(w.headEm);
 const proof = w.proof.items.map((id) => ({
@@ -275,6 +275,15 @@ const proof = w.proof.items.map((id) => ({
           <label for="book-email">{b.form.email}</label>
           <input id="book-email" name="email" type="email" autocomplete="email" maxlength="254" required aria-invalid="false" aria-describedby="book-email-err" />
           <p class="book-err" id="book-email-err" hidden></p>
+        </div>
+        <div class="book-field" id="book-guests" hidden>
+          <label>{b.signingGuestsLabel}</label>
+          <input id="book-guest-1" name="guest1" type="email" autocomplete="email" maxlength="254" aria-invalid="false" aria-describedby="book-guests-err" />
+          <input id="book-guest-2" name="guest2" type="email" autocomplete="email" maxlength="254" aria-invalid="false" aria-describedby="book-guests-err" />
+          <input id="book-guest-3" name="guest3" type="email" autocomplete="email" maxlength="254" aria-invalid="false" aria-describedby="book-guests-err" />
+          <input id="book-guest-4" name="guest4" type="email" autocomplete="email" maxlength="254" aria-invalid="false" aria-describedby="book-guests-err" />
+          <input id="book-guest-5" name="guest5" type="email" autocomplete="email" maxlength="254" aria-invalid="false" aria-describedby="book-guests-err" />
+          <p class="book-err" id="book-guests-err" hidden></p>
         </div>
         <div class="book-field">
           <label for="book-note">{b.form.note}</label>

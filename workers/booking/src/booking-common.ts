@@ -8,7 +8,7 @@ import type { Lang } from './lang';
 export const SERVICE_LABEL: Record<Lang, Record<string, string>> = {
   es: {
     'first-call': 'Primera llamada',
-    'signing-session': 'Sesión de firma',
+    'signing-session': 'Sesión de contexto',
     consultation: 'Consultoría',
     'audit-flow': 'Auditoría/flujo',
     delivery: 'Entrega de auditoría',
@@ -16,7 +16,7 @@ export const SERVICE_LABEL: Record<Lang, Record<string, string>> = {
   },
   en: {
     'first-call': 'First call',
-    'signing-session': 'Signing session',
+    'signing-session': 'Kickoff session',
     consultation: 'Consultation',
     'audit-flow': 'Audit/flow',
     delivery: 'Delivery session',
@@ -24,14 +24,14 @@ export const SERVICE_LABEL: Record<Lang, Record<string, string>> = {
   },
 };
 
-/** A delivery runs the consultation length, a signing session runs 30
+/** A delivery runs the consultation length, a signing session runs 45
  *  minutes, and every other service is 15 minutes.
  *  Mirror of the WhatsApp booking helper: the owner quotes and reserves
  *  with the same lengths, so the two sides never disagree on durations.
  */
 export function minutesFor(service: string): number {
   if (service === 'consultation' || service === 'delivery') return 60;
-  if (service === 'signing-session') return 30;
+  if (service === 'signing-session') return 45;
   return 15;
 }
 

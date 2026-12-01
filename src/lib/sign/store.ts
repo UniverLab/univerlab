@@ -59,6 +59,9 @@ export async function loadRequest(bucket: SignBucket | undefined, id: string): P
       // Old sidecars predate the booking option: no capability, no session.
       bookingTokenHash: typeof r['bookingTokenHash'] === 'string' ? r['bookingTokenHash'] : null,
       bookedAt: typeof r['bookedAt'] === 'string' ? r['bookedAt'] : null,
+      bookingGuests: Array.isArray(r['bookingGuests'])
+        ? (r['bookingGuests'] as unknown[]).filter((g): g is string => typeof g === 'string')
+        : null,
     };
   } catch {
     return null;

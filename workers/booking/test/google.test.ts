@@ -167,6 +167,38 @@ test('the web booking invites one guest, attaches Meet and notifies', async () =
   expect(conference.createRequest.conferenceSolutionKey.type).toBe('hangoutsMeet');
 });
 
+test('a kickoff booking invites the signer and every guest with one invite', async () => {
+  let seen: { url: string; init?: RequestInit } | null = null;
+  const fetchFn = stubFetch((url, init) => {
+    seen = { url, init };
+    return {
+      id: 'web2',
+      summary: 'Sesión de contexto · Ana',
+      start: { dateTime: '2026-11-17T20:00:00Z' },
+      end: { dateTime: '2026-11-17T20:45:00Z' },
+    };
+  });
+  await insertEvent(
+    'tok',
+    'wb',
+    {
+      summary: 'Sesión de contexto · Ana',
+      description: 'brief',
+      startIso: '2026-11-17T20:00:00Z',
+      endIso: '2026-11-17T20:45:00Z',
+      attendee: 'ana@example.com',
+      guests: ['B@example.com', 'ana@example.com'],
+      conference: true,
+    },
+    fetchFn,
+    'all'
+  );
+  expect(seen?.url).toContain('sendUpdates=all');
+  const body = JSON.parse(String(seen?.init?.body)) as Record<string, unknown>;
+  // The attendee comes first and repeats collapse: one invite per address.
+  expect(body).toMatchObject({ attendees: [{ email: 'ana@example.com' }, { email: 'b@example.com' }] });
+});
+
 test('events without video carry no meeting link', async () => {
   const fetchFn = stubFetch(() => ({
     id: 'e9',

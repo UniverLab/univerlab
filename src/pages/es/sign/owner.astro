@@ -100,6 +100,7 @@ const a = t.sign;
         data-open-verify={a.openVerify}
         data-download-original={a.downloadOriginal}
         data-booked-session={a.bookedSession}
+        data-booked-guests={a.bookedGuests}
       >
       </tbody>
     </table>
@@ -134,6 +135,7 @@ const a = t.sign;
       openVerify: el?.dataset['openVerify'] ?? '',
       downloadOriginal: el?.dataset['downloadOriginal'] ?? '',
       bookedSession: el?.dataset['bookedSession'] ?? '',
+      bookedGuests: el?.dataset['bookedGuests'] ?? '',
     });
   </script>
 </BaseLayout>

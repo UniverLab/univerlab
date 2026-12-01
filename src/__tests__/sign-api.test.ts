@@ -836,6 +836,7 @@ describe('revoked requests in lists and pages', () => {
         signerUserAgent: '',
         bookingTokenHash: null,
         bookedAt: null,
+        bookingGuests: null,
         status: 'revoked',
         signedAt: null,
         signedHash: null,
@@ -863,6 +864,7 @@ describe('revoked requests in lists and pages', () => {
         signerUserAgent: '',
         bookingTokenHash: null,
         bookedAt: null,
+        bookingGuests: null,
         status: 'revoked',
         signedAt: null,
         signedHash: null,
@@ -890,6 +892,7 @@ describe('signing-session invite option', () => {
     const sidecar = sidecarOf(bucket, id);
     expect(sidecar['bookingTokenHash']).toBeNull();
     expect(sidecar['bookedAt']).toBeNull();
+    expect(sidecar['bookingGuests']).toBeNull();
     expect(sidecar).not.toHaveProperty('bookingToken');
     // The owner list carries no booked time either.
     const list = await handleListRequests(
@@ -910,7 +913,7 @@ describe('signing-session invite option', () => {
     const texts = inviteTexts(calls);
     expect(texts).toHaveLength(1);
     expect(texts[0]).toContain(
-      `If you prefer to sign together, book a free 30-minute signing session here: ${bookingLink}`,
+      `If you prefer to sign together, book a free 45-minute kickoff session here: ${bookingLink}`,
     );
     const sidecar = sidecarOf(bucket, id);
     expect(sidecar['bookingTokenHash']).toMatch(/^[0-9a-f]{64}$/);
@@ -929,7 +932,7 @@ describe('signing-session invite option', () => {
     const texts = inviteTexts(calls);
     expect(texts).toHaveLength(1);
     expect(texts[0]).toContain(
-      `Si prefieres firmar en compañía, agenda aquí tu sesión de firma gratuita de 30 minutos: ${bookingLink}`,
+      `Si prefieres firmar en compañía, agenda aquí tu sesión de contexto gratuita de 45 minutos: ${bookingLink}`,
     );
   });
 
@@ -991,6 +994,7 @@ describe('sign-booking capability', () => {
       id,
       signerName: 'María López',
       signerEmail: SIGNER,
+      ownerEmail: OWNER,
       lang: 'en',
       title: TITLE,
     });
@@ -1010,6 +1014,45 @@ describe('sign-booking capability', () => {
     expect((await validate(env, deps, id, token)).status).toBe(409);
     expect((((await (await validate(env, deps, id, token)).json()) as { error: string }).error)).toBe('booked');
     expect((await confirm(env, deps, id, token, start)).status).toBe(200);
+    expect((await confirm(env, deps, id, token, '2026-11-20T15:00:00.000Z')).status).toBe(409);
+  });
+
+  it('confirms with guests, lists them, and ignores later guests on retry', async () => {
+    const bucket = makeBucket();
+    const { fetch } = makeFetch();
+    const env = envOf(bucket, fetch);
+    const deps = depsOf(fetch);
+    const { id, bookingLink } = await createOk(bucket, fetch, { bookSession: '1' });
+    const token = new URL(bookingLink!).searchParams.get('key')!;
+    const start = '2026-11-19T15:00:00.000Z';
+    const done = await handleConfirmSignBooking(
+      post('/api/sign-booking', JSON.stringify({ id, token, start, guests: ['b@example.com', 'c@example.com'] }), undefined, true, {
+        Authorization: 'Bearer booking-secret',
+      }),
+      env,
+      deps,
+    );
+    expect(done.status).toBe(200);
+    // A retry of the same start with different guests keeps the first list.
+    const retry = await handleConfirmSignBooking(
+      post('/api/sign-booking', JSON.stringify({ id, token, start, guests: ['late@example.com'] }), undefined, true, {
+        Authorization: 'Bearer booking-secret',
+      }),
+      env,
+      deps,
+    );
+    expect(retry.status).toBe(200);
+    const list = await handleListRequests(
+      new Request('https://univerlab.org/api/sign-request', { headers: { 'Cf-Access-Jwt-Assertion': 'owner-jwt' } }),
+      env,
+      deps,
+    );
+    const listed = (await list.json()) as { requests: { id: string; bookedAt: string | null; bookingGuests: string[] | null }[] };
+    const row = listed.requests.find((r) => r.id === id)!;
+    expect(row.bookedAt).toBe(start);
+    expect(row.bookingGuests).toEqual(['b@example.com', 'c@example.com']);
+    // The used capability refuses the replay, validate and confirm alike.
+    expect((await validate(env, deps, id, token)).status).toBe(409);
     expect((await confirm(env, deps, id, token, '2026-11-20T15:00:00.000Z')).status).toBe(409);
   });
 

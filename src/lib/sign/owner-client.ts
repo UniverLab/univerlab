@@ -32,6 +32,7 @@ interface OwnerStrings {
   openVerify: string;
   downloadOriginal: string;
   bookedSession: string;
+  bookedGuests: string;
 }
 
 interface OwnerRequest {
@@ -46,6 +47,7 @@ interface OwnerRequest {
   signedAt?: string | null;
   signedHash: string | null;
   bookedAt?: string | null;
+  bookingGuests?: string[] | null;
 }
 
 /** Milliseconds of signing time in the 30-day window. */
@@ -198,6 +200,11 @@ export function initOwnerPage(s: OwnerStrings): void {
       const booked = document.createElement('small');
       booked.textContent = s.bookedSession.replace('{date}', isoHour(r.bookedAt));
       tdState.append(booked);
+      if (r.bookingGuests && r.bookingGuests.length > 0) {
+        const guests = document.createElement('small');
+        guests.textContent = s.bookedGuests.replace('{emails}', r.bookingGuests.join(', '));
+        tdState.append(guests);
+      }
     }
 
     const tdActions = document.createElement('td');

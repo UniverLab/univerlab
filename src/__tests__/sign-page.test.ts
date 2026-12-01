@@ -89,6 +89,7 @@ const REQ: SigningRequest = {
   signerUserAgent: '',
   bookingTokenHash: null,
   bookedAt: null,
+  bookingGuests: null,
   status: 'pending',
   signedAt: null,
   signedHash: null,

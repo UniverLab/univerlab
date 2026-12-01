@@ -162,6 +162,7 @@ test('DELIVERED books the delivery with no hold or payment wording', () => {
 test('minutesFor gives the delivery the consultation length', () => {
   expect(minutesFor('consultation')).toBe(60);
   expect(minutesFor('delivery')).toBe(60);
+  expect(minutesFor('signing-session')).toBe(45);
   expect(minutesFor('first-call')).toBe(15);
   expect(minutesFor('other')).toBe(15);
 });

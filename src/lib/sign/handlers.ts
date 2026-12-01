@@ -156,6 +156,7 @@ export async function handleCreateRequest(request: Request, env: SignEnv, deps: 
     signerUserAgent: '',
     bookingTokenHash: bookingToken ? await sha256Hex(new TextEncoder().encode(bookingToken)) : null,
     bookedAt: null,
+    bookingGuests: null,
     status: 'pending',
     signedAt: null,
     signedHash: null,
@@ -209,6 +210,7 @@ export async function handleListRequests(request: Request, env: SignEnv, deps: S
       signedAt: r.signedAt,
       signedHash: r.signedHash,
       bookedAt: r.bookedAt,
+      bookingGuests: r.bookingGuests ?? null,
     })),
   });
 }
@@ -530,6 +532,7 @@ export async function handleValidateSignBooking(request: Request, env: SignEnv, 
     id: req.id,
     signerName: req.signerName,
     signerEmail: req.signerEmail,
+    ownerEmail: req.issuerEmail,
     lang: req.lang,
     title: req.title,
   });
@@ -560,15 +563,19 @@ export async function handleConfirmSignBooking(request: Request, env: SignEnv, d
   }
   // The Worker may retry if Pages committed the confirmation but its
   // response was lost. Accept only the same reservation as an idempotent
-  // confirmation; a different start remains a used capability.
+  // confirmation; a different start remains a used capability. The guests
+  // are stored only on the first confirmation: a retry ignores new ones.
   if (req.bookedAt) {
     return req.bookedAt === start
       ? json({ ok: true, id: req.id, bookedAt: start })
       : json({ ok: false, error: 'booked' }, 409);
   }
+  const guests = Array.isArray(body['guests'])
+    ? (body['guests'] as unknown[]).filter((g): g is string => typeof g === 'string')
+    : [];
   if (!env.SIGN_DOCS) return json({ ok: false, error: 'unavailable' }, 503);
   try {
-    await saveRequest(env.SIGN_DOCS, { ...req, bookedAt: start });
+    await saveRequest(env.SIGN_DOCS, { ...req, bookedAt: start, bookingGuests: guests });
   } catch {
     return json({ ok: false, error: 'store' }, 500);
   }

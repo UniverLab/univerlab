@@ -443,6 +443,9 @@ export class Calendar extends DurableObject<Env> {
     const summary = typeof args.summary === 'string' ? args.summary : service;
     const description = typeof args.description === 'string' ? args.description : '';
     const attendee = typeof args.attendee === 'string' && args.attendee ? args.attendee : undefined;
+    const guests = Array.isArray(args.guests)
+      ? (args.guests as unknown[]).filter((g): g is string => typeof g === 'string' && g !== '')
+      : [];
     const conference = args.conference === true;
     const sendUpdates = args.sendUpdates === 'all' ? 'all' : 'none';
     const now = typeof args.now === 'number' ? args.now : Date.now();
@@ -486,6 +489,7 @@ export class Calendar extends DurableObject<Env> {
           startIso,
           endIso,
           attendee,
+          ...(guests.length > 0 ? { guests } : {}),
           conference,
         },
         undefined,

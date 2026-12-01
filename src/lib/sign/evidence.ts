@@ -39,6 +39,9 @@ export interface SigningRequest {
   bookingTokenHash: string | null;
   /** ISO start of the booked signing session, once the signer books it. */
   bookedAt: string | null;
+  /** Guest emails invited to the booked session, once the signer books it.
+   *  Old sidecars predate it and read as null: no guests were recorded. */
+  bookingGuests: string[] | null;
   status: 'pending' | 'signed' | 'expired' | 'revoked';
   /** ISO time the signature was completed, once signed. */
   signedAt: string | null;

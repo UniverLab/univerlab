@@ -18,6 +18,7 @@ import {
   validateBooking,
   type BookErrors,
 } from '../lib/book-client';
+import { MAX_GUESTS, readGuestEmails } from '../lib/book-guests';
 import { privacyEn } from '../data/legal-en';
 import { privacyEs } from '../data/legal-es';
 import { en } from '../i18n/en';
@@ -86,15 +87,19 @@ describe('workbench-book copy', () => {
     expect(es.book.intro).toContain('solo agenda la primera llamada gratis');
   });
 
-  it('both languages carry the signing-session copy with its 30-minute session', () => {
-    expect(en.book.signingTitle).toBe('Book your signing session.');
-    expect(es.book.signingTitle).toBe('Agenda tu sesión de firma.');
+  it('both languages carry the kickoff-session copy with its 45-minute session', () => {
+    expect(en.book.signingTitle).toBe('Book your kickoff session.');
+    expect(es.book.signingTitle).toBe('Agenda tu sesión de contexto.');
     for (const b of [en.book, es.book]) {
-      expect(b.signingIntro).toContain('30');
-      expect(b.signingSuccessWhen).toContain('30');
+      expect(b.signingIntro).toContain('45');
+      expect(b.signingSuccessWhen).toContain('45');
       expect(b.signingSuccessWhen).toContain('{date}');
+      expect(b.signingGuestsLabel.length).toBeGreaterThan(0);
+      expect(b.signingGuestsError.length).toBeGreaterThan(0);
     }
-    expect(en.book.signingIntro).not.toBe(es.book.signingIntro);
+    expect(en.book.signingIntro).toContain('kickoff session');
+    expect(es.book.signingIntro).toContain('sesión de contexto');
+    expect(en.book.signingGuestsError).not.toBe(es.book.signingGuestsError);
   });
 });
 
@@ -148,8 +153,17 @@ describe('workbench-book view', () => {
 
   it('the booking island carries the signing-session copy', () => {
     expect(VIEW).toContain(
-      'signing: { title: b.signingTitle, intro: b.signingIntro, successWhen: b.signingSuccessWhen }',
+      'signing: { title: b.signingTitle, intro: b.signingIntro, successWhen: b.signingSuccessWhen, guestsLabel: b.signingGuestsLabel, guestsError: b.signingGuestsError }',
     );
+  });
+
+  it('the booking form carries five hidden guest inputs for the kickoff session', () => {
+    expect(VIEW).toContain('id="book-guests" hidden');
+    for (const n of [1, 2, 3, 4, 5]) {
+      expect(VIEW).toContain(`id="book-guest-${n}"`);
+    }
+    expect(VIEW).toContain('id="book-guests-err"');
+    expect(VIEW).toContain('{b.signingGuestsLabel}');
   });
 
   it('the service address and site key are build configuration with local defaults', () => {
@@ -287,6 +301,33 @@ describe('workbench-book signing capability', () => {
       stub,
     );
     expect(JSON.parse(bodies[1])).not.toHaveProperty('signing');
+  });
+});
+
+describe('workbench-book guests', () => {
+  it('reads at most five guest emails', () => {
+    expect(MAX_GUESTS).toBe(5);
+    expect(readGuestEmails([])).toEqual([]);
+    expect(readGuestEmails(['', '  '])).toEqual([]);
+    expect(readGuestEmails(['B@example.com', ' c@example.com '])).toEqual(['b@example.com', 'c@example.com']);
+    expect(readGuestEmails(['a@e.com', 'b@e.com', 'c@e.com', 'd@e.com', 'f@e.com'])).toHaveLength(5);
+    expect(readGuestEmails(['a@e.com', 'A@E.COM'])).toBeNull();
+    expect(readGuestEmails(['not-an-email'])).toBeNull();
+    expect(readGuestEmails(['a@e.com', 'b@e.com', 'c@e.com', 'd@e.com', 'f@e.com', 'g@e.com'])).toBeNull();
+  });
+
+  it('posts the guests with a signing booking and never without them', async () => {
+    const bodies: string[] = [];
+    const stub = (async (_input: unknown, init?: { body?: unknown }) => {
+      if (init?.body) bodies.push(String(init.body));
+      return { ok: true, json: async () => ({ ok: true, slot: 's', meet: 'm' }) };
+    }) as unknown as typeof fetch;
+    const base = { name: 'n', email: 'a@e.com', lang: 'en' as const, note: '', slot: 's', turnstileToken: 't' };
+    const cap = { id: 'a1b2c3d4e5f60718293a4b5c6d7e8f90', token: 'booking-capability-token' };
+    await postBooking('https://x.test', { ...base, signing: cap, guests: ['b@example.com'] }, stub);
+    expect(JSON.parse(bodies[0])).toEqual(expect.objectContaining({ guests: ['b@example.com'] }));
+    await postBooking('https://x.test', { ...base, signing: cap }, stub);
+    expect(JSON.parse(bodies[1])).not.toHaveProperty('guests');
   });
 });
 

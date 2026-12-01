@@ -169,18 +169,29 @@ export interface NewEvent {
   endIso: string;
   /** Guest email: the event invites this address and Google notifies it. */
   attendee?: string;
+  /** Extra guest emails: invited alongside the attendee with the same invite. */
+  guests?: string[];
   /** Attach a Google Meet link to the event. */
   conference?: boolean;
 }
 
 function eventBody(ev: NewEvent): Record<string, unknown> {
+  const seen = new Set<string>();
+  const attendees: Array<{ email: string }> = [];
+  for (const email of [ev.attendee, ...(ev.guests ?? [])]) {
+    if (!email) continue;
+    const lower = email.toLowerCase();
+    if (seen.has(lower)) continue;
+    seen.add(lower);
+    attendees.push({ email: lower });
+  }
   const body: Record<string, unknown> = {
     summary: ev.summary,
     description: ev.description,
     start: { dateTime: ev.startIso, timeZone: TIME_ZONE },
     end: { dateTime: ev.endIso, timeZone: TIME_ZONE },
     // The lab confirms everything in the WhatsApp chat: no attendees, no emails.
-    attendees: ev.attendee ? [{ email: ev.attendee }] : [],
+    attendees,
     reminders: { useDefault: false, overrides: [] },
   };
   if (ev.conference) {

@@ -20,9 +20,9 @@ import { changeLine, postOperatorNote, sameDayAfterBookingDigest } from './daybo
 
 const SITE = 'https://univerlab.org';
 const BOOKING_HOST = 'https://booking.univerlab.org';
-/** The signing-session service: one 30-minute session tied to a request. */
+/** The signing-session service: one 45-minute kickoff session tied to a request. */
 const SIGNING_SERVICE = 'signing-session';
-const SIGNING_MINUTES = 30;
+const SIGNING_MINUTES = 45;
 const VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 const CANCEL_HMAC_PREFIX = 'univerlab-cancel:';
 const MAX_BODY = 8192;
@@ -122,19 +122,19 @@ const SIGNING_CANCEL_COPY: Record<
   { title: string; heading: string; confirm: string; done: string; gone: string; bad: string; down: string }
 > = {
   es: {
-    title: 'Cancelar sesión de firma',
-    heading: 'Cancela tu sesión de firma del {slot}',
-    confirm: 'Sí, cancela mi sesión de firma',
-    done: 'Listo, tu sesión de firma del {slot} quedó cancelada. El espacio vuelve a estar libre.',
+    title: 'Cancelar sesión de contexto',
+    heading: 'Cancela tu sesión de contexto del {slot}',
+    confirm: 'Sí, cancela mi sesión de contexto',
+    done: 'Listo, tu sesión de contexto del {slot} quedó cancelada. El espacio vuelve a estar libre.',
     gone: 'Esta reserva ya no existe o la sesión ya empezó: no hay nada que cancelar.',
     bad: 'Este enlace de cancelación no es válido.',
     down: 'La agenda no responde ahora mismo: intenta de nuevo en unos minutos.',
   },
   en: {
-    title: 'Cancel signing session',
-    heading: 'Cancel your signing session on {slot}',
-    confirm: 'Yes, cancel my signing session',
-    done: 'Done, your signing session on {slot} is cancelled. The slot is free again.',
+    title: 'Cancel kickoff session',
+    heading: 'Cancel your kickoff session on {slot}',
+    confirm: 'Yes, cancel my kickoff session',
+    done: 'Done, your kickoff session on {slot} is cancelled. The slot is free again.',
     gone: 'This booking no longer exists or the session already started: there is nothing to cancel.',
     bad: 'This cancel link is not valid.',
     down: 'The calendar is not responding right now: try again in a few minutes.',
@@ -170,6 +170,7 @@ function pagesOrigin(env: Env): string {
 export interface SigningCheck {
   signerName: string;
   signerEmail: string;
+  ownerEmail: string;
   lang: Lang;
   title: string;
 }
@@ -188,30 +189,33 @@ export async function checkSigningCapability(env: Env, cap: SigningCapability): 
       ok?: unknown;
       signerName?: unknown;
       signerEmail?: unknown;
+      ownerEmail?: unknown;
       lang?: unknown;
       title?: unknown;
     } | null;
     if (!data || data.ok !== true) return null;
     if (typeof data.signerName !== 'string' || !data.signerName) return null;
     if (typeof data.signerEmail !== 'string' || !data.signerEmail) return null;
+    if (typeof data.ownerEmail !== 'string' || !data.ownerEmail) return null;
     if (!isLang(data.lang)) return null;
     if (typeof data.title !== 'string') return null;
-    return { signerName: data.signerName, signerEmail: data.signerEmail, lang: data.lang, title: data.title };
+    return { signerName: data.signerName, signerEmail: data.signerEmail, ownerEmail: data.ownerEmail, lang: data.lang, title: data.title };
   } catch {
     return null;
   }
 }
 
 /** Confirm the exact start just reserved, so the request records its booked
- *  time and every later check refuses the replay. */
-export async function confirmSigningBooking(env: Env, cap: SigningCapability, start: string): Promise<boolean> {
+ *  time and every later check refuses the replay. Guests travel with the
+ *  confirmation so the request lists everyone the calendar invited. */
+export async function confirmSigningBooking(env: Env, cap: SigningCapability, start: string, guests: string[] = []): Promise<boolean> {
   const secret = env.SIGN_BOOKING_SECRET;
   if (!secret) return false;
   try {
     const res = await fetch(pagesOrigin(env) + '/api/sign-booking', {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${secret}` },
-      body: JSON.stringify({ id: cap.id, token: cap.token, start }),
+      body: JSON.stringify({ id: cap.id, token: cap.token, start, guests }),
     });
     if (!res.ok) return false;
     const data = (await res.json()) as { ok?: unknown } | null;
@@ -219,6 +223,29 @@ export async function confirmSigningBooking(env: Env, cap: SigningCapability, st
   } catch {
     return false;
   }
+}
+
+/** Guest emails for a signing-session booking: at most 5, each a
+ *  well-formed address, deduplicated after lowercasing, with the
+ *  excluded addresses (the signer and the owner) stripped. Null means
+ *  the list is refused: not an array, too long, or carrying an invalid
+ *  or duplicated address. The caller refuses the booking on null. */
+export function parseGuests(raw: unknown, excludes: string[]): string[] | null {
+  if (raw === undefined) return [];
+  if (!Array.isArray(raw)) return null;
+  if (raw.length > 5) return null;
+  const skip = new Set(excludes.map((e) => e.toLowerCase()));
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const entry of raw) {
+    if (typeof entry !== 'string') return null;
+    const email = entry.trim().toLowerCase();
+    if (email.length > 254 || !EMAIL_RE.test(email)) return null;
+    if (seen.has(email)) return null;
+    seen.add(email);
+    if (!skip.has(email)) out.push(email);
+  }
+  return out;
 }
 
 export interface ParsedBooking {
@@ -398,7 +425,7 @@ async function handleSlots(req: Request, env: Env, origin: string | null, ip: st
   }
   // A signing-session read carries its capability: checked with the Pages
   // that own the request before quoting, never served from the shared
-  // first-call cache, and quoted at the 30-minute signing length.
+  // first-call cache, and quoted at the 45-minute kickoff length.
   const url = new URL(req.url);
   if (url.searchParams.has('signing') || url.searchParams.has('key')) {
     const signing = parseSigningCapability({ id: url.searchParams.get('signing'), token: url.searchParams.get('key') });
@@ -474,6 +501,7 @@ async function handleBook(req: Request, env: Env, origin: string | null, ip: str
     if (!env.SIGN_BOOKING_SECRET) return refused('unavailable', 503, origin);
   }
   let check: SigningCheck | null = null;
+  let guests: string[] = [];
   if (signing) {
     check = await checkSigningCapability(env, signing);
     if (!check) return refused('invalid', 400, origin);
@@ -483,6 +511,11 @@ async function handleBook(req: Request, env: Env, origin: string | null, ip: str
       email: check.signerEmail.toLowerCase(),
       lang: check.lang,
     };
+    // Guests ride only on a signing session: the signer can bring up to 5
+    // people, and the signer's own and the owner's addresses never count.
+    const parsed = parseGuests((body as Record<string, unknown>).guests, [check.signerEmail, check.ownerEmail]);
+    if (parsed === null) return refused('invalid', 400, origin);
+    guests = parsed;
   }
   const service = signing ? SIGNING_SERVICE : 'first-call';
   const minutes = signing ? SIGNING_MINUTES : 15;
@@ -497,6 +530,7 @@ async function handleBook(req: Request, env: Env, origin: string | null, ip: str
     minutes,
     contactKey: key,
     attendee: fields.email,
+    ...(signing && guests.length > 0 ? { guests } : {}),
     conference: true,
     sendUpdates: 'all',
     summary: (SERVICE_LABEL[fields.lang][service] ?? SERVICE_LABEL[fields.lang]['first-call']) + ' · ' + fields.name,
@@ -507,7 +541,7 @@ async function handleBook(req: Request, env: Env, origin: string | null, ip: str
   if (res.ok) {
     // The booked time is confirmed with the Pages only after the successful
     // reservation, so the owner list reads it and the link stops working.
-    if (signing && !(await confirmSigningBooking(env, signing, fields.slot))) {
+    if (signing && !(await confirmSigningBooking(env, signing, fields.slot, guests))) {
       // Do not report a successful signing session if Pages could not mark
       // the capability used. Compensate by releasing the calendar event.
       await calendarCall(env, { action: 'cancel', contactKey: key, startIso: fields.slot, now });
@@ -519,7 +553,7 @@ async function handleBook(req: Request, env: Env, origin: string | null, ip: str
       await postOperatorNote(env, {
         name: nameBase(fields.email),
         text: changeLine(
-          signing ? 'Sesión de firma agendada (web)' : 'Primera llamada agendada (web)',
+          signing ? 'Sesión de contexto agendada (web)' : 'Primera llamada agendada (web)',
           service,
           fields.slot,
           fields.name,
