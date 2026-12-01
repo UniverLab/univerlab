@@ -72,6 +72,35 @@ test('a failing binding fetch is calendar-down', async () => {
   expect(res).toEqual({ ok: false, reason: 'calendar-down' });
 });
 
+test('an operator booking carries the free-form service, minutes, start and notice options', async () => {
+  const { seen, env } = bookingEnv(() => ({ ok: true, eventId: 'ev9', kind: 'booked', meet: 'https://meet.example/x' }));
+  const res = await calendarCall(env, {
+    action: 'reserve',
+    contactKey: 'wa:573001112222',
+    service: 'firma del contrato',
+    lang: 'es',
+    startIso: '2026-01-08T20:00:00.000Z',
+    minutes: 60,
+    summary: 'firma del contrato · ana (operador)',
+    description: 'Reserva del operador para ana: firma del contrato.',
+    conference: true,
+    sendUpdates: 'none',
+    now: 1767225600000,
+  });
+  expect(res).toMatchObject({ ok: true, eventId: 'ev9' });
+  expect(seen).toHaveLength(1);
+  expect(seen[0].body).toMatchObject({
+    action: 'reserve',
+    contactKey: 'wa:573001112222',
+    service: 'firma del contrato',
+    startIso: '2026-01-08T20:00:00.000Z',
+    minutes: 60,
+    summary: 'firma del contrato · ana (operador)',
+    conference: true,
+    sendUpdates: 'none',
+  });
+});
+
 test('a refusal uses the fixed wording, registers and briefs the operator', async () => {
   const code = await refuseAndHandOff(ENV as never, {
     lang: 'es',
