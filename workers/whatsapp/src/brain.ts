@@ -109,14 +109,15 @@ export async function answer(
   cfg: ModelConfig = modelConfig({}),
   phone = '',
   extraHosts: string[] = [],
-  foundingLeft?: number | null
+  foundingLeft?: number | null,
+  sessionSummary = ''
 ): Promise<Answer> {
   try {
     const raw = await runModel(
       ai,
       cfg,
       [
-        { role: 'system', content: systemPrompt(lang, phone, foundingLeft) },
+        { role: 'system', content: systemPrompt(lang, phone, foundingLeft, sessionSummary) },
         // Client-written turns travel as marked DATA user content; the
         // model's own earlier turns stay untouched.
         ...history.map((t) => ({

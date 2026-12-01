@@ -1075,8 +1075,9 @@ export const es: Dict = {
       offTopic: 'Solo puedo ayudarte con UniverLab y el Banco de trabajo: cuéntame en qué te ayudo con eso.',
       noBooking: 'No veo ninguna reserva ni apartado a tu nombre. Si quieres, agendamos: cuéntame qué te gustaría tratar.',
       howToPay: 'Puedes pagar por Bre-B en Colombia o por PayPal desde afuera. El espacio queda tuyo al verificar el pago: mándame el comprobante por aquí.',
-      greeting: '¡Hola! Cuéntame en qué te puedo ayudar: te explico qué hace UniverLab, qué incluye el Banco de trabajo o te agendo una primera llamada gratis.',
+      greeting: '¡Hola! Cuéntame en qué te puedo ayudar: te explico qué hace UniverLab, qué incluye el Banco de trabajo o te agendo una primera llamada gratis. Envía /new para empezar de nuevo.',
       openSourceFallback: 'Mira la documentación en univerlab.org y los repositorios en github.com/UniverLab. Dime de qué herramienta se trata y te paso su enlace exacto.',
+      newSession: 'Listo, empecemos de nuevo; cuéntame en qué te puedo ayudar.',
     },
     quiet: {
       awayNotice: 'Gracias, ya le pasé tu mensaje a una persona del laboratorio: te responde a partir del {date}. Yo sigo aquí para lo que pueda resolver yo mismo.',

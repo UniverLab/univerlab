@@ -1081,8 +1081,9 @@ export const en = {
       offTopic: 'I can only help with UniverLab and the Workbench: tell me what you need there.',
       noBooking: 'I see no booking or hold under your name. If you like, we can book one: tell me what you would like to cover.',
       howToPay: 'You can pay by Bre-B in Colombia or by PayPal from abroad. The slot is yours once the payment is checked: send me the receipt here.',
-      greeting: 'Hi! Tell me how I can help: I can explain what UniverLab does, what the Workbench includes, or book you a free first call.',
+      greeting: 'Hi! Tell me how I can help: I can explain what UniverLab does, what the Workbench includes, or book you a free first call. Send /new to start fresh.',
       openSourceFallback: 'See the docs at univerlab.org and the repositories at github.com/UniverLab. Tell me which tool it is about and I will send you its exact link.',
+      newSession: 'Done, let\'s start fresh; tell me how I can help.',
     },
     quiet: {
       awayNotice: 'Thanks, I already passed your message to a person at the lab: they will reply from {date}. I am still here for anything I can handle myself.',

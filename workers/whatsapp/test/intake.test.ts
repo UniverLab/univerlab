@@ -223,3 +223,21 @@ test('formatBrief caps long input at 1600 chars and six bullets', () => {
   expect(out.length).toBeLessThanOrEqual(1600);
   expect(out).toContain('Primera llamada');
 });
+
+test('intake appends the earlier-sessions summary to the system prompt', async () => {
+  let system = '';
+  const ai = {
+    run: async (_m: string, input: unknown) => {
+      system = (input as { messages: Array<{ role: string; content: string }> }).messages[0].content;
+      return { response: '{"status":"more","reply":"¿Qué usas hoy?"}' };
+    },
+  };
+  await intake(ai, state(), 'uso sheets', modelConfig({}), 'ana; consulta');
+  expect(system).toContain('EARLIER SESSIONS SUMMARY:');
+  expect(system).toContain('ana; consulta');
+});
+
+test('intake omits the summary block when there is no earlier session', () => {
+  expect(intakePrompt('es')).not.toContain('EARLIER SESSIONS SUMMARY:');
+  expect(intakePrompt('es', 'ana; consulta')).toContain('EARLIER SESSIONS SUMMARY:');
+});

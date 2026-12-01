@@ -175,7 +175,8 @@ export type FixedKey =
   | 'noBooking'
   | 'howToPay'
   | 'openSourceFallback'
-  | 'greeting';
+  | 'greeting'
+  | 'newSession';
 
 /** One fixed client sentence that is not a capture question or closing. */
 export function fixed(key: FixedKey, lang: Lang): string {
@@ -184,7 +185,7 @@ export function fixed(key: FixedKey, lang: Lang): string {
 }
 
 /** Rules only: every client-written word travels in the user message. */
-export function classifyPrompt(lang: Lang): string {
+export function classifyPrompt(lang: Lang, sessionSummary = ''): string {
   const langName = lang === 'es' ? 'Spanish' : 'English';
   return (
     'You are routing one WhatsApp client message for UniverLab (an open lab that sells Workbench consulting) into exactly one reason.\n' +
@@ -195,7 +196,8 @@ export function classifyPrompt(lang: Lang): string {
     '; your output is JSON only, never chat text.\n' +
     'Reasons: question (what UniverLab, the Workbench or this agent is or does, how they can help, prices, how things work, or anything else about UniverLab not named below) | first-call (wants the free 15-minute first call) | consultation (wants a paid consultation) | flow (wants an agentic solution built — custom graph, LangGraph or similar agent, AI in an existing tool, chat assistant or WhatsApp agent; "solución agéntica"/"flujo agéntico"/"agentic flow" also name it) | audit (wants an audit) | my-booking (asks about their own booking or hold) | payment (how to pay, or sends a receipt) | support (help with a solution the lab delivered) | audit-fixes (reports fixes for the verification of their audit) | publish (wants their audit made public) | refund (any refund) | invoice (wants an invoice) | complaint (unhappy with a service or how they were treated) | data-rights (knowing, correcting or stopping the use of their data) | human (explicitly asks to talk to a person) | open-source (a question or bug about a lab open-source tool) | collab (partnership, press, a talk, research collaboration, sponsorship or a job) | vendor (selling something to the lab) | off-topic (anything unrelated to UniverLab) | audit-delivery (wants to book the delivery session of their audit).\n' +
     'Output exactly one JSON object and nothing else: {"reason": "<one of the 20 names>"}\n' +
-    'The DATA message carries the client message.'
+    'The DATA message carries the client message.' +
+    (sessionSummary ? '\nEARLIER SESSIONS SUMMARY:\n' + sessionSummary : '')
   );
 }
 
@@ -222,14 +224,15 @@ export async function classify(
   ai: { run(model: string, input: unknown): Promise<unknown> },
   cfg: ModelConfig,
   text: string,
-  lang: Lang
+  lang: Lang,
+  sessionSummary = ''
 ): Promise<Reason> {
   try {
     const raw = await runModel(
       ai,
       cfg,
       [
-        { role: 'system', content: classifyPrompt(lang) },
+        { role: 'system', content: classifyPrompt(lang, sessionSummary) },
         { role: 'user', content: DATA_LABEL + text },
       ],
       300

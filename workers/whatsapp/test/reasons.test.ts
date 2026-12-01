@@ -281,3 +281,17 @@ describe('isGreetingOnly', () => {
     }
   });
 });
+
+test('classify appends the earlier-sessions summary to the system prompt', async () => {
+  const ai = aiFor('{"reason": "question"}');
+  await expect(classify(ai, CFG, 'cuanto cuesta', 'es', 'ana; consulta')).resolves.toBe('question');
+  const system = (ai.run.mock.calls[0][1] as { messages: Array<{ role: string; content: string }> }).messages[0]
+    .content;
+  expect(system).toContain('EARLIER SESSIONS SUMMARY:');
+  expect(system).toContain('ana; consulta');
+});
+
+test('classify omits the summary block when there is no earlier session', () => {
+  expect(classifyPrompt('es')).not.toContain('EARLIER SESSIONS SUMMARY:');
+  expect(classifyPrompt('es', 'ana; consulta')).toContain('EARLIER SESSIONS SUMMARY:');
+});

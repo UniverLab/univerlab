@@ -279,3 +279,28 @@ test('answer sends the configured model and its options, never overriding messag
   expect(sent.max_tokens).toBe(800);
   expect((sent.messages as unknown[]).length).toBe(2);
 });
+
+test('answer appends the earlier-sessions summary to the system prompt', async () => {
+  let system = '';
+  const ai = {
+    run: async (_model: string, input: unknown) => {
+      system = (input as { messages: Array<{ role: string; content: string }> }).messages[0].content;
+      return { response: '{"reply":"Hola","handoff":false,"booking":false,"service":""}' };
+    },
+  };
+  await answer(ai, [], 'es', modelConfig({}), '', [], null, 'ana; consultoria de flujos; Booking: held');
+  expect(system).toContain('EARLIER SESSIONS SUMMARY:');
+  expect(system).toContain('ana; consultoria de flujos; Booking: held');
+});
+
+test('answer omits the summary block when there is no earlier session', async () => {
+  let system = '';
+  const ai = {
+    run: async (_model: string, input: unknown) => {
+      system = (input as { messages: Array<{ role: string; content: string }> }).messages[0].content;
+      return { response: '{"reply":"Hola","handoff":false,"booking":false,"service":""}' };
+    },
+  };
+  await answer(ai, [], 'es');
+  expect(system).not.toContain('EARLIER SESSIONS SUMMARY:');
+});

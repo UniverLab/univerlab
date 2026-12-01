@@ -68,7 +68,7 @@ export interface IntakeResult {
 }
 
 /** Rules only: every client-written word travels in the user message. */
-export function intakePrompt(lang: Lang): string {
+export function intakePrompt(lang: Lang, sessionSummary = ''): string {
   const langName = lang === 'es' ? 'Spanish' : 'English';
   return (
     'You are classifying the latest client message in a short WhatsApp booking intake for UniverLab.\n' +
@@ -78,7 +78,8 @@ export function intakePrompt(lang: Lang): string {
     'Reply in ' + langName + ' when you write a follow-up.\n' +
     'Statuses: "declined" when the client prefers not to answer; "handoff" when the message is about payment, a payment proof, cancelling, asks for a human, is upset, asks something unrelated to the booking, or is not text-like content; "ready" when you already know their goal plus some context (or there are at least two substantive answers); otherwise "more" with a reply asking ONLY what is still missing, one short question, at most 300 characters.\n' +
     'Output exactly one JSON object and nothing else: {"status": "more"|"ready"|"declined"|"handoff", "reply": "<follow-up or empty string>"}\n' +
-    'The DATA message carries what is known so far plus the latest client message.'
+    'The DATA message carries what is known so far plus the latest client message.' +
+    (sessionSummary ? '\nEARLIER SESSIONS SUMMARY:\n' + sessionSummary : '')
   );
 }
 
@@ -115,14 +116,15 @@ export async function intake(
   ai: { run(model: string, input: unknown): Promise<unknown> },
   state: IntakeState,
   latest: string,
-  cfg: ModelConfig = modelConfig({})
+  cfg: ModelConfig = modelConfig({}),
+  sessionSummary = ''
 ): Promise<IntakeResult> {
   try {
     const raw = await runModel(
       ai,
       cfg,
       [
-        { role: 'system', content: intakePrompt(state.lang) },
+        { role: 'system', content: intakePrompt(state.lang, sessionSummary) },
         { role: 'user', content: intakeData(state, latest) },
       ],
       800

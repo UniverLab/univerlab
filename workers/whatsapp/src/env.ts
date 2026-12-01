@@ -24,6 +24,7 @@ export interface Env {
   BURST_QUIET_MS?: string;
   BURST_MAX_MS?: string;
   GUARD_CONFIG?: string;
+  SESSION_WINDOW_MS?: string;
 }
 
 /** How long the agent waits for a burst of client messages before answering. */
@@ -36,6 +37,15 @@ export interface BurstConfig {
 
 export const DEFAULT_BURST_QUIET_MS = 7000;
 export const DEFAULT_BURST_MAX_MS = 25000;
+
+/** A session ends after this long without client messages. The window is
+ *  deploy configuration with a 6-hour fallback, following the burst pattern. */
+export const DEFAULT_SESSION_WINDOW_MS = 6 * 3600 * 1000;
+
+export function sessionWindowMs(env: { SESSION_WINDOW_MS?: string }): number {
+  const window = Number(env.SESSION_WINDOW_MS);
+  return Number.isFinite(window) && window >= 0 ? window : DEFAULT_SESSION_WINDOW_MS;
+}
 
 /** The burst window is deploy configuration with these defaults as fallback,
  *  following the TEXT_MODEL pattern in brain.ts. */
