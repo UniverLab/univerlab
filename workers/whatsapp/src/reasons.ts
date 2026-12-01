@@ -174,7 +174,8 @@ export type FixedKey =
   | 'offTopic'
   | 'noBooking'
   | 'howToPay'
-  | 'openSourceFallback';
+  | 'openSourceFallback'
+  | 'greeting';
 
 /** One fixed client sentence that is not a capture question or closing. */
 export function fixed(key: FixedKey, lang: Lang): string {
@@ -192,7 +193,7 @@ export function classifyPrompt(lang: Lang): string {
     'The client writes in ' +
     langName +
     '; your output is JSON only, never chat text.\n' +
-    'Reasons: question (the knowledge text answers it) | first-call (wants the free 15-minute first call) | consultation (wants a paid consultation) | flow (wants an agentic solution built — custom graph, LangGraph or similar agent, AI in an existing tool, chat assistant or WhatsApp agent; "solución agéntica"/"flujo agéntico"/"agentic flow" also name it) | audit (wants an audit) | my-booking (asks about their own booking or hold) | payment (how to pay, or sends a receipt) | support (help with a solution the lab delivered) | audit-fixes (reports fixes for the verification of their audit) | publish (wants their audit made public) | refund (any refund) | invoice (wants an invoice) | complaint (unhappy with a service or how they were treated) | data-rights (knowing, correcting or stopping the use of their data) | human (wants a person, or anything not covered) | open-source (a question or bug about a lab open-source tool) | collab (partnership, press, a talk, research collaboration, sponsorship or a job) | vendor (selling something to the lab) | off-topic (anything unrelated to UniverLab) | audit-delivery (wants to book the delivery session of their audit).\n' +
+    'Reasons: question (what UniverLab, the Workbench or this agent is or does, how they can help, prices, how things work, or anything else about UniverLab not named below) | first-call (wants the free 15-minute first call) | consultation (wants a paid consultation) | flow (wants an agentic solution built — custom graph, LangGraph or similar agent, AI in an existing tool, chat assistant or WhatsApp agent; "solución agéntica"/"flujo agéntico"/"agentic flow" also name it) | audit (wants an audit) | my-booking (asks about their own booking or hold) | payment (how to pay, or sends a receipt) | support (help with a solution the lab delivered) | audit-fixes (reports fixes for the verification of their audit) | publish (wants their audit made public) | refund (any refund) | invoice (wants an invoice) | complaint (unhappy with a service or how they were treated) | data-rights (knowing, correcting or stopping the use of their data) | human (explicitly asks to talk to a person) | open-source (a question or bug about a lab open-source tool) | collab (partnership, press, a talk, research collaboration, sponsorship or a job) | vendor (selling something to the lab) | off-topic (anything unrelated to UniverLab) | audit-delivery (wants to book the delivery session of their audit).\n' +
     'Output exactly one JSON object and nothing else: {"reason": "<one of the 20 names>"}\n' +
     'The DATA message carries the client message.'
   );
@@ -371,4 +372,22 @@ export function formatReasonNote(n: ReasonNote): string {
     .slice(0, 3)
     .map((b) => '- ' + b);
   return (head + '\n' + bullets.join('\n')).slice(0, 1600);
+}
+
+const GREETING_WORDS = new Set([
+  'hola', 'holi', 'holaa', 'buenas', 'buenos', 'buen', 'dia', 'dias', 'tardes', 'noches', 'saludos',
+  'que', 'tal', 'como', 'estas', 'esta', 'vas', 'va', 'todo', 'bien',
+  'hi', 'hello', 'hey', 'good', 'morning', 'afternoon', 'evening', 'there', 'how', 'are', 'you',
+]);
+const GREETING_CORE = new Set(['hola', 'holi', 'holaa', 'buenas', 'buenos', 'buen', 'saludos', 'hi', 'hello', 'hey', 'good']);
+
+/** A message that only greets (no question or request): the agent answers it
+ *  with a fixed sentence and never sends it to the classifier, which would
+ *  otherwise read it as "wants a person". */
+export function isGreetingOnly(text: string): boolean {
+  const t = text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  if (t.length > 60) return false;
+  const words = t.split(/[^a-z]+/).filter(Boolean);
+  if (words.length === 0 || words.length > 6) return false;
+  return words.every((w) => GREETING_WORDS.has(w)) && words.some((w) => GREETING_CORE.has(w));
 }

@@ -288,7 +288,7 @@ test('a single message is answered after the quiet window, not before', async ()
   const c = new Conversation(ctx as never, env as never);
   (answer as jest.Mock).mockResolvedValue({ reply: 'hola', booking: false, handoff: false });
 
-  await c.receive(inbound({ id: 'wamid.s1', text: 'hola' }));
+  await c.receive(inbound({ id: 'wamid.s1', text: 'qué hacen?' }));
 
   nowMs += 1000;
   await c.alarm();
@@ -450,7 +450,7 @@ test('a hold deadline still fires while a burst is open, then the burst is answe
     return { ok: false, reason: 'calendar-down' };
   });
 
-  await c.receive(inbound({ id: 'wamid.h1', text: 'hola' }));
+  await c.receive(inbound({ id: 'wamid.h1', text: 'qué hacen?' }));
 
   nowMs += 1000;
   await c.alarm();

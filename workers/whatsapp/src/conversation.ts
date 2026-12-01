@@ -57,6 +57,7 @@ import {
   closing as reasonClosing,
   complaintSays,
   fixed as reasonFixed,
+  isGreetingOnly,
   formatReasonNote,
   isCaptureReason,
   isDecline,
@@ -238,6 +239,8 @@ export class Conversation extends DurableObject<Env> {
   }
 
   private storeAssistant(at: number, id: string, text: string): void {
+    // The opening is the last thing the client heard until any other reply.
+    this.state('justOpened', id.endsWith('-opening') ? '1' : null);
     this.ctx.storage.sql.exec(
       'INSERT INTO messages (id, at, role, type, text, media_id) VALUES (?, ?, ?, ?, ?, ?)',
       id,
@@ -1892,6 +1895,16 @@ export class Conversation extends DurableObject<Env> {
           }
         }
         await this.finishBooking(m, st);
+        return;
+      }
+      // A bare greeting is not a topic: right after the opening (which
+      // already asks how to help) it gets no second message, later it gets
+      // one fixed sentence. Neither spends a model call.
+      if (isGreetingOnly(joined)) {
+        if (this.state('justOpened') === '1') return;
+        const hello = reasonFixed('greeting', lang);
+        await sendText(this.env, m.from, hello);
+        this.storeAssistant(m.timestamp, 'a-' + m.id + '-greeting', hello);
         return;
       }
       // A new topic (no booking, intake or capture in progress) is

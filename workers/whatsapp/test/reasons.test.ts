@@ -9,6 +9,7 @@ import {
   complaintSays,
   COMPLAINT_SAYS_AT,
   fixed,
+  isGreetingOnly,
   formatReasonNote,
   isCaptureReason,
   isDecline,
@@ -266,4 +267,17 @@ test('a complaint that already says what happened skips the question', () => {
   expect(complaintSays('todo mal')).toBe(false);
   expect(complaintSays('me cobraron dos veces y nadie responde')).toBe(true);
   expect(COMPLAINT_SAYS_AT).toBe(20);
+});
+
+describe('isGreetingOnly', () => {
+  it('reads bare greetings as greetings', () => {
+    for (const t of ['hola', 'Hola!', 'buenas tardes', 'Buenos días 👋', 'hola, ¿qué tal?', 'hi there', 'Hello']) {
+      expect(isGreetingOnly(t)).toBe(true);
+    }
+  });
+  it('never swallows a request', () => {
+    for (const t of ['dime cómo puedes ayudarme', 'hola, quiero una auditoría', 'buenas, cuánto cuesta', 'qué tal el precio', 'como', 'bien']) {
+      expect(isGreetingOnly(t)).toBe(false);
+    }
+  });
 });

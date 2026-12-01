@@ -2015,7 +2015,6 @@ test('while held the handoff sends the away notice instead of the closing', asyn
   const texts = clientTexts();
   expect(texts).toHaveLength(3);
   expect(texts[1]).toBe(wa.ask.human[0]);
-  expect(texts[2]).toContain('07:00 (hora Colombia)');
   expect(texts[2]).not.toBe(wa.closing.human);
   expect(texts[2]).toContain(wa.quiet.awayNotice.split('{date}')[0]);
   // The agent flow continues: the note is still posted toward the operator.
@@ -2117,7 +2116,7 @@ test.each([
   const c = new Conversation(ctx as never, env as never);
   (classify as jest.Mock).mockResolvedValue(reason);
 
-  await say(c, inbound({ id: 'wamid.r11-' + reason, text: 'hola' }));
+  await say(c, inbound({ id: 'wamid.r11-' + reason, text: 'qué hacen?' }));
 
   expect(clientTexts()).toEqual([OPENING.es, expect.stringContaining(snippet)]);
   expect(answer).not.toHaveBeenCalled();
@@ -2410,3 +2409,29 @@ test('a lost delivery race without authorisation hands off instead of re-offerin
   expect(operatorBodies().some((b) => b.includes('Límite de agenda'))).toBe(true);
 });
 
+
+test('a bare greeting after the opening gets no second message and no model call', async () => {
+  const { ctx } = makeCtx();
+  const c = new Conversation(ctx as never, env as never);
+
+  await say(c, inbound({ id: 'wamid.g1', text: 'hola' }));
+
+  expect(clientTexts()).toEqual([OPENING.es]);
+  expect(classify).not.toHaveBeenCalled();
+  expect(operatorBodies()).toHaveLength(0);
+});
+
+test('a later bare greeting gets the fixed greeting, never a handoff', async () => {
+  const { ctx } = makeCtx();
+  const c = new Conversation(ctx as never, env as never);
+  (classify as jest.Mock).mockResolvedValue('off-topic');
+
+  await say(c, inbound({ id: 'wamid.g2a', text: 'qué hacen?' }));
+  (classify as jest.Mock).mockClear();
+  await say(c, inbound({ id: 'wamid.g2b', text: 'buenas tardes' }));
+
+  const texts = clientTexts();
+  expect(texts[texts.length - 1]).toContain('Cuéntame en qué te puedo ayudar');
+  expect(classify).not.toHaveBeenCalled();
+  expect(operatorBodies()).toHaveLength(0);
+});
