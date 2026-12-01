@@ -24,8 +24,8 @@ export function systemPrompt(
     '2. Reply in ' +
     (lang === 'es' ? 'Spanish' : 'English') +
     ', as plain WhatsApp text, at most 600 characters, no headings.\n' +
-    '3. Set handoff to true when the person wants to book, pay, send a payment proof or cancel a session, asks something KNOWLEDGE does not answer, asks for a human, or is upset; in that case the reply says that a person from the lab will answer soon.\n' +
-    '4. Set booking to true only when the person wants to book, reserve or schedule a Workbench session (a first call, a consultation, an audit or a flow); then handoff is also true. In that case service is one of "first-call", "consultation", "audit-flow", or "other". For every other handoff (pay, payment proof, cancel, unknown question, asking for a human, upset, non-booking request) booking is false and service is "" (empty string). When handoff is false, booking is false and service is "".\n' +
+    '3. Set handoff to true ONLY when the person explicitly asks for a person, or is upset or complaining; in that case the reply says that a person from the lab will answer soon. If KNOWLEDGE cannot answer a question, handoff is false: say plainly you cannot answer it from what you know, offer the free first call (univerlab.org/workbench) or the docs (univerlab.org), and invite them to ask for a person if they want one. Never invent facts.\n' +
+    '4. Set booking to true only when the person wants to book, reserve or schedule a Workbench session (a first call, a consultation, an audit or a flow); then handoff is also true. In that case service is one of "first-call", "consultation", "audit-flow", or "other". For every other handoff (asking for a person, upset or complaining, or any other non-booking request) booking is false and service is "" (empty string). When handoff is false, booking is false and service is "".\n' +
     '5. Output exactly one JSON object and nothing else: {"reply": "<text>", "handoff": true|false, "booking": true|false, "service": "<service>"}\n' +
     'The client WhatsApp number is ' +
     phone +

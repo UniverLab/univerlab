@@ -304,3 +304,16 @@ test('answer omits the summary block when there is no earlier session', async ()
   await answer(ai, [], 'es');
   expect(system).not.toContain('EARLIER SESSIONS SUMMARY:');
 });
+
+test('an unanswerable question is answered plainly with no handoff', async () => {
+  const reply =
+    'No puedo responder eso con lo que sé. Puedes agendar la primera llamada gratis en https://univerlab.org/workbench o ver los docs en https://univerlab.org . Y si quieres te paso con una persona.';
+  const ai = {
+    run: async () => ({
+      response: JSON.stringify({ reply, handoff: false, booking: false, service: '' }),
+    }),
+  };
+  await expect(
+    answer(ai, [{ role: 'user', text: 'cuál es la capital de Narnia?' }], 'es')
+  ).resolves.toEqual({ reply, handoff: false, booking: false, service: '' });
+});

@@ -1056,6 +1056,10 @@ export const es: Dict = {
         '¿De qué auditoría se trata?',
         '¿Hay algo más que deba saber la persona que prepara tu entrega?',
       ],
+      payment: [
+        '¿De qué servicio es este pago y ya tienes el comprobante?',
+        '¿Algo más que deba saber la persona que lo revisa?',
+      ],
     },
     closing: {
       support: 'Gracias, le pasé tu caso a una persona del laboratorio y te responde por aquí para seguirlo contigo.',
@@ -1068,6 +1072,7 @@ export const es: Dict = {
       human: 'Gracias, ya le pasé tu mensaje a una persona del laboratorio y te responde por aquí.',
       collab: 'Gracias, le pasé tu propuesta a una persona del laboratorio y te responde por aquí.',
       'audit-delivery': 'Gracias, le pasé tu solicitud de entrega a una persona del laboratorio y te responde por aquí.',
+      payment: 'Gracias, le pasé tu pago a una persona del laboratorio y te responde por aquí.',
     },
     fixed: {
       complaintAck: 'Lo que me cuentas lo lee una persona del laboratorio y te responde por aquí.',

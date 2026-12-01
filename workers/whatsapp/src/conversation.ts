@@ -2009,7 +2009,7 @@ export class Conversation extends DurableObject<Env> {
       }
       // A new topic (no booking, intake or capture in progress) is
       // classified into exactly one reason; code decides what happens.
-      const reason = await classify(this.ai(), modelConfig(this.env), joined, lang, this.sessionSummary());
+      const reason = await classify(this.ai(), modelConfig(this.env), this.historyTurns(), lang, this.sessionSummary());
       const startIntake = async (service: IntakeState['service']): Promise<void> => {
         const ask = INTAKE_ASK[lang];
         await sendText(this.env, m.from, ask);
@@ -2095,13 +2095,6 @@ export class Conversation extends DurableObject<Env> {
           const text = reasonFixed('noBooking', lang);
           await sendText(this.env, m.from, text);
           this.storeAssistant(m.timestamp, 'a-' + m.id + '-nobooking', text);
-          return;
-        }
-        case 'payment': {
-          // How to pay is fixed code text; a receipt follows the proof path.
-          const text = reasonFixed('howToPay', lang);
-          await sendText(this.env, m.from, text);
-          this.storeAssistant(m.timestamp, 'a-' + m.id + '-howtopay', text);
           return;
         }
         case 'open-source': {

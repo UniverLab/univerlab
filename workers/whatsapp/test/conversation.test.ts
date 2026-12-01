@@ -1988,6 +1988,7 @@ test.each([
   ['data-rights'],
   ['human'],
   ['collab'],
+  ['payment'],
 ] as Array<[string]>)('a new topic classified as %s asks its fixed first question', async (reason) => {
   const { ctx } = makeCtx();
   const c = new Conversation(ctx as never, env as never);
@@ -2281,7 +2282,6 @@ test('a tag from an aborted flow intake does not leak into the next booking note
 });
 
 test.each([
-  ['payment', 'Puedes pagar por Bre-B'],
   ['vendor', 'no recibimos propuestas de venta'],
   ['off-topic', 'Solo puedo ayudarte con UniverLab'],
 ] as Array<[string, string]>)('a new topic classified as %s gets its fixed sentence with no handoff', async (reason, snippet) => {

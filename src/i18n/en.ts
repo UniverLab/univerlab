@@ -1062,6 +1062,10 @@ export const en = {
         'Which audit is it about?',
         'Anything else the person preparing your delivery should know?',
       ],
+      payment: [
+        'Which service is this payment for, and do you already have the receipt?',
+        'Anything else the person checking it should know?',
+      ],
     },
     closing: {
       support: 'Thanks, I passed your case to a person at the lab and they will reply to you here to follow it with you.',
@@ -1074,6 +1078,7 @@ export const en = {
       human: 'Thanks, I already passed your message to a person at the lab and they will reply to you here.',
       collab: 'Thanks, I passed your proposal to a person at the lab and they will reply to you here.',
       'audit-delivery': 'Thanks, I passed your delivery request to a person at the lab and they will reply to you here.',
+      payment: 'Thanks, I passed your payment to a person at the lab and they will reply to you here.',
     },
     fixed: {
       complaintAck: 'What you tell me is read by a person at the lab, who replies to you here.',
