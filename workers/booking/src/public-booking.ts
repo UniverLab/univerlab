@@ -164,7 +164,10 @@ export function parseSigningCapability(input: unknown): SigningCapability | null
 
 function pagesOrigin(env: Env): string {
   const raw = (env.SIGN_PAGES_ORIGIN ?? '').trim();
-  return raw === '' ? SITE : raw.replace(/\/+$/, '');
+  if (raw === '') return SITE;
+  let end = raw.length;
+  while (end > 0 && raw[end - 1] === '/') end--;
+  return raw.slice(0, end);
 }
 
 export interface SigningCheck {
