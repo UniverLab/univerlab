@@ -9,6 +9,8 @@ export interface IntakeState {
   opening: string;
   answers: string[];
   asks: number;
+  /** Last question the agent asked: the topic check reads it back. */
+  lastAsk?: string;
   /** Client number, so the follow-up check reads the right price list. */
   phone?: string;
 }

@@ -81,6 +81,7 @@ import {
   type CaptureReason,
   type CaptureState,
 } from './reasons';
+import { checkTopic } from './topic';
 import { changeLine, sameDayAfterBookingDigest } from './daybook';
 import { contactKey, EXISTING, LIMIT_TEXT, SLOT_TAKEN } from './limits';
 import { calendarCall, refuseAndHandOff, seedFromActive, type ActiveInfo } from './reservations';
@@ -1937,45 +1938,64 @@ export class Conversation extends DurableObject<Env> {
           this.state('capture', null);
           await this.reasonHandoff(m, cap.reason, cap.lang, cap.opening, cap.answers, m.id + '-silent');
         } else {
-          await this.answerCapture(m, cap);
-          return;
+          const questions = reasonAsk(cap.reason, cap.lang);
+          const open = questions[Math.min(cap.answers.length, questions.length - 1)];
+          const held = await checkTopic(this.ai(), modelConfig(this.env), open, joined, cap.lang);
+          if (held !== 'topic') {
+            await this.answerCapture(m, cap);
+            return;
+          }
+          this.state('capture', null);
         }
       }
       const saved = this.state('intake');
       if (saved) {
         const st = JSON.parse(saved) as IntakeState;
-        const res = await intake(this.ai(), st, m.text ?? '', modelConfig(this.env), this.sessionSummary());
-        if (res.status === 'handoff') {
+        const held = await checkTopic(
+          this.ai(),
+          modelConfig(this.env),
+          st.lastAsk ?? INTAKE_ASK[st.lang],
+          joined,
+          st.lang
+        );
+        if (held === 'topic') {
           this.state('intake', null);
           this.state('intakeReason', null);
-          const fallback = FALLBACK[lang];
-          await sendText(this.env, m.from, fallback);
-          this.storeAssistant(m.timestamp, 'a-' + m.id, fallback);
-          await this.notify(m);
-          return;
-        }
-        st.answers.push((m.text ?? '').slice(0, 500));
-        st.answers = st.answers.slice(-8);
-        if (res.status === 'more' && st.asks < 2) {
-          const follow = res.reply || INTAKE_FOLLOWUP[st.lang];
-          await sendText(this.env, m.from, follow);
-          this.storeAssistant(m.timestamp, 'a-' + m.id, follow);
-          // An empty follow-up means the model text failed the reply
-          // check: a person takes over from here.
-          if (!res.reply) await this.notify(m);
-          st.asks += 1;
-          this.state('intake', JSON.stringify(st));
-          return;
-        }
-        if (res.status === 'ready') {
-          const service = normalizeService(st.service);
-          if (service === 'first-call' || service === 'consultation') {
-            await this.startBooking(m, st, service);
+        } else {
+          const res = await intake(this.ai(), st, m.text ?? '', modelConfig(this.env), this.sessionSummary());
+          if (res.status === 'handoff') {
+            this.state('intake', null);
+            this.state('intakeReason', null);
+            const fallback = FALLBACK[lang];
+            await sendText(this.env, m.from, fallback);
+            this.storeAssistant(m.timestamp, 'a-' + m.id, fallback);
+            await this.notify(m);
             return;
           }
+          st.answers.push((m.text ?? '').slice(0, 500));
+          st.answers = st.answers.slice(-8);
+          if (res.status === 'more' && st.asks < 2) {
+            const follow = res.reply || INTAKE_FOLLOWUP[st.lang];
+            await sendText(this.env, m.from, follow);
+            this.storeAssistant(m.timestamp, 'a-' + m.id, follow);
+            // An empty follow-up means the model text failed the reply
+            // check: a person takes over from here.
+            if (!res.reply) await this.notify(m);
+            st.asks += 1;
+            st.lastAsk = follow;
+            this.state('intake', JSON.stringify(st));
+            return;
+          }
+          if (res.status === 'ready') {
+            const service = normalizeService(st.service);
+            if (service === 'first-call' || service === 'consultation') {
+              await this.startBooking(m, st, service);
+              return;
+            }
+          }
+          await this.finishBooking(m, st);
+          return;
         }
-        await this.finishBooking(m, st);
-        return;
       }
       // A bare greeting is not a topic: right after the opening (which
       // already asks how to help) it gets no second message, later it gets
@@ -2005,6 +2025,7 @@ export class Conversation extends DurableObject<Env> {
           opening: (m.text ?? '').slice(0, 500),
           answers: [],
           asks: 1,
+          lastAsk: ask,
           phone: m.from,
         };
         this.state('intake', JSON.stringify(st));
