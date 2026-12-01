@@ -3,6 +3,7 @@ import { es } from '../../../src/i18n/es.ts';
 import { contactEmail } from '../../../src/lib/contact-email';
 import { formatFoundingLeft } from '../../../src/lib/founding-spots.ts';
 import type { Lang } from './lang';
+import { toolFacts } from './tools';
 
 /** The founding offer carries the live count when it is known; a zero count
  *  drops the offer. Undefined keeps the legacy offer with no number. */
@@ -90,10 +91,10 @@ export function knowledge(lang: Lang, phone = '', foundingLeft?: number | null):
       : 'Right of retraction: 5 business days from booking when you book more than five days ahead, unless the service has already started at your request (Ley 1480 de 2011, art. 47).'
   );
   lines.push('## ' + (lang === 'es' ? 'Herramientas abiertas: documentación e issues' : 'Open tools: docs and issues'));
-  for (const id of ['canopy', 'texforge', 'gitkit', 'ghscaff', 'facetmedia', 'demostage']) {
-    const tagline = (d.experiments as Record<string, { tagline: string }>)[id]?.tagline ?? id;
-    const docs = 'https://univerlab.org' + (lang === 'es' ? '/es/' : '/') + id + '/';
-    lines.push('- ' + id + ': docs ' + docs + ' · issues https://github.com/UniverLab/' + id + '/issues — ' + tagline);
+  for (const f of toolFacts(lang)) {
+    lines.push(
+      '- ' + f.id + ': ' + f.name + ' — ' + f.what + ' · ' + f.platforms + ' · ' + f.install.join(' · ') + ' · docs ' + f.docs + ' · install ' + f.installPage + ' · issues ' + f.issues
+    );
   }
   lines.push('## ' + (lang === 'es' ? 'Contacto' : 'Contact'));
   lines.push('https://univerlab.org' + (lang === 'es' ? '/es' : '') + '/workbench/');

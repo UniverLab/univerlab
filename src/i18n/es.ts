@@ -1084,6 +1084,16 @@ export const es: Dict = {
       openSourceFallback: 'Mira la documentación en univerlab.org y los repositorios en github.com/UniverLab. Dime de qué herramienta se trata y te paso su enlace exacto.',
       newSession: 'Listo, empecemos de nuevo; cuéntame en qué te puedo ayudar.',
     },
+    tools: {
+      platforms: 'Plataformas',
+      install: 'Instalación',
+      docs: 'Docs',
+      installPage: 'Página de instalación',
+      issues: 'Issues',
+      macLinux: 'macOS y Linux',
+      allThree: 'macOS, Linux y Windows',
+      caseOffer: 'Si tu caso no está cubierto, te lo paso a una persona.',
+    },
     quiet: {
       awayNotice: 'Gracias, ya le pasé tu mensaje a una persona del laboratorio: te responde a partir del {date}. Yo sigo aquí para lo que pueda resolver yo mismo.',
       heldHeader: 'UniverLab · mensajes en espera',

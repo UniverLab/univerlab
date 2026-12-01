@@ -20,8 +20,11 @@ export function checkReply(reply: string, lang: Lang, phone = '', extraHosts: st
   const urls = reply.match(URL_RE) ?? [];
   for (const u of urls) {
     try {
-      const host = new URL(u).hostname.toLowerCase();
+      const parsed = new URL(u);
+      const host = parsed.hostname.toLowerCase();
       if (host !== 'univerlab.org' && !host.endsWith('.univerlab.org') && !extra.has(host)) return false;
+      // github.com links are only admitted to the lab's own organisation.
+      if (host === 'github.com' && !parsed.pathname.startsWith('/UniverLab/')) return false;
     } catch {
       return false;
     }

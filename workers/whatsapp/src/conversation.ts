@@ -19,6 +19,7 @@ import { cleanName, markRead, sendText, type Inbound } from './meta';
 import { forwardUnread, isProofMedia, proofConfig, readProof } from './proof';
 import { transcribe, voiceConfig, VOICE_HANDOFF } from './audio';
 import { answer, FALLBACK, modelConfig, type Turn } from './brain';
+import { findTool, toolAnswer } from './tools';
 import { readFoundingLeft } from '../../../src/lib/founding-spots.ts';
 import {
   burstLimit,
@@ -2103,7 +2104,19 @@ export class Conversation extends DurableObject<Env> {
           const a = await answer(this.ai(), history, lang, modelConfig(this.env), m.from, ['github.com'], foundingLeft, this.sessionSummary());
           // Docs and issues links live on github.com, so the check admits
           // that host; a failing reply still never hands off to a person.
-          const text = a.handoff ? reasonFixed('openSourceFallback', lang) : a.reply;
+          // A named open tool bypasses the model: the answer comes from
+          // the site's own sources. Anything else keeps the model reply,
+          // or the fixed fallback plus the handoff offer when it hands off.
+          const said =
+            (m.text ?? '') +
+            ' ' +
+            history
+              .filter((t) => t.role === 'user')
+              .slice(-2)
+              .map((t) => t.text)
+              .join(' ');
+          const f = findTool(said, lang);
+          const text = f ? toolAnswer(lang, f) : a.handoff ? toolAnswer(lang, undefined) : a.reply;
           await sendText(this.env, m.from, text);
           this.storeAssistant(m.timestamp, 'a-' + m.id, text);
           return;

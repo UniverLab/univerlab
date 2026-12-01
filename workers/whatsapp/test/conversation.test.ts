@@ -2330,16 +2330,29 @@ test('a my-booking topic with nothing booked says so and offers to book', async 
   expect(operatorBodies()).toHaveLength(0);
 });
 
-test('an open-source answer never hands off, even when the reply check fails', async () => {
+test('a named open tool bypasses the model answer', async () => {
   const { ctx } = makeCtx();
   const c = new Conversation(ctx as never, env as never);
   (classify as jest.Mock).mockResolvedValue('open-source');
-  const wa = (es as unknown as { wa: { fixed: Record<string, string> } }).wa;
 
   (answer as jest.Mock).mockResolvedValue({ reply: 'mira https://evil.example/x', booking: false, handoff: true });
   await say(c, inbound({ id: 'wamid.r14', text: 'cómo instalo canopy' }));
 
-  expect(clientTexts()).toEqual([OPENING.es, wa.fixed.openSourceFallback]);
+  expect(clientTexts()).toEqual([OPENING.es, expect.stringContaining('install.univerlab.org/canopy')]);
+  expect(clientTexts()[1]).toContain('/canopy/docs/installation/');
+  expect(operatorBodies()).toHaveLength(0);
+});
+
+test('a tool-less open-source question hands off with the fallback and the handoff offer', async () => {
+  const { ctx } = makeCtx();
+  const c = new Conversation(ctx as never, env as never);
+  (classify as jest.Mock).mockResolvedValue('open-source');
+  const wa = (es as unknown as { wa: { fixed: Record<string, string>; tools: Record<string, string> } }).wa;
+
+  (answer as jest.Mock).mockResolvedValue({ reply: 'mira https://evil.example/x', booking: false, handoff: true });
+  await say(c, inbound({ id: 'wamid.r14b', text: 'cómo instalo mi impresora' }));
+
+  expect(clientTexts()).toEqual([OPENING.es, wa.fixed.openSourceFallback + ' ' + wa.tools.caseOffer]);
   expect(operatorBodies()).toHaveLength(0);
 });
 

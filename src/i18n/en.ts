@@ -1090,6 +1090,16 @@ export const en = {
       openSourceFallback: 'See the docs at univerlab.org and the repositories at github.com/UniverLab. Tell me which tool it is about and I will send you its exact link.',
       newSession: 'Done, let\'s start fresh; tell me how I can help.',
     },
+    tools: {
+      platforms: 'Platforms',
+      install: 'Install',
+      docs: 'Docs',
+      installPage: 'Install page',
+      issues: 'Issues',
+      macLinux: 'macOS and Linux',
+      allThree: 'macOS, Linux and Windows',
+      caseOffer: 'If your case is not covered, I can pass it to a person.',
+    },
     quiet: {
       awayNotice: 'Thanks, I already passed your message to a person at the lab: they will reply from {date}. I am still here for anything I can handle myself.',
       heldHeader: 'UniverLab · held messages',
