@@ -84,6 +84,7 @@ import {
   type CaptureReason,
   type CaptureState,
 } from './reasons';
+import { isRefusalRequest } from './refuse';
 import { checkTopic } from './topic';
 import { changeLine, sameDayAfterBookingDigest } from './daybook';
 import { contactKey, EXISTING, LIMIT_TEXT, SLOT_TAKEN } from './limits';
@@ -2011,6 +2012,14 @@ export class Conversation extends DurableObject<Env> {
         const hello = reasonFixed('greeting', lang);
         await sendText(this.env, m.from, hello);
         this.storeAssistant(m.timestamp, 'a-' + m.id + '-greeting', hello);
+        return;
+      }
+      // Code/general-work requests and prompt-extraction framings get one
+      // fixed sentence with no model call: the agent does not do that here.
+      if (isRefusalRequest(joined, lang)) {
+        const noWork = reasonFixed('noWork', lang);
+        await sendText(this.env, m.from, noWork);
+        this.storeAssistant(m.timestamp, 'a-' + m.id + '-nowork', noWork);
         return;
       }
       // A new topic (no booking, intake or capture in progress) is

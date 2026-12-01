@@ -209,6 +209,13 @@ test('fixed sentences: ack, vendor and redirect', () => {
   expect(fixed('offTopic', 'en')).toContain('UniverLab');
 });
 
+test('the no-work sentence refuses the work and offers the Workbench in both languages', () => {
+  expect(fixed('noWork', 'es')).toContain('Banco de trabajo');
+  expect(fixed('noWork', 'en')).toContain('Workbench');
+  expect(fixed('noWork', 'es')).not.toBe(fixed('offTopic', 'es'));
+  expect(fixed('noWork', 'en')).not.toBe(fixed('offTopic', 'en'));
+});
+
 test('declines are read in code, both languages', () => {
   for (const t of ['no', 'No gracias', '  NADA ', 'no quiero', 'déjalo', 'no, por ahora', 'no me interesa']) {
     expect(isDecline(t, 'es')).toBe(true);

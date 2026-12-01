@@ -1083,6 +1083,7 @@ export const es: Dict = {
       greeting: '¡Hola! Cuéntame en qué te puedo ayudar: te explico qué hace UniverLab, qué incluye el Banco de trabajo o te agendo una primera llamada gratis. Envía /new para empezar de nuevo.',
       openSourceFallback: 'Mira la documentación en univerlab.org y los repositorios en github.com/UniverLab. Dime de qué herramienta se trata y te paso su enlace exacto.',
       newSession: 'Listo, empecemos de nuevo; cuéntame en qué te puedo ayudar.',
+      noWork: 'Por aquí no escribo código, ensayos ni otros trabajos: te ayudo con UniverLab y su Banco de trabajo, y para código te oriento a una consultoría del Banco de trabajo.',
     },
     tools: {
       platforms: 'Plataformas',

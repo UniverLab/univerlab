@@ -1089,6 +1089,7 @@ export const en = {
       greeting: 'Hi! Tell me how I can help: I can explain what UniverLab does, what the Workbench includes, or book you a free first call. Send /new to start fresh.',
       openSourceFallback: 'See the docs at univerlab.org and the repositories at github.com/UniverLab. Tell me which tool it is about and I will send you its exact link.',
       newSession: 'Done, let\'s start fresh; tell me how I can help.',
+      noWork: 'I don\'t write code, essays or other work here: I help with UniverLab and its Workbench, and for code work the way in is a Workbench consultation.',
     },
     tools: {
       platforms: 'Platforms',
