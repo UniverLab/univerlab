@@ -29,8 +29,9 @@ each one to the Wrangler secret of the same name):
 
 Signing-session confirmation also requires `SIGN_BOOKING_SECRET` to be set
 to the same high-entropy secret in the booking Worker and the site's Pages
-Functions environment. Configure it in both Cloudflare environments; the
-booking deploy workflow does not manage this shared secret. Without it,
+Functions environment. The booking deploy workflow passes it from the
+`SIGN_BOOKING_SECRET` secret of the `production` environment; set the
+same value as a Pages secret of the site. Without it,
 signing-session slots and bookings fail closed.
 
 Calendar id and booking rules are configuration, not code: set them as
