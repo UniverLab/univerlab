@@ -54,6 +54,9 @@ const a = t.sign;
         <input id="up-audit" name="auditSlug" type="text" maxlength="128" />
         <span class="sign-hint">{a.upAuditHint}</span>
       </p>
+      <p class="sign-field">
+        <label class="sign-check" for="up-book-session"><input id="up-book-session" name="bookSession" type="checkbox" value="1" /> <span>{a.bookSessionOpt}</span></label>
+      </p>
       <input type="hidden" name="lang" value="es" />
       <p class="sign-error" id="sign-create-error" hidden></p>
       <p id="sign-created" hidden>{a.upLink} <a id="sign-created-link" href="#"></a></p>
@@ -96,6 +99,8 @@ const a = t.sign;
         data-days-left={a.daysLeft}
         data-open-verify={a.openVerify}
         data-download-original={a.downloadOriginal}
+        data-booked-session={a.bookedSession}
+        data-booked-guests={a.bookedGuests}
       >
       </tbody>
     </table>
@@ -129,6 +134,8 @@ const a = t.sign;
       daysLeft: el?.dataset['daysLeft'] ?? '',
       openVerify: el?.dataset['openVerify'] ?? '',
       downloadOriginal: el?.dataset['downloadOriginal'] ?? '',
+      bookedSession: el?.dataset['bookedSession'] ?? '',
+      bookedGuests: el?.dataset['bookedGuests'] ?? '',
     });
   </script>
 </BaseLayout>
@@ -155,6 +162,16 @@ const a = t.sign;
     border: 1px solid var(--line);
     border-radius: 3px;
     padding: 0.55rem 0.7rem;
+  }
+  .sign-owner .sign-check {
+    display: flex;
+    gap: 0.6rem;
+    align-items: flex-start;
+    font-size: 1rem;
+  }
+  .sign-owner .sign-check input {
+    width: auto;
+    margin-top: 0.3rem;
   }
   .sign-owner .sign-hint {
     display: block;

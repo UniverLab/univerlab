@@ -1,11 +1,25 @@
 import { DurableObject } from 'cloudflare:workers';
 import type { Env } from './env';
-import { burstConfig } from './env';
+import { burstConfig, sessionWindowMs } from './env';
+import {
+  appendSummary,
+  bookingSurvives,
+  buildSessionPart,
+  describeBooking,
+  isNewSessionCommand,
+  isSessionExpired,
+  LAST_CLIENT_AT,
+  SESSION_STARTED_AT,
+  SESSION_STARTED_MESSAGE_ID,
+  SESSION_SUMMARY,
+  TRANSIENT_KEYS,
+} from './session';
 import { burstDue, joinBurst, nextAlarm, type BurstState } from './burst';
 import { cleanName, markRead, sendText, type Inbound } from './meta';
 import { forwardUnread, isProofMedia, proofConfig, readProof } from './proof';
 import { transcribe, voiceConfig, VOICE_HANDOFF } from './audio';
 import { answer, FALLBACK, modelConfig, type Turn } from './brain';
+import { findTool, toolAnswer } from './tools';
 import { readFoundingLeft } from '../../../src/lib/founding-spots.ts';
 import {
   burstLimit,
@@ -14,6 +28,7 @@ import {
   guardConfig,
   GUARD_OVER,
   GUARD_PAUSED,
+  guardFallbackTake,
   guardHandoff,
   guardModelTake,
   guardQuietHold,
@@ -21,6 +36,7 @@ import {
   pausedNoticeDue,
   type PausedNotice,
 } from './guard';
+import { chainRunner } from './provider';
 import { awayNotice, isQuietHour, nextBusinessMorning, quietStartBefore } from './quiet';
 import {
   brief,
@@ -68,6 +84,8 @@ import {
   type CaptureReason,
   type CaptureState,
 } from './reasons';
+import { isRefusalRequest } from './refuse';
+import { checkTopic } from './topic';
 import { changeLine, sameDayAfterBookingDigest } from './daybook';
 import { contactKey, EXISTING, LIMIT_TEXT, SLOT_TAKEN } from './limits';
 import { calendarCall, refuseAndHandOff, seedFromActive, type ActiveInfo } from './reservations';
@@ -263,23 +281,71 @@ export class Conversation extends DurableObject<Env> {
     }
   }
 
+  /** The stored summary of earlier sessions, reused by model calls, never recomputed per message. */
+  private sessionSummary(): string {
+    return this.state(SESSION_SUMMARY) ?? '';
+  }
+
+  /** Close the current session and start a fresh one: the deterministic
+   *  summary is stored once, transient intake/capture/classification state is
+   *  dropped, and commitments (a held or booked session, the operator's
+   *  take/passthrough state) survive. Messages named in excludeIds (the burst
+   *  that triggered the close) belong to the new session, not the summary. */
+  private closeSession(
+    nowMs: number,
+    excludeIds?: Set<string>,
+    startAtSec?: number,
+    startMessageId?: string
+  ): void {
+    const startRaw = this.state(SESSION_STARTED_AT);
+    const startSec = startRaw === null ? NaN : Number(startRaw);
+    let asked: string[] = [];
+    try {
+      const rows = this.ctx.storage.sql
+        .exec("SELECT rowid, id, text, at FROM messages WHERE role = 'user' AND text IS NOT NULL ORDER BY rowid ASC")
+        .toArray() as Array<{ rowid: number; id: string; text: string; at: number }>;
+      const startMessage = this.state(SESSION_STARTED_MESSAGE_ID);
+      const startRow = rows.find((r) => r.id === startMessage)?.rowid;
+      asked = rows
+        .filter((r) => typeof r.text === 'string' && r.text.length > 0)
+        .filter((r) => (excludeIds !== undefined && excludeIds.has(r.id) ? false : true))
+        .filter((r) => (startRow !== undefined ? r.rowid >= startRow : Number.isFinite(startSec) ? r.at >= startSec : true))
+        .map((r) => r.text);
+    } catch {
+      asked = [];
+    }
+    const part = buildSessionPart(this.state('name') ?? '', asked, describeBooking(this.state('booking')));
+    this.state(SESSION_SUMMARY, appendSummary(this.state(SESSION_SUMMARY) ?? '', part));
+    for (const key of TRANSIENT_KEYS) this.state(key, null);
+    if (!bookingSurvives(this.state('booking'))) {
+      this.state('booking', null);
+      this.state('deliveryAuth', null);
+    }
+    this.state(SESSION_STARTED_AT, String(startAtSec ?? Math.floor(nowMs / 1000)));
+    if (startMessageId) this.state(SESSION_STARTED_MESSAGE_ID, startMessageId);
+    this.state(LAST_CLIENT_AT, String(nowMs));
+  }
+
   /** The conversation language for fixed notices: intake, booking, else Spanish. */
   private guardLang: Lang = 'es';
 
   /** Every text-model call goes through here so the Worker-wide daily
    *  counter admits it first. Past the limit the call never runs and the
-   *  burst falls back to the fixed sentence with a handoff. */
+   *  burst falls back to the fixed sentence with a handoff; admitted calls
+   *  run the provider chain, falling back to the Meta API per Bogota day
+   *  count when Workers AI fails. */
   private ai(): { run(model: string, input: unknown): Promise<unknown> } {
     const env = this.env;
     const self = this;
     return {
-      run: async (model: string, input: unknown): Promise<unknown> => {
-        if (!(await guardModelTake(env, self.guardLang))) throw new Error(GUARD_OVER);
-        const run = env.AI.run.bind(env.AI) as (
-          model: string,
-          input: unknown
-        ) => Promise<unknown>;
-        return run(model, input);
+      run: (model: string, input: unknown): Promise<unknown> => {
+        const admitted = guardModelTake(env, self.guardLang).then((ok) => {
+          if (!ok) throw new Error(GUARD_OVER);
+        });
+        const chained = admitted.then(() =>
+          chainRunner(env, () => guardFallbackTake(env)).run(model, input)
+        );
+        return chained;
       },
     };
   }
@@ -465,7 +531,7 @@ export class Conversation extends DurableObject<Env> {
 
   /** What /recap <name> summarizes: the stored turns and the last client text. */
   private async recapData(): Promise<{ turns: Array<{ role: string; text: string }>; last: string }> {
-    const turns = this.historyTurns().map((t) => ({ role: t.role, text: t.text }));
+    const turns = this.historyTurns(false).map((t) => ({ role: t.role, text: t.text }));
     let last = '';
     try {
       const rows = this.ctx.storage.sql
@@ -1478,7 +1544,7 @@ export class Conversation extends DurableObject<Env> {
         } else if (!(await guardModelTake(this.env, this.clientLang()))) {
           voiceGlobalOver = true;
         } else {
-          const t = await transcribe(this.env, cfg, m.mediaId);
+          const t = await transcribe(this.env, cfg, m.mediaId, this.clientLang());
           if (t.ok) {
             m.text = t.text;
             m.mediaId = undefined;
@@ -1522,6 +1588,28 @@ export class Conversation extends DurableObject<Env> {
       const hold = this.holdDue(Date.now());
       if (hold !== undefined) alarm = Math.min(alarm, hold);
       await this.ctx.storage.setAlarm(alarm);
+      return;
+    }
+    // Every client message advances the session clock, including messages
+    // relayed while an operator has taken the conversation. The operator's
+    // own messages returned above never affect session state.
+    const clientNow = Date.now();
+    const previousClientAt = Number(this.state(LAST_CLIENT_AT) ?? 'NaN');
+    if (isSessionExpired(Number.isFinite(previousClientAt) ? previousClientAt : null, clientNow, sessionWindowMs(this.env))) {
+      this.closeSession(clientNow, new Set([m.id]), m.timestamp, m.id);
+    } else {
+      this.state(LAST_CLIENT_AT, String(clientNow));
+    }
+    // Handle the exact client command before the opening, taken relay, burst
+    // limiter, or model path. Operator messages returned above are unaffected.
+    if (m.type === 'text' && isNewSessionCommand(m.text ?? '')) {
+      const now = Date.now();
+      const lang = this.clientLang();
+      this.closeSession(now, new Set([m.id]), m.timestamp, m.id);
+      const fresh = reasonFixed('newSession', lang);
+      await sendText(this.env, m.from, fresh);
+      this.storeAssistant(m.timestamp, 'a-' + m.id + '-newsession', fresh);
+      await this.armNext(now);
       return;
     }
     if (firstContact && this.state('taken') === null) {
@@ -1724,6 +1812,11 @@ export class Conversation extends DurableObject<Env> {
     }
     const rows = ids.length > 0 ? this.burstRows(ids) : [];
     if (rows.length === 0 || from === '') return;
+    const last = rows[rows.length - 1];
+    // Transcribed voice notes carry their transcript as text and join the
+    // burst like typed messages; only untranscribed media is handed off.
+    const texts = rows.filter((r) => r.text !== null && r.text !== '');
+    const joined = joinBurst(texts.map((r) => ({ at: r.at, text: r.text as string })));
     // While taken the agent stays silent: messages already queued in the
     // burst before tomar are relayed to the operator, never answered.
     if (this.state('taken')) {
@@ -1739,11 +1832,6 @@ export class Conversation extends DurableObject<Env> {
       }
       return;
     }
-    const last = rows[rows.length - 1];
-    // Transcribed voice notes carry their transcript as text and join the
-    // burst like typed messages; only untranscribed media is handed off.
-    const texts = rows.filter((r) => r.text !== null && r.text !== '');
-    const joined = joinBurst(texts.map((r) => ({ at: r.at, text: r.text as string })));
     const gcfg = guardConfig(this.env);
     const now = Date.now();
     // One number gets at most 12 answered bursts an hour and 40 a Bogota
@@ -1857,45 +1945,64 @@ export class Conversation extends DurableObject<Env> {
           this.state('capture', null);
           await this.reasonHandoff(m, cap.reason, cap.lang, cap.opening, cap.answers, m.id + '-silent');
         } else {
-          await this.answerCapture(m, cap);
-          return;
+          const questions = reasonAsk(cap.reason, cap.lang);
+          const open = questions[Math.min(cap.answers.length, questions.length - 1)];
+          const held = await checkTopic(this.ai(), modelConfig(this.env), open, joined, cap.lang);
+          if (held !== 'topic') {
+            await this.answerCapture(m, cap);
+            return;
+          }
+          this.state('capture', null);
         }
       }
       const saved = this.state('intake');
       if (saved) {
         const st = JSON.parse(saved) as IntakeState;
-        const res = await intake(this.ai(), st, m.text ?? '', modelConfig(this.env));
-        if (res.status === 'handoff') {
+        const held = await checkTopic(
+          this.ai(),
+          modelConfig(this.env),
+          st.lastAsk ?? INTAKE_ASK[st.lang],
+          joined,
+          st.lang
+        );
+        if (held === 'topic') {
           this.state('intake', null);
           this.state('intakeReason', null);
-          const fallback = FALLBACK[lang];
-          await sendText(this.env, m.from, fallback);
-          this.storeAssistant(m.timestamp, 'a-' + m.id, fallback);
-          await this.notify(m);
-          return;
-        }
-        st.answers.push((m.text ?? '').slice(0, 500));
-        st.answers = st.answers.slice(-8);
-        if (res.status === 'more' && st.asks < 2) {
-          const follow = res.reply || INTAKE_FOLLOWUP[st.lang];
-          await sendText(this.env, m.from, follow);
-          this.storeAssistant(m.timestamp, 'a-' + m.id, follow);
-          // An empty follow-up means the model text failed the reply
-          // check: a person takes over from here.
-          if (!res.reply) await this.notify(m);
-          st.asks += 1;
-          this.state('intake', JSON.stringify(st));
-          return;
-        }
-        if (res.status === 'ready') {
-          const service = normalizeService(st.service);
-          if (service === 'first-call' || service === 'consultation') {
-            await this.startBooking(m, st, service);
+        } else {
+          const res = await intake(this.ai(), st, m.text ?? '', modelConfig(this.env), this.sessionSummary());
+          if (res.status === 'handoff') {
+            this.state('intake', null);
+            this.state('intakeReason', null);
+            const fallback = FALLBACK[lang];
+            await sendText(this.env, m.from, fallback);
+            this.storeAssistant(m.timestamp, 'a-' + m.id, fallback);
+            await this.notify(m);
             return;
           }
+          st.answers.push((m.text ?? '').slice(0, 500));
+          st.answers = st.answers.slice(-8);
+          if (res.status === 'more' && st.asks < 2) {
+            const follow = res.reply || INTAKE_FOLLOWUP[st.lang];
+            await sendText(this.env, m.from, follow);
+            this.storeAssistant(m.timestamp, 'a-' + m.id, follow);
+            // An empty follow-up means the model text failed the reply
+            // check: a person takes over from here.
+            if (!res.reply) await this.notify(m);
+            st.asks += 1;
+            st.lastAsk = follow;
+            this.state('intake', JSON.stringify(st));
+            return;
+          }
+          if (res.status === 'ready') {
+            const service = normalizeService(st.service);
+            if (service === 'first-call' || service === 'consultation') {
+              await this.startBooking(m, st, service);
+              return;
+            }
+          }
+          await this.finishBooking(m, st);
+          return;
         }
-        await this.finishBooking(m, st);
-        return;
       }
       // A bare greeting is not a topic: right after the opening (which
       // already asks how to help) it gets no second message, later it gets
@@ -1907,9 +2014,17 @@ export class Conversation extends DurableObject<Env> {
         this.storeAssistant(m.timestamp, 'a-' + m.id + '-greeting', hello);
         return;
       }
+      // Code/general-work requests and prompt-extraction framings get one
+      // fixed sentence with no model call: the agent does not do that here.
+      if (isRefusalRequest(joined, lang)) {
+        const noWork = reasonFixed('noWork', lang);
+        await sendText(this.env, m.from, noWork);
+        this.storeAssistant(m.timestamp, 'a-' + m.id + '-nowork', noWork);
+        return;
+      }
       // A new topic (no booking, intake or capture in progress) is
       // classified into exactly one reason; code decides what happens.
-      const reason = await classify(this.ai(), modelConfig(this.env), joined, lang);
+      const reason = await classify(this.ai(), modelConfig(this.env), this.historyTurns(), lang, this.sessionSummary());
       const startIntake = async (service: IntakeState['service']): Promise<void> => {
         const ask = INTAKE_ASK[lang];
         await sendText(this.env, m.from, ask);
@@ -1925,6 +2040,7 @@ export class Conversation extends DurableObject<Env> {
           opening: (m.text ?? '').slice(0, 500),
           answers: [],
           asks: 1,
+          lastAsk: ask,
           phone: m.from,
         };
         this.state('intake', JSON.stringify(st));
@@ -1933,7 +2049,7 @@ export class Conversation extends DurableObject<Env> {
         case 'question': {
           const history = this.historyTurns();
           const foundingLeft = await readFoundingLeft(this.env.SITE_STATE);
-          const a = await answer(this.ai(), history, lang, modelConfig(this.env), m.from, [], foundingLeft);
+          const a = await answer(this.ai(), history, lang, modelConfig(this.env), m.from, [], foundingLeft, this.sessionSummary());
           if (a.booking) {
             // FR6: the service is model output, so it enters the state only
             // through the closed set; everything downstream (brief prompt,
@@ -1996,20 +2112,25 @@ export class Conversation extends DurableObject<Env> {
           this.storeAssistant(m.timestamp, 'a-' + m.id + '-nobooking', text);
           return;
         }
-        case 'payment': {
-          // How to pay is fixed code text; a receipt follows the proof path.
-          const text = reasonFixed('howToPay', lang);
-          await sendText(this.env, m.from, text);
-          this.storeAssistant(m.timestamp, 'a-' + m.id + '-howtopay', text);
-          return;
-        }
         case 'open-source': {
           const history = this.historyTurns();
           const foundingLeft = await readFoundingLeft(this.env.SITE_STATE);
-          const a = await answer(this.ai(), history, lang, modelConfig(this.env), m.from, ['github.com'], foundingLeft);
+          const a = await answer(this.ai(), history, lang, modelConfig(this.env), m.from, ['github.com'], foundingLeft, this.sessionSummary());
           // Docs and issues links live on github.com, so the check admits
           // that host; a failing reply still never hands off to a person.
-          const text = a.handoff ? reasonFixed('openSourceFallback', lang) : a.reply;
+          // A named open tool bypasses the model: the answer comes from
+          // the site's own sources. Anything else keeps the model reply,
+          // or the fixed fallback plus the handoff offer when it hands off.
+          const said =
+            (m.text ?? '') +
+            ' ' +
+            history
+              .filter((t) => t.role === 'user')
+              .slice(-2)
+              .map((t) => t.text)
+              .join(' ');
+          const f = findTool(said, lang);
+          const text = f ? toolAnswer(lang, f) : a.handoff ? toolAnswer(lang, undefined) : a.reply;
           await sendText(this.env, m.from, text);
           this.storeAssistant(m.timestamp, 'a-' + m.id, text);
           return;
@@ -2132,13 +2253,39 @@ export class Conversation extends DurableObject<Env> {
     }
   }
 
-  /** The last client turns, capped for any model call; storage keeps the full text. */
-  private historyTurns(): Array<Turn> {
+  /** The last client turns, capped for any model call; storage keeps the full text.
+   *  Scoped to the current session unless asked for the full history. */
+  private historyTurns(sessionOnly = true): Array<Turn> {
     const gcfg = guardConfig(this.env);
-    const rows = this.ctx.storage.sql
-      .exec('SELECT role, text FROM messages WHERE text IS NOT NULL ORDER BY rowid DESC LIMIT 12')
-      .toArray() as Array<{ role: string; text: string }>;
-    return rows
+    const startMessage = sessionOnly ? this.state(SESSION_STARTED_MESSAGE_ID) : null;
+    const startRaw = sessionOnly ? this.state(SESSION_STARTED_AT) : null;
+    const startSec = startRaw === null ? NaN : Number(startRaw);
+    const rows = (
+      startMessage
+        ? this.ctx.storage.sql.exec(
+            'SELECT rowid, role, text, at FROM messages WHERE text IS NOT NULL ORDER BY rowid DESC LIMIT 12'
+          )
+        : Number.isFinite(startSec)
+        ? this.ctx.storage.sql.exec(
+            'SELECT rowid, role, text, at FROM messages WHERE text IS NOT NULL AND at >= ? ORDER BY rowid DESC LIMIT 12',
+            startSec
+          )
+        : this.ctx.storage.sql.exec(
+            'SELECT rowid, role, text, at FROM messages WHERE text IS NOT NULL ORDER BY rowid DESC LIMIT 12'
+          )
+    ).toArray() as Array<{ rowid: number; role: string; text: string; at?: number }>;
+    let scopedRows = rows;
+    if (startMessage) {
+      const marker = this.ctx.storage.sql
+        .exec('SELECT rowid FROM messages WHERE id = ? LIMIT 1', startMessage)
+        .toArray() as Array<{ rowid: number }>;
+      if (marker.length > 0) {
+        scopedRows = rows.filter((r) => r.rowid >= marker[0].rowid);
+      } else if (Number.isFinite(startSec)) {
+        scopedRows = rows.filter((r) => r.at === undefined || r.at >= startSec);
+      }
+    }
+    return scopedRows
       .reverse()
       .map((r) => ({ role: (r.role === 'operator' ? 'assistant' : r.role) as Turn['role'], text: capTurn(gcfg, r.text) }));
   }

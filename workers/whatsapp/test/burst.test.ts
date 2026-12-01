@@ -172,6 +172,16 @@ function makeCtx() {
               .map((r) => ({ role: r.role, text: r.text })),
         };
       }
+      if (query.startsWith('SELECT rowid, role, text, at FROM messages WHERE text IS NOT NULL')) {
+        return {
+          toArray: () =>
+            rows
+              .map((r, i) => ({ rowid: i + 1, role: r.role, text: r.text, at: r.at }))
+              .filter((r) => r.text !== null)
+              .reverse()
+              .slice(0, 12),
+        };
+      }
       if (query.startsWith('INSERT INTO messages')) {
         rows.push({
           id: String(params[0]),

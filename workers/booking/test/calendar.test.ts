@@ -593,6 +593,36 @@ test('a web reserve invites the guest, attaches Meet and answers the link', asyn
   expect(agentSent[4]).toBe('none');
 });
 
+test('a kickoff reserve carries every guest to the calendar event', async () => {
+  (insertEvent as jest.Mock).mockImplementation(
+    async (_t: string, _c: string, ev: { summary: string; startIso: string; endIso: string }) => {
+      evCounter += 1;
+      return { id: 'ev' + evCounter, summary: ev.summary, start: ev.startIso, end: ev.endIso };
+    }
+  );
+  const store = makeStore();
+  const cal = makeCal(store);
+  const slots = freeSlots(quoteCfg(), [], [], 45, MON_12);
+  const res = await call(cal, {
+    action: 'reserve',
+    service: 'signing-session',
+    contactKey: 'web:ana@example.com',
+    startIso: slots[0],
+    minutes: 45,
+    summary: 'Sesión de contexto · Ana',
+    description: 'UniverLab · Ana <ana@example.com>',
+    attendee: 'ana@example.com',
+    guests: ['b@example.com', 'c@example.com'],
+    conference: true,
+    sendUpdates: 'all',
+    now: MON_12,
+  });
+  expect(res.ok).toBe(true);
+  const sent = (insertEvent as jest.Mock).mock.calls[0];
+  expect(sent[2]).toMatchObject({ attendee: 'ana@example.com', guests: ['b@example.com', 'c@example.com'] });
+  expect(sent[4]).toBe('all');
+});
+
 test('cancel frees the slot, notifies, and rejects replays and started calls', async () => {
   const store = makeStore();
   const cal = makeCal(store);

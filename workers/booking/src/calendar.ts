@@ -420,13 +420,17 @@ export class Calendar extends DurableObject<Env> {
     this.verify(live.events);
     this.prune(now - Math.max(cfg.freeCallDays, cfg.expiredHoldDays) * DAY_MS);
     const extra = this.allActive().map((r) => ({ start: r.start, end: r.end }));
+    // The public door quotes the first call by default; a signing-session
+    // quote carries its own service and length, under the same rules.
+    const service = typeof args.service === 'string' ? args.service : 'first-call';
+    const minutes = typeof args.minutes === 'number' ? args.minutes : minutesFor(service);
     const { slots, days } = freeDayAvailability(
       cfg,
       live.busy,
       [...live.events, ...extra],
-      15,
+      minutes,
       now,
-      noticeHoursFor(cfg, 'first-call')
+      noticeHoursFor(cfg, service)
     );
     return { ok: true, slots, days };
   }
@@ -439,6 +443,9 @@ export class Calendar extends DurableObject<Env> {
     const summary = typeof args.summary === 'string' ? args.summary : service;
     const description = typeof args.description === 'string' ? args.description : '';
     const attendee = typeof args.attendee === 'string' && args.attendee ? args.attendee : undefined;
+    const guests = Array.isArray(args.guests)
+      ? (args.guests as unknown[]).filter((g): g is string => typeof g === 'string' && g !== '')
+      : [];
     const conference = args.conference === true;
     const sendUpdates = args.sendUpdates === 'all' ? 'all' : 'none';
     const now = typeof args.now === 'number' ? args.now : Date.now();
@@ -482,6 +489,7 @@ export class Calendar extends DurableObject<Env> {
           startIso,
           endIso,
           attendee,
+          ...(guests.length > 0 ? { guests } : {}),
           conference,
         },
         undefined,

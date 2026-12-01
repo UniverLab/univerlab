@@ -13,10 +13,12 @@ import {
   sha256Hex,
   signedNotice,
   type EvidenceInput,
+  type SignLang,
   type SigningRequest,
 } from './evidence';
 import { sealPage } from './seal';
 import { verifyUrlFor } from './verify';
+import { BOOK_ANCHOR } from '../book-target';
 import { isRequestId, listRequests, loadRequest, originalKey, saveRequest, signedKey, type SignBucket } from './store';
 import { inviteMail, ownerSignedMail, sendMail, signedCopyMail } from './mail';
 import { en } from '../../i18n/en';
@@ -30,6 +32,7 @@ export interface SignEnv {
   RESEND_API_KEY?: string;
   SIGN_NOTIFY_URL?: string;
   SIGN_NOTIFY_SECRET?: string;
+  SIGN_BOOKING_SECRET?: string;
 }
 
 export interface SignDeps {
@@ -129,6 +132,11 @@ export async function handleCreateRequest(request: Request, env: SignEnv, deps: 
   if (!EMAIL_RE.test(signerEmail)) return json({ ok: false, error: 'email' }, 400);
   if (auditSlug !== '' && !SLUG_RE.test(auditSlug)) return json({ ok: false, error: 'audit' }, 400);
 
+  // The signing-session option: off unless the owner ticks the box. A
+  // random capability is minted and only its hash is stored.
+  const bookSession = ['1', 'on', 'true'].includes(String(form.get('bookSession') ?? '').toLowerCase());
+  const bookingToken = bookSession ? uuid() : null;
+
   const createdAt = new Date(now()).toISOString();
   const req: SigningRequest = {
     id: uuid(),
@@ -146,6 +154,9 @@ export async function handleCreateRequest(request: Request, env: SignEnv, deps: 
     lang,
     signerIp: '',
     signerUserAgent: '',
+    bookingTokenHash: bookingToken ? await sha256Hex(new TextEncoder().encode(bookingToken)) : null,
+    bookedAt: null,
+    bookingGuests: null,
     status: 'pending',
     signedAt: null,
     signedHash: null,
@@ -159,8 +170,20 @@ export async function handleCreateRequest(request: Request, env: SignEnv, deps: 
   const origin = new URL(request.url).origin;
   const link = `${origin}${lang === 'es' ? '/es' : ''}/sign/${req.id}`;
   const dict = lang === 'es' ? es.sign : en.sign;
-  await sendMail(env, inviteMail(dict, { to: signerEmail, signerName: name, title, link, lang }), deps.fetchImpl);
-  return json({ ok: true, id: req.id, link });
+  const bookingLink = bookingToken ? bookingUrlFor(origin, lang, req.id, bookingToken) : undefined;
+  await sendMail(
+    env,
+    inviteMail(dict, { to: signerEmail, signerName: name, title, link, lang, ...(bookingLink ? { bookingLink } : {}) }),
+    deps.fetchImpl,
+  );
+  return json({ ok: true, id: req.id, link, ...(bookingLink ? { bookingLink } : {}) });
+}
+
+/** The booking page for one signing request: the Workbench booking section
+ *  in the request's language, carrying the request id and its capability. */
+export function bookingUrlFor(origin: string, lang: SignLang, id: string, token: string): string {
+  const prefix = lang === 'es' ? '/es' : '';
+  return `${origin}${prefix}/workbench?signing=${encodeURIComponent(id)}&key=${encodeURIComponent(token)}${BOOK_ANCHOR[lang]}`;
 }
 
 /** GET /api/sign-request: the owner's private list (FR8). */
@@ -186,6 +209,8 @@ export async function handleListRequests(request: Request, env: SignEnv, deps: S
       status: r.status,
       signedAt: r.signedAt,
       signedHash: r.signedHash,
+      bookedAt: r.bookedAt,
+      bookingGuests: r.bookingGuests ?? null,
     })),
   });
 }
@@ -213,7 +238,8 @@ export async function handleRevokeRequest(request: Request, env: SignEnv, deps: 
   if (req.status === 'signed') return json({ ok: false, error: 'signed' }, 409);
   if (req.status !== 'revoked') {
     try {
-      await saveRequest(env.SIGN_DOCS, { ...req, status: 'revoked' });
+      // Revoking kills the signing link and the booking capability with it.
+      await saveRequest(env.SIGN_DOCS, { ...req, status: 'revoked', bookingTokenHash: null });
     } catch {
       return json({ ok: false, error: 'store' }, 500);
     }
@@ -241,12 +267,35 @@ export async function handleResendRequest(request: Request, env: SignEnv, deps: 
   const origin = new URL(request.url).origin;
   const link = `${origin}${req.lang === 'es' ? '/es' : ''}/sign/${req.id}`;
   const dict = req.lang === 'es' ? es.sign : en.sign;
+  // The booking option travels only while the session is still unbooked:
+  // a fresh capability rotates the old mailed link out.
+  let bookingLink: string | undefined;
+  if (req.bookingTokenHash && !req.bookedAt) {
+    const uuid = deps.uuid ?? newRequestId;
+    const token = uuid();
+    bookingLink = bookingUrlFor(origin, req.lang, req.id, token);
+    try {
+      await saveRequest(env.SIGN_DOCS, {
+        ...req,
+        bookingTokenHash: await sha256Hex(new TextEncoder().encode(token)),
+      });
+    } catch {
+      return json({ ok: false, error: 'store' }, 500);
+    }
+  }
   await sendMail(
     env,
-    inviteMail(dict, { to: req.signerEmail, signerName: req.signerName, title: req.title, link, lang: req.lang }),
+    inviteMail(dict, {
+      to: req.signerEmail,
+      signerName: req.signerName,
+      title: req.title,
+      link,
+      lang: req.lang,
+      ...(bookingLink ? { bookingLink } : {}),
+    }),
     deps.fetchImpl,
   );
-  return json({ ok: true, id, link });
+  return json({ ok: true, id, link, ...(bookingLink ? { bookingLink } : {}) });
 }
 
 function clientIp(request: Request): string {
@@ -334,7 +383,8 @@ export async function handleSignComplete(request: Request, env: SignEnv, deps: S
   const signedHash = await sha256Hex(signed);
   try {
     await env.SIGN_DOCS.put(signedKey(req.id), signed, { httpMetadata: { contentType: 'application/pdf' } });
-    await saveRequest(env.SIGN_DOCS, { ...req, status: 'signed', signedAt: signedAt.toISOString(), signedHash, signerIp, signerUserAgent });
+    // Signing closes the booking capability: the session link stops working.
+    await saveRequest(env.SIGN_DOCS, { ...req, status: 'signed', signedAt: signedAt.toISOString(), signedHash, signerIp, signerUserAgent, bookingTokenHash: null });
   } catch {
     return json({ ok: false, error: 'store' }, 500);
   }
@@ -433,4 +483,101 @@ export async function handleSignFile(request: Request, env: SignEnv, deps: SignD
   const view = new Uint8Array(bytes.length);
   view.set(bytes);
   return new Response(view, { status: 200, headers });
+}
+
+/** The booking capability check shared by the validation read and the
+ *  booking confirmation: the capability only works for its own request,
+ *  while the request is pending and unexpired, and until the session is
+ *  booked. Returns the request, or the refusal response to send. */
+async function bookingCapability(
+  env: SignEnv,
+  deps: SignDeps,
+  id: unknown,
+  token: unknown,
+  allowBooked = false,
+): Promise<{ req: SigningRequest } | { refusal: Response }> {
+  const now = deps.now ?? Date.now;
+  if (!env.SIGN_DOCS) return { refusal: json({ ok: false, error: 'unavailable' }, 503) };
+  if (!isRequestId(id) || typeof token !== 'string' || token === '') {
+    return { refusal: json({ ok: false, error: 'invalid' }, 400) };
+  }
+  const req = await loadRequest(env.SIGN_DOCS, id);
+  if (!req) return { refusal: json({ ok: false, error: 'missing' }, 404) };
+  // A booked session cannot be booked twice: the link is used up.
+  if (req.bookedAt && !allowBooked) return { refusal: json({ ok: false, error: 'booked' }, 409) };
+  if (req.status === 'signed') return { refusal: json({ ok: false, error: 'signed' }, 409) };
+  if (req.status === 'revoked') return { refusal: json({ ok: false, error: 'revoked' }, 410) };
+  if (req.status !== 'pending' || isExpired(req.createdAt, now())) {
+    return { refusal: json({ ok: false, error: 'expired' }, 410) };
+  }
+  // The terminal states report first, so a cleared hash still reads as the
+  // state that cleared it. Otherwise the capability must match the stored
+  // hash: unknown or forged capabilities read as missing.
+  if (!req.bookingTokenHash) return { refusal: json({ ok: false, error: 'missing' }, 404) };
+  const presented = await sha256Hex(new TextEncoder().encode(token));
+  if (presented !== req.bookingTokenHash) return { refusal: json({ ok: false, error: 'missing' }, 404) };
+  return { req };
+}
+
+/** GET /api/sign-booking?id=&token=: the booking worker (and the booking
+ *  page) checks the capability before showing slots. No Access JWT: the
+ *  unguessable capability is the credential. */
+export async function handleValidateSignBooking(request: Request, env: SignEnv, deps: SignDeps): Promise<Response> {
+  const url = new URL(request.url);
+  const checked = await bookingCapability(env, deps, url.searchParams.get('id'), url.searchParams.get('token'));
+  if ('refusal' in checked) return checked.refusal;
+  const { req } = checked;
+  return json({
+    ok: true,
+    id: req.id,
+    signerName: req.signerName,
+    signerEmail: req.signerEmail,
+    ownerEmail: req.issuerEmail,
+    lang: req.lang,
+    title: req.title,
+  });
+}
+
+/** POST /api/sign-booking: the booking worker confirms the exact start it
+ *  just reserved. JSON body: id, token, start. The booked time is saved
+ *  only here, after the successful reservation, so the owner list reads it
+ *  and every later validation refuses the replay. */
+export async function handleConfirmSignBooking(request: Request, env: SignEnv, deps: SignDeps): Promise<Response> {
+  const secret = env.SIGN_BOOKING_SECRET;
+  if (!secret) return json({ ok: false, error: 'unavailable' }, 503);
+  if (request.headers.get('Authorization') !== `Bearer ${secret}`) {
+    return json({ ok: false, error: 'unauthorized' }, 401);
+  }
+  let body: Record<string, unknown>;
+  try {
+    body = (await request.json()) as Record<string, unknown>;
+  } catch {
+    return json({ ok: false, error: 'invalid' }, 400);
+  }
+  const checked = await bookingCapability(env, deps, body['id'], body['token'], true);
+  if ('refusal' in checked) return checked.refusal;
+  const { req } = checked;
+  const start = body['start'];
+  if (typeof start !== 'string' || !Number.isFinite(Date.parse(start))) {
+    return json({ ok: false, error: 'invalid' }, 400);
+  }
+  // The Worker may retry if Pages committed the confirmation but its
+  // response was lost. Accept only the same reservation as an idempotent
+  // confirmation; a different start remains a used capability. The guests
+  // are stored only on the first confirmation: a retry ignores new ones.
+  if (req.bookedAt) {
+    return req.bookedAt === start
+      ? json({ ok: true, id: req.id, bookedAt: start })
+      : json({ ok: false, error: 'booked' }, 409);
+  }
+  const guests = Array.isArray(body['guests'])
+    ? (body['guests'] as unknown[]).filter((g): g is string => typeof g === 'string')
+    : [];
+  if (!env.SIGN_DOCS) return json({ ok: false, error: 'unavailable' }, 503);
+  try {
+    await saveRequest(env.SIGN_DOCS, { ...req, bookedAt: start, bookingGuests: guests });
+  } catch {
+    return json({ ok: false, error: 'store' }, 500);
+  }
+  return json({ ok: true, id: req.id, bookedAt: start });
 }

@@ -48,6 +48,7 @@ jobs:
             GOOGLE_REFRESH_TOKEN
             TURNSTILE_SECRET
             INTERNAL_CALL_SECRET
+            SIGN_BOOKING_SECRET
           # The calendar id and the booking configuration are configuration,
           # not code: change the repository variables and re-run this
           # workflow, no commit or release needed.
@@ -61,6 +62,7 @@ jobs:
           GOOGLE_REFRESH_TOKEN: ${{ secrets.GOOGLE_REFRESH_TOKEN }}
           TURNSTILE_SECRET: ${{ secrets.TURNSTILE_SECRET }}
           INTERNAL_CALL_SECRET: ${{ secrets.BOOKING_INTERNAL_CALL_SECRET }}
+          SIGN_BOOKING_SECRET: ${{ secrets.SIGN_BOOKING_SECRET }}
           WORKBENCH_CALENDAR_ID: ${{ vars.BOOKING_CALENDAR_ID }}
           BOOKING_CONFIG: ${{ vars.BOOKING_CONFIG_JSON }}
           BOOKING_DIGEST_CONFIG: ${{ vars.BOOKING_DIGEST_JSON }}

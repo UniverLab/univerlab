@@ -106,6 +106,10 @@ jest.mock('../src/reasons', () => {
   return { ...actual, classify: jest.fn() };
 });
 
+jest.mock('../src/topic', () => ({
+  checkTopic: jest.fn(async () => 'answer'),
+}));
+
 jest.mock('../src/daybook', () => {
   const actual = jest.requireActual('../src/daybook') as Record<string, unknown>;
   // The digest already went out by default, so booking notes keep their
@@ -125,6 +129,7 @@ import { OPENING } from '../src/opening';
 import { PROOF_RECEIVED, forwardUnread, readProof } from '../src/proof';
 import { GUARD_PAUSED } from '../src/guard';
 import { classify } from '../src/reasons';
+import { checkTopic } from '../src/topic';
 import { sameDayAfterBookingDigest } from '../src/daybook';
 import { Conversation, NON_TEXT } from '../src/conversation';
 import { es } from '../../../src/i18n/es';
@@ -185,13 +190,44 @@ function makeCtx(handoff = false) {
         };
       }
       if (query.startsWith('SELECT role, text FROM messages WHERE text IS NOT NULL')) {
+        const start = typeof params[0] === 'number' ? (params[0] as number) : null;
         return {
           toArray: () =>
             rows
-              .filter((r) => r.text !== null)
+              .filter((r) => r.text !== null && (start === null || r.at >= start))
               .reverse()
               .slice(0, 12)
               .map((r) => ({ role: r.role, text: r.text })),
+        };
+      }
+      if (query.startsWith('SELECT rowid, role, text, at FROM messages WHERE text IS NOT NULL')) {
+        return {
+          toArray: () =>
+            rows
+              .map((r, i) => ({ rowid: i + 1, role: r.role, text: r.text, at: r.at }))
+              .filter((r) => r.text !== null)
+              .reverse()
+              .slice(0, 12),
+        };
+      }
+      if (query.startsWith('SELECT rowid FROM messages WHERE id = ?')) {
+        const index = rows.findIndex((r) => r.id === params[0]);
+        return { toArray: () => (index < 0 ? [] : [{ rowid: index + 1 }]) };
+      }
+      if (query.startsWith("SELECT id, text, at FROM messages WHERE role = 'user'")) {
+        return {
+          toArray: () =>
+            rows
+              .filter((r) => r.role === 'user' && r.text !== null)
+              .map((r) => ({ id: r.id, text: r.text, at: r.at })),
+        };
+      }
+      if (query.startsWith("SELECT rowid, id, text, at FROM messages WHERE role = 'user'")) {
+        return {
+          toArray: () =>
+            rows
+              .map((r, i) => ({ rowid: i + 1, id: r.id, text: r.text, at: r.at, role: r.role }))
+              .filter((r) => r.role === 'user' && r.text !== null),
         };
       }
       if (query.startsWith('SELECT MAX(at) AS lastAt FROM messages WHERE role = ?')) {
@@ -271,6 +307,8 @@ beforeEach(() => {
   // The router is pinned to the question path: these tests cover what
   // happens after routing, while reasons.test.ts covers routing itself.
   (classify as jest.Mock).mockResolvedValue('question');
+  // Open capture/intake messages are answers unless a test overrides.
+  (checkTopic as jest.Mock).mockResolvedValue('answer');
   (decide as jest.Mock).mockResolvedValue({ action: 'other', slot: -1, date: '' });
   // The owner answers status with a free contact and two slots unless the
   // test overrides it; every other op is calendar-down by default.
@@ -1117,6 +1155,42 @@ test('a taken conversation relays the client message instead of answering', asyn
   expect(clientTexts()).toEqual([]);
 });
 
+test('a client return while taken rolls the session and preserves passthrough', async () => {
+  const { ctx } = makeCtx();
+  const c = new Conversation(ctx as never, env as never);
+  (answer as jest.Mock).mockResolvedValue({ reply: 'r', booking: false, handoff: false });
+  await say(c, inbound({ id: 'wamid.t-before', text: 'cuanto cuesta una consulta' }));
+  seedTaken(ctx, 'ab12', Date.now());
+
+  const later = AT + 8 * 3600;
+  (Date.now as jest.Mock).mockReturnValue(later * 1000);
+  await say(c, inbound({ id: 'wamid.t-after', text: 'volvi', timestamp: later }));
+
+  expect(sendText).toHaveBeenCalledWith(env, OPERATOR, '[ab12] volvi');
+  expect(answerHistories()).toHaveLength(1);
+  const storage = (ctx as { storage: { sql: { exec: (...args: unknown[]) => { toArray: () => Array<{ value: string }> } } } }).storage;
+  const start = storage.sql.exec('SELECT value FROM state WHERE key = ?', 'sessionStartedAt').toArray();
+  const taken = storage.sql.exec('SELECT value FROM state WHERE key = ?', 'taken').toArray();
+  expect(start).toEqual([{ value: String(later) }]);
+  expect(taken).toHaveLength(1);
+});
+
+test('/new still closes the session while the operator has taken the conversation', async () => {
+  const { ctx } = makeCtx();
+  const c = new Conversation(ctx as never, env as never);
+  seedTaken(ctx, 'ab12', Date.now());
+
+  await say(c, inbound({ id: 'wamid.t-new', text: ' /NEW ' }));
+
+  const fresh = (es as unknown as { wa: { fixed: { newSession: string } } }).wa.fixed.newSession;
+  expect(clientTexts()).toContain(fresh);
+  expect(sendText).not.toHaveBeenCalledWith(env, OPERATOR, '[ab12] /NEW');
+  expect(classify).not.toHaveBeenCalled();
+  const storage = (ctx as { storage: { sql: { exec: (...args: unknown[]) => { toArray: () => unknown[] } } } }).storage;
+  const taken = storage.sql.exec('SELECT value FROM state WHERE key = ?', 'taken').toArray();
+  expect(taken).toHaveLength(1);
+});
+
 test('an operator message reads as assistant history', async () => {
   const { ctx } = makeCtx();
   const c = new Conversation(ctx as never, env as never);
@@ -1914,6 +1988,7 @@ test.each([
   ['data-rights'],
   ['human'],
   ['collab'],
+  ['payment'],
 ] as Array<[string]>)('a new topic classified as %s asks its fixed first question', async (reason) => {
   const { ctx } = makeCtx();
   const c = new Conversation(ctx as never, env as never);
@@ -1993,6 +2068,105 @@ test('a human capture asks once, then hands off', async () => {
   expect(ops).toHaveLength(1);
   expect(ops[0]).toContain('PERSONA');
   expect(ops[0]).toContain('es sobre una alianza');
+});
+
+test('a new topic inside a capture closes it and is answered as a question', async () => {
+  const { ctx } = makeCtx();
+  const c = new Conversation(ctx as never, env as never);
+  (classify as jest.Mock).mockResolvedValueOnce('human').mockResolvedValue('question');
+  (checkTopic as jest.Mock).mockResolvedValueOnce('topic');
+  (answer as jest.Mock).mockResolvedValue({ reply: 'Somos un laboratorio abierto', booking: false, handoff: false });
+  const wa = (es as unknown as { wa: { ask: Record<string, string[]> } }).wa;
+
+  await say(c, inbound({ id: 'wamid.t1a', text: 'necesito hablar con alguien' }));
+  await say(c, inbound({ id: 'wamid.t1b', text: 'dime cómo puedes ayudarme' }));
+
+  // No handoff: nothing was gathered for the capture, so no operator note.
+  expect(operatorBodies()).toHaveLength(0);
+  expect(clientTexts()).toEqual([OPENING.es, wa.ask.human[0], 'Somos un laboratorio abierto']);
+  expect(checkTopic).toHaveBeenCalledWith(
+    expect.anything(),
+    expect.anything(),
+    wa.ask.human[0],
+    'dime cómo puedes ayudarme',
+    'es'
+  );
+  expect(classify).toHaveBeenCalledTimes(2);
+  expect(answer).toHaveBeenCalled();
+});
+
+test('an answer inside a capture keeps the ask and hands off as today', async () => {
+  const { ctx } = makeCtx();
+  const c = new Conversation(ctx as never, env as never);
+  (classify as jest.Mock).mockResolvedValue('human');
+  const wa = (es as unknown as { wa: { ask: Record<string, string[]>; closing: Record<string, string> } }).wa;
+
+  await say(c, inbound({ id: 'wamid.t2a', text: 'necesito hablar con alguien' }));
+  await say(c, inbound({ id: 'wamid.t2b', text: 'es sobre una alianza' }));
+
+  expect(checkTopic).toHaveBeenCalledWith(
+    expect.anything(),
+    expect.anything(),
+    wa.ask.human[0],
+    'es sobre una alianza',
+    'es'
+  );
+  expect(clientTexts()).toEqual([OPENING.es, wa.ask.human[0], wa.closing.human]);
+  const ops = operatorBodies();
+  expect(ops).toHaveLength(1);
+  expect(ops[0]).toContain('PERSONA');
+});
+
+test('a new topic inside an intake closes it and is classified fresh', async () => {
+  const { ctx } = makeCtx();
+  const c = new Conversation(ctx as never, env as never);
+  (classify as jest.Mock).mockResolvedValueOnce('first-call').mockResolvedValue('question');
+  (checkTopic as jest.Mock).mockResolvedValueOnce('topic');
+  (answer as jest.Mock).mockResolvedValue({ reply: 'Somos un laboratorio abierto', booking: false, handoff: false });
+
+  await say(c, inbound({ id: 'wamid.t3a', text: 'quiero agendar' }));
+  expect(clientTexts()).toEqual([OPENING.es, 'ask']);
+
+  await say(c, inbound({ id: 'wamid.t3b', text: '¿qué hacen ustedes?' }));
+
+  expect(checkTopic).toHaveBeenCalledWith(
+    expect.anything(),
+    expect.anything(),
+    'ask',
+    '¿qué hacen ustedes?',
+    'es'
+  );
+  expect(intake).not.toHaveBeenCalled();
+  expect(classify).toHaveBeenCalledTimes(2);
+  expect(clientTexts()).toContain('Somos un laboratorio abierto');
+  expect(operatorBodies()).toHaveLength(0);
+});
+
+test('a topic change after an intake follow-up checks against that follow-up', async () => {
+  const { ctx } = makeCtx();
+  const c = new Conversation(ctx as never, env as never);
+  (classify as jest.Mock).mockResolvedValueOnce('first-call').mockResolvedValue('question');
+  (checkTopic as jest.Mock).mockResolvedValueOnce('answer').mockResolvedValueOnce('topic');
+  (intake as jest.Mock).mockResolvedValueOnce({ status: 'more', reply: '¿A qué te dedicas?' });
+  (answer as jest.Mock).mockResolvedValue({ reply: 'Somos un laboratorio abierto', booking: false, handoff: false });
+
+  await say(c, inbound({ id: 'wamid.t4a', text: 'quiero agendar' }));
+  await say(c, inbound({ id: 'wamid.t4b', text: 'quiero automatizar reportes' }));
+  expect(clientTexts()).toContain('¿A qué te dedicas?');
+
+  await say(c, inbound({ id: 'wamid.t4c', text: '¿qué hacen ustedes?' }));
+
+  expect(checkTopic).toHaveBeenLastCalledWith(
+    expect.anything(),
+    expect.anything(),
+    '¿A qué te dedicas?',
+    '¿qué hacen ustedes?',
+    'es'
+  );
+  expect(intake).toHaveBeenCalledTimes(1);
+  expect(classify).toHaveBeenCalledTimes(2);
+  expect(clientTexts()).toContain('Somos un laboratorio abierto');
+  expect(operatorBodies()).toHaveLength(0);
 });
 
 test('while held the handoff sends the away notice instead of the closing', async () => {
@@ -2108,7 +2282,6 @@ test('a tag from an aborted flow intake does not leak into the next booking note
 });
 
 test.each([
-  ['payment', 'Puedes pagar por Bre-B'],
   ['vendor', 'no recibimos propuestas de venta'],
   ['off-topic', 'Solo puedo ayudarte con UniverLab'],
 ] as Array<[string, string]>)('a new topic classified as %s gets its fixed sentence with no handoff', async (reason, snippet) => {
@@ -2157,16 +2330,29 @@ test('a my-booking topic with nothing booked says so and offers to book', async 
   expect(operatorBodies()).toHaveLength(0);
 });
 
-test('an open-source answer never hands off, even when the reply check fails', async () => {
+test('a named open tool bypasses the model answer', async () => {
   const { ctx } = makeCtx();
   const c = new Conversation(ctx as never, env as never);
   (classify as jest.Mock).mockResolvedValue('open-source');
-  const wa = (es as unknown as { wa: { fixed: Record<string, string> } }).wa;
 
   (answer as jest.Mock).mockResolvedValue({ reply: 'mira https://evil.example/x', booking: false, handoff: true });
   await say(c, inbound({ id: 'wamid.r14', text: 'cómo instalo canopy' }));
 
-  expect(clientTexts()).toEqual([OPENING.es, wa.fixed.openSourceFallback]);
+  expect(clientTexts()).toEqual([OPENING.es, expect.stringContaining('install.univerlab.org/canopy')]);
+  expect(clientTexts()[1]).toContain('/canopy/docs/installation/');
+  expect(operatorBodies()).toHaveLength(0);
+});
+
+test('a tool-less open-source question hands off with the fallback and the handoff offer', async () => {
+  const { ctx } = makeCtx();
+  const c = new Conversation(ctx as never, env as never);
+  (classify as jest.Mock).mockResolvedValue('open-source');
+  const wa = (es as unknown as { wa: { fixed: Record<string, string>; tools: Record<string, string> } }).wa;
+
+  (answer as jest.Mock).mockResolvedValue({ reply: 'mira https://evil.example/x', booking: false, handoff: true });
+  await say(c, inbound({ id: 'wamid.r14b', text: 'cómo instalo mi impresora' }));
+
+  expect(clientTexts()).toEqual([OPENING.es, wa.fixed.openSourceFallback + ' ' + wa.tools.caseOffer]);
   expect(operatorBodies()).toHaveLength(0);
 });
 
@@ -2434,4 +2620,152 @@ test('a later bare greeting gets the fixed greeting, never a handoff', async () 
   expect(texts[texts.length - 1]).toContain('Cuéntame en qué te puedo ayudar');
   expect(classify).not.toHaveBeenCalled();
   expect(operatorBodies()).toHaveLength(0);
+});
+
+function seedBooking(ctx: unknown, over: Record<string, unknown> = {}): void {
+  const storage = (ctx as { storage: { sql: { exec: (...args: unknown[]) => unknown } } }).storage;
+  storage.sql.exec(
+    'INSERT INTO state (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+    'booking',
+    JSON.stringify({
+      service: 'consultation',
+      lang: 'es',
+      offered: [],
+      phase: 'held',
+      createdAt: AT * 1000,
+      reminded: true,
+      eventId: 'ev-h1',
+      start: SLOT_A,
+      phone: CLIENT,
+      name: 'ana',
+      brief: ['consulta de flujos'],
+      ...over,
+    })
+  );
+}
+
+function seedName(ctx: unknown, name: string): void {
+  const storage = (ctx as { storage: { sql: { exec: (...args: unknown[]) => unknown } } }).storage;
+  storage.sql.exec(
+    'INSERT INTO state (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+    'name',
+    name
+  );
+}
+
+function answerSummaries(): string[] {
+  return (answer as jest.Mock).mock.calls.map((call) => call[7] as string);
+}
+
+function answerHistories(): Array<Array<{ text: string }>> {
+  return (answer as jest.Mock).mock.calls.map((call) => call[1] as Array<{ text: string }>);
+}
+
+function fetchSummary(c: Conversation): Promise<{ lastAt: number | null; phase: string | null }> {
+  return c
+    .fetch(
+      new Request('https://conversation/control', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'summary' }),
+      })
+    )
+    .then((r) => r.json());
+}
+
+test('a message after the window opens a fresh session the model cannot see back into', async () => {
+  const { ctx } = makeCtx();
+  const c = new Conversation(ctx as never, env as never);
+  (answer as jest.Mock).mockResolvedValue({ reply: 'r', booking: false, handoff: false });
+
+  await say(c, inbound({ id: 'wamid.s1', text: 'quiero una consultoria de flujos' }));
+  // Past the 6h window, with a matching client clock.
+  const later = AT + 7 * 3600 + 60;
+  (Date.now as jest.Mock).mockReturnValue(later * 1000);
+  await say(c, inbound({ id: 'wamid.s2', text: 'cuanto cuesta la primera llamada', timestamp: later }));
+
+  const histories = answerHistories();
+  expect(histories).toHaveLength(2);
+  expect(histories[0].some((t) => t.text.includes('consultoria'))).toBe(true);
+  expect(histories[1].some((t) => t.text.includes('consultoria'))).toBe(false);
+  expect(histories[1].some((t) => t.text.includes('primera llamada'))).toBe(true);
+
+  // The closing summary is stored once and reused, not recomputed per message.
+  const summaries = answerSummaries();
+  expect(summaries[0]).toBe('');
+  expect(summaries[1]).toContain('consultoria');
+  await say(c, inbound({ id: 'wamid.s3', text: 'y cuanto dura', timestamp: later + 60 }));
+  expect(answerSummaries()[2]).toBe(summaries[1]);
+});
+
+test('a held booking survives the window roll and /new', async () => {
+  const { ctx } = makeCtx();
+  const c = new Conversation(ctx as never, env as never);
+  seedBooking(ctx);
+  seedName(ctx, 'ana');
+  (answer as jest.Mock).mockResolvedValue({ reply: 'r', booking: false, handoff: false });
+
+  await say(c, inbound({ id: 'wamid.h1', text: 'hola, sigo por aqui' }));
+  const later = AT + 7 * 3600 + 60;
+  (Date.now as jest.Mock).mockReturnValue(later * 1000);
+  await say(c, inbound({ id: 'wamid.h2', text: 'cuanto falta para mi cita', timestamp: later }));
+
+  // The hold is a commitment: it survives the session change.
+  expect(await fetchSummary(c)).toMatchObject({ phase: 'apartado' });
+
+  // /new keeps the commitment while answering with the fixed sentence.
+  const classifyCalls = (classify as jest.Mock).mock.calls.length;
+  await say(c, inbound({ id: 'wamid.h3', text: ' /NEW ', timestamp: later + 120 }));
+  const fresh = (es as unknown as { wa: { fixed: { newSession: string } } }).wa.fixed.newSession;
+  expect(clientTexts()).toContain(fresh);
+  expect((classify as jest.Mock).mock.calls.length).toBe(classifyCalls);
+  expect(await fetchSummary(c)).toMatchObject({ phase: 'apartado' });
+});
+
+test('an offered booking is dropped at the session boundary and the topic starts fresh', async () => {
+  const { ctx } = makeCtx();
+  const c = new Conversation(ctx as never, env as never);
+  seedBooking(ctx, { phase: 'offered', eventId: undefined, start: undefined });
+  (answer as jest.Mock).mockResolvedValue({ reply: 'r', booking: false, handoff: false });
+
+  await say(c, inbound({ id: 'wamid.o1', text: 'quiero mover mi horario' }));
+  const later = AT + 7 * 3600 + 60;
+  (Date.now as jest.Mock).mockReturnValue(later * 1000);
+  await say(c, inbound({ id: 'wamid.o2', text: 'cuanto cuesta la consulta', timestamp: later }));
+
+  // The offer did not survive, so the message took the question path with a
+  // fresh history that carries the old booking only in the reused summary.
+  expect(await fetchSummary(c)).toMatchObject({ phase: null });
+  const histories = answerHistories();
+  expect(histories).toHaveLength(1);
+  expect(histories[0].some((t) => t.text.includes('mover mi horario'))).toBe(false);
+  expect(answerSummaries()[0]).toContain('offered');
+});
+
+test('/new closes an open capture with the fixed sentence and never classifies', async () => {
+  const { ctx } = makeCtx();
+  const c = new Conversation(ctx as never, env as never);
+  (classify as jest.Mock).mockResolvedValue('support');
+  (answer as jest.Mock).mockResolvedValue({ reply: 'r', booking: false, handoff: false });
+
+  await say(c, inbound({ id: 'wamid.n1', text: 'necesito ayuda con mi proyecto' }));
+  const ask = (es as unknown as { wa: { ask: Record<string, string[]> } }).wa.ask;
+  expect(clientTexts()).toContain(ask.support[0]);
+  const classifyCalls = (classify as jest.Mock).mock.calls.length;
+
+  await say(c, inbound({ id: 'wamid.n2', text: ' /NEW ' }));
+  const fresh = (es as unknown as { wa: { fixed: { newSession: string } } }).wa.fixed.newSession;
+  expect(clientTexts()).toContain(fresh);
+  expect((classify as jest.Mock).mock.calls.length).toBe(classifyCalls);
+
+  // The capture is closed: the next message classifies fresh instead of
+  // answering the abandoned capture.
+  (classify as jest.Mock).mockResolvedValue('question');
+  await say(c, inbound({ id: 'wamid.n3', text: 'cuanto cuesta' }));
+  expect((classify as jest.Mock).mock.calls.length).toBe(classifyCalls + 1);
+  const texts = clientTexts();
+  expect(texts[texts.length - 1]).toBe('r');
+  const freshHistory = answerHistories()[0];
+  expect(freshHistory.some((turn) => turn.text.includes('necesito ayuda con mi proyecto'))).toBe(false);
+  expect(freshHistory.some((turn) => turn.text.includes('cuanto cuesta'))).toBe(true);
 });

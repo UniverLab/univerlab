@@ -27,6 +27,13 @@ each one to the Wrangler secret of the same name):
 | `CLOUDFLARE_API_TOKEN` | —                        | Token used by the deploy step itself    |
 | `CLOUDFLARE_ACCOUNT_ID`| —                        | Account used by the deploy step itself  |
 
+Signing-session confirmation also requires `SIGN_BOOKING_SECRET` to be set
+to the same high-entropy secret in the booking Worker and the site's Pages
+Functions environment. The booking deploy workflow passes it from the
+`SIGN_BOOKING_SECRET` secret of the `production` environment; set the
+same value as a Pages secret of the site. Without it,
+signing-session slots and bookings fail closed.
+
 Calendar id and booking rules are configuration, not code: set them as
 repository variables and re-run the workflow, no commit needed.
 

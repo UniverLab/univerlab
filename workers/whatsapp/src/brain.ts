@@ -1,5 +1,6 @@
 import { DATA_LABEL, systemPrompt } from './prompt';
 import { checkReply } from './replycheck';
+import { completionText } from './provider';
 import type { Lang } from './lang';
 
 /** Used when the deploy sets no TEXT_MODEL. The model is configuration: the
@@ -49,18 +50,6 @@ export interface ModelMessage {
   content: string;
 }
 
-function extractRaw(res: unknown): string {
-  const r = res as {
-    choices?: Array<{ message?: { content?: string } }>;
-    response?: string;
-  };
-  if (typeof r?.choices?.[0]?.message?.content === 'string') {
-    return r.choices[0].message.content;
-  }
-  if (typeof r?.response === 'string') return r.response;
-  return '';
-}
-
 export async function runModel(
   ai: { run(model: string, input: unknown): Promise<unknown> },
   cfg: ModelConfig,
@@ -73,7 +62,7 @@ export async function runModel(
     ...cfg.options,
     messages,
   });
-  return extractRaw(res);
+  return completionText(res);
 }
 
 export function parseAnswer(raw: string, lang: Lang): Answer {
@@ -109,14 +98,15 @@ export async function answer(
   cfg: ModelConfig = modelConfig({}),
   phone = '',
   extraHosts: string[] = [],
-  foundingLeft?: number | null
+  foundingLeft?: number | null,
+  sessionSummary = ''
 ): Promise<Answer> {
   try {
     const raw = await runModel(
       ai,
       cfg,
       [
-        { role: 'system', content: systemPrompt(lang, phone, foundingLeft) },
+        { role: 'system', content: systemPrompt(lang, phone, foundingLeft, sessionSummary) },
         // Client-written turns travel as marked DATA user content; the
         // model's own earlier turns stay untouched.
         ...history.map((t) => ({

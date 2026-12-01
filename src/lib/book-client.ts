@@ -10,6 +10,7 @@
  * Cloudflare Turnstile token. Nothing in here is framework-specific: every
  * network and pure-logic unit is exported for the jest suite.
  */
+import { MAX_GUESTS, readGuestEmails } from './book-guests';
 
 export type ServiceReason =
   | 'slot-taken'
@@ -63,6 +64,15 @@ export interface BookCopy {
   form: BookFormCopy;
   errors: BookErrors;
   success: BookSuccess;
+  /** Signing-session mode copy: shown when the page opens with a signing
+   *  capability. Absent on older islands, which then keep the free-call text. */
+  signing?: {
+    title: string;
+    intro: string;
+    successWhen: string;
+    guestsLabel: string;
+    guestsError: string;
+  };
 }
 
 export type Field = 'name' | 'email' | 'note' | 'slot';
@@ -368,12 +378,38 @@ function parseDays(value: unknown): DaysMap | undefined {
   return out;
 }
 
+/** A signing-session capability: the request id plus its unguessable token. */
+export interface SigningCapability {
+  id: string;
+  token: string;
+}
+
+/** Read a signing capability from a query string (`?signing=<id>&key=<token>`);
+ *  null for the ordinary free-call flow or a malformed link. */
+export function parseSigningParams(search: string): SigningCapability | null {
+  let q: URLSearchParams;
+  try {
+    q = new URLSearchParams(search);
+  } catch {
+    return null;
+  }
+  const id = q.get('signing') ?? '';
+  const token = q.get('key') ?? '';
+  if (!/^[0-9a-f]{32}$/.test(id)) return null;
+  if (token.length < 8 || token.length > 256) return null;
+  return { id, token };
+}
+
 export async function fetchSlots(
   api: string,
   fetchFn: typeof fetch = globalThis.fetch,
+  signing?: SigningCapability,
 ): Promise<SlotsResult> {
+  const url = signing
+    ? `${api}/slots?signing=${encodeURIComponent(signing.id)}&key=${encodeURIComponent(signing.token)}`
+    : `${api}/slots`;
   try {
-    const res = await fetchFn(`${api}/slots`);
+    const res = await fetchFn(url);
     if (!res.ok) return { ok: false, reason: 'unavailable' };
     const data = (await res.json()) as { ok?: unknown; slots?: unknown; days?: unknown };
     if (data.ok !== true || !Array.isArray(data.slots)) {
@@ -397,6 +433,11 @@ export interface Booking {
   note: string;
   slot: string;
   turnstileToken: string;
+  /** Guest emails for a signing-session booking; ignored without it. */
+  guests?: string[];
+  /** A signing session books only its own request at the forced 45-minute
+   *  service; without it the booking is the ordinary free first call. */
+  signing?: SigningCapability;
 }
 
 export type BookResult =
@@ -525,6 +566,14 @@ export function bindBookForm(root: ParentNode): void {
   if (!copy) return;
   const api = form.dataset.api ?? '';
   const lang = form.dataset.lang === 'es' ? 'es' : 'en';
+  // A signing link opens the booking section in signing-session mode: the
+  // capability travels on every slot read and booking, and the service and
+  // length stay forced server-side. Without it this is the free call.
+  const search =
+    typeof globalThis.location === 'object' && typeof globalThis.location.search === 'string'
+      ? globalThis.location.search
+      : '';
+  const signing = parseSigningParams(search);
   const locale = lang === 'es' ? 'es' : 'en';
   const visitorTz =
     globalThis.Intl?.DateTimeFormat()?.resolvedOptions()?.timeZone ?? 'UTC';
@@ -823,7 +872,7 @@ export function bindBookForm(root: ParentNode): void {
   // submit fails the check before reaching the real error.
   const loadSlots = async (): Promise<'ok' | 'empty' | 'unavailable'> => {
     say(copy.loading);
-    const result = await fetchSlots(api);
+    const result = await fetchSlots(api, globalThis.fetch, signing ?? undefined);
     if (!result.ok) {
       say(copy.errors.unavailable);
       return 'unavailable';
@@ -883,6 +932,81 @@ export function bindBookForm(root: ParentNode): void {
         ?.value ?? '',
   });
 
+  /** Signing-session mode: check the capability with the Pages, prefill
+   *  and lock the signer's identity, and show the 45-minute kickoff copy.
+   *  False when the link is dead: the form stays hidden behind the error. */
+  const enterSigningMode = async (): Promise<boolean> => {
+    if (!signing) return true;
+    let identity: { signerName: string; signerEmail: string } | null = null;
+    try {
+      const res = await globalThis.fetch(
+        `/api/sign-booking?id=${encodeURIComponent(signing.id)}&token=${encodeURIComponent(signing.token)}`,
+      );
+      const data = (await res.json().catch(() => null)) as {
+        ok?: unknown;
+        signerName?: unknown;
+        signerEmail?: unknown;
+      } | null;
+      if (
+        res.ok &&
+        data &&
+        data.ok === true &&
+        typeof data.signerName === 'string' &&
+        data.signerName &&
+        typeof data.signerEmail === 'string' &&
+        data.signerEmail
+      ) {
+        identity = { signerName: data.signerName, signerEmail: data.signerEmail };
+      }
+    } catch {
+      identity = null;
+    }
+    if (!identity) {
+      say(copy.errors.invalid);
+      return false;
+    }
+    const nameInput = root.querySelector('#book-name') as HTMLInputElement | null;
+    const emailInput = root.querySelector('#book-email') as HTMLInputElement | null;
+    if (nameInput) {
+      nameInput.value = identity.signerName;
+      nameInput.readOnly = true;
+      nameInput.disabled = true;
+    }
+    if (emailInput) {
+      emailInput.value = identity.signerEmail;
+      emailInput.readOnly = true;
+      emailInput.disabled = true;
+    }
+    if (copy.signing) {
+      const heroTitle = root.querySelector('.book-hero h2');
+      if (heroTitle) heroTitle.textContent = copy.signing.title;
+      const heroIntro = root.querySelector('.book-hero .book-intro');
+      if (heroIntro) heroIntro.textContent = copy.signing.intro;
+      // The kickoff session can bring guests: reveal the guest inputs.
+      const guests = root.querySelector('#book-guests');
+      if (guests instanceof HTMLElement) guests.hidden = false;
+    }
+    return true;
+  };
+
+  /** Guest emails from the signing-mode inputs; null when refused. */
+  const guestEmails = (): string[] | null => {
+    const values: string[] = [];
+    for (let i = 1; i <= MAX_GUESTS; i++) {
+      const input = root.querySelector(`#book-guest-${i}`) as HTMLInputElement | null;
+      if (input) values.push(input.value);
+    }
+    return readGuestEmails(values);
+  };
+
+  const showGuestsError = (message: string): void => {
+    const err = root.querySelector('#book-guests-err') as HTMLElement | null;
+    if (err) {
+      err.textContent = message;
+      err.hidden = message === '';
+    }
+  };
+
   const showSuccess = (slot: string, meet: string, email: string): void => {
     if (!success) return;
     const when = root.querySelector('#book-success-when');
@@ -890,7 +1014,8 @@ export function bindBookForm(root: ParentNode): void {
     const invite = root.querySelector('#book-success-invite');
     const title = root.querySelector('#book-success-title');
     if (when) {
-      when.textContent = copy.success.when.replace(
+      const template = signing && copy.signing ? copy.signing.successWhen : copy.success.when;
+      when.textContent = template.replace(
         '{date}',
         formatBookedWhen(slot, locale, visitorTz, copy.colombiaSuffix),
       );
@@ -934,6 +1059,18 @@ export function bindBookForm(root: ParentNode): void {
         say(copy.errors.verification);
         return;
       }
+      // Signing mode parses the guest inputs here; the parse itself
+      // lives in `./book-guests`. A refused list stops the submit.
+      let guests: string[] = [];
+      if (signing) {
+        const parsed = guestEmails();
+        if (parsed === null) {
+          showGuestsError(copy.signing?.guestsError ?? copy.errors.invalid);
+          return;
+        }
+        showGuestsError('');
+        guests = parsed;
+      }
       const submit = form.querySelector(
         'button[type="submit"]',
       ) as HTMLButtonElement | null;
@@ -949,6 +1086,8 @@ export function bindBookForm(root: ParentNode): void {
           note: current.note.trim(),
           slot: current.slot,
           turnstileToken: token,
+          ...(signing ? { signing } : {}),
+          ...(signing && guests.length > 0 ? { guests } : {}),
         });
         if (result.ok) {
           showSuccess(result.slot, result.meet, current.email.trim());
@@ -980,5 +1119,10 @@ export function bindBookForm(root: ParentNode): void {
     }
   });
 
-  void loadSlots();
+  // A signing link checks its capability first: a dead link stops here with
+  // the error, and the slots never load.
+  void (async () => {
+    if (signing && !(await enterSigningMode())) return;
+    await loadSlots();
+  })();
 }

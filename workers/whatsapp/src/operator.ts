@@ -2,14 +2,36 @@ import { DurableObject } from 'cloudflare:workers';
 import type { Env } from './env';
 import { sendText, markRead, type Inbound } from './meta';
 import { bogotaDateKey, formatSlot } from './schedule';
-import { guardConfig, bogotaHourKey, OPERATOR_DAILY, operatorQueue, type GuardConfig } from './guard';
+import { guardConfig, bogotaHourKey, OPERATOR_DAILY, operatorQueue, guardFallbackTake, type GuardConfig } from './guard';
 import { isQuietHour, nextQuietEnd, formatHeldSummary } from './quiet';
 import { es } from '../../../src/i18n/es.ts';
-import { HELP, parseCommand, looksLegacy, err, type Parsed } from './commands';
+import { HELP, parseCommand, looksLegacy, normName, err, type Parsed } from './commands';
 import { nameBase, formatNote } from './registry';
 import { FOUNDING_TOTAL, writeFoundingLeft } from '../../../src/lib/founding-spots.ts';
 import { modelConfig, runModel } from './brain';
+import { chainRunner } from './provider';
 import { recapPrompt, recapData, parseRecap } from './recap';
+import { calendarCall } from './reservations';
+import { contactKey } from './limits';
+import { minutesFor } from './booking';
+import type { Lang } from './lang';
+import {
+  PROPOSAL_TTL_MS,
+  operatorBookingPrompt,
+  parseOperatorBooking,
+  proposalStartMs,
+  phoneDigits,
+  proposalText,
+  unknownClientText,
+  missingWhenText,
+  proposalCancelledText,
+  proposalExpiredText,
+  proposalConflictText,
+  proposalFailedText,
+  proposalBookedText,
+  clientBookedText,
+  type OperatorProposal,
+} from './operator-booking';
 
 interface RegistryRow {
   name: string;
@@ -136,6 +158,41 @@ export class Operator extends DurableObject<Env> {
     this.ctx.storage.sql.exec('DELETE FROM guard WHERE key = ?', 'away');
   }
 
+  /** The one pending operator proposal, if it is still well formed. */
+  private getProposal(): OperatorProposal | null {
+    try {
+      const raw = this.guardGet('opbooking');
+      if (!raw) return null;
+      const p = JSON.parse(raw) as Partial<OperatorProposal>;
+      if (typeof p.phone !== 'string' || !p.phone) return null;
+      if (typeof p.startIso !== 'string' || !p.startIso) return null;
+      if (typeof p.service !== 'string' || !p.service) return null;
+      if (typeof p.minutes !== 'number' || !Number.isFinite(p.minutes) || p.minutes <= 0) return null;
+      if (typeof p.createdAt !== 'number' || typeof p.expiresAt !== 'number') return null;
+      return {
+        name: typeof p.name === 'string' ? p.name : '',
+        phone: p.phone,
+        hasConversation: p.hasConversation === true,
+        service: p.service,
+        minutes: Math.floor(p.minutes),
+        startIso: p.startIso,
+        notify: p.notify === true,
+        createdAt: p.createdAt,
+        expiresAt: p.expiresAt,
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  private setProposal(p: OperatorProposal): void {
+    this.guardSet('opbooking', JSON.stringify(p));
+  }
+
+  private clearProposal(): void {
+    this.ctx.storage.sql.exec('DELETE FROM guard WHERE key = ?', 'opbooking');
+  }
+
   private getQueue(): QueuedNote[] {
     try {
       const raw = this.guardGet('passQueue');
@@ -246,6 +303,11 @@ export class Operator extends DurableObject<Env> {
       this.guardSet(key, String(this.guardNum(key) + 1));
       return { ok: true };
     }
+    if (op === 'fallback') {
+      const key = 'guard:fallback:' + bogotaDateKey(now);
+      this.guardSet(key, String(this.guardNum(key) + 1));
+      return { ok: true };
+    }
     if (op === 'handoff') {
       const client = typeof body['client'] === 'string' ? body['client'] : '';
       if (!client) return { ok: true };
@@ -335,6 +397,13 @@ export class Operator extends DurableObject<Env> {
     return rows.length > 0 ? rows[0] : null;
   }
 
+  private lookupByPhone(phone: string): RegistryRow | null {
+    const rows = this.ctx.storage.sql
+      .exec('SELECT name, phone, lang, kind, service, start, event_id, created_at, tag, priority FROM conversations WHERE phone = ? LIMIT 1', phone)
+      .toArray() as unknown as RegistryRow[];
+    return rows.length > 0 ? rows[0] : null;
+  }
+
   private async onNote(body: Record<string, unknown>): Promise<void> {
     const name = typeof body['name'] === 'string' ? body['name'] : '';
     const text = typeof body['text'] === 'string' ? body['text'] : '';
@@ -417,12 +486,14 @@ export class Operator extends DurableObject<Env> {
     }
   }
 
-  /** Next wake-up: the pass idle close, or 07:00 when quiet alone holds notes. */
+  /** Next wake-up: the pass idle close, a proposal expiry, or 07:00 when quiet alone holds notes. */
   private async armWake(now: number): Promise<void> {
     const cfg = guardConfig(this.env);
     const times: number[] = [];
     const pass = this.getPass();
     if (pass) times.push(pass.at + cfg.passthroughIdleMs);
+    const pending = this.getProposal();
+    if (pending) times.push(pending.expiresAt);
     if (!this.isAway() && this.getQueue().length > 0 && isQuietHour(now, cfg)) {
       times.push(nextQuietEnd(now, cfg));
     }
@@ -490,6 +561,9 @@ export class Operator extends DurableObject<Env> {
     } catch {
       /* an alarm that is not there needs no clearing */
     }
+    // A pending operator proposal keeps its own expiry wake: the delete
+    // above must not cancel it.
+    if (this.getProposal()) await this.armWake(now);
     if (tellConversation) {
       await this.control(pass.phone, { action: 'releaseTake' });
     }
@@ -547,20 +621,29 @@ export class Operator extends DurableObject<Env> {
     this.ensureSchema();
     const now = Date.now();
     await this.expirePass(now);
+    await this.expireProposal(now);
     const pass = this.getPass();
     if (pass) {
       const idle = guardConfig(this.env).passthroughIdleMs;
+      const times = [pass.at + idle];
+      const pending = this.getProposal();
+      if (pending) times.push(pending.expiresAt);
       try {
-        await this.ctx.storage.setAlarm(pass.at + idle);
+        await this.ctx.storage.setAlarm(Math.min(...times));
       } catch {
         /* without an alarm the next command still expires the pass */
       }
       return;
     }
-    // Away wins over the morning: only /active releases those notes.
-    if (this.isAway()) return;
+    // Away wins over the morning: only /active releases those notes. A
+    // pending proposal still keeps its own wake so it expires on time.
+    if (this.isAway()) {
+      if (this.getProposal()) await this.armWake(now);
+      return;
+    }
     if (!isQuietHour(now, guardConfig(this.env))) {
       await this.flushSummary();
+      if (this.getProposal()) await this.armWake(now);
       return;
     }
     await this.armWake(now);
@@ -590,13 +673,15 @@ export class Operator extends DurableObject<Env> {
         await sendText(this.env, m.from, err('No reconozco ese comando.'));
         return;
       }
-      // Plain operator text outside a passthrough has nowhere to go.
+      // A passthrough owns plain operator text; outside one it may be an
+      // operator booking request, answered below. Slash commands keep
+      // precedence: this branch only runs for non-command text.
       const pass = this.getPass();
       if (pass && text.trim()) {
         await this.relayToPass(m.from, pass, text);
         return;
       }
-      await sendText(this.env, m.from, HELP);
+      await this.handleOperatorText(m.from, text);
       return;
     }
     if (parsed.cmd === 'help') {
@@ -747,6 +832,218 @@ export class Operator extends DurableObject<Env> {
     );
   }
 
+  /**
+   * Plain operator text outside a passthrough: a scheduling request becomes
+   * a proposal the owner confirms with yes, anything else gets HELP.
+   */
+  private async handleOperatorText(operator: string, text: string): Promise<void> {
+    const now = Date.now();
+    let pending = this.getProposal();
+    if (pending && now >= pending.expiresAt) {
+      this.clearProposal();
+      pending = null;
+      await sendText(this.env, operator, proposalExpiredText());
+    }
+    const granted = await this.guard({ op: 'model', now, lang: 'es' });
+    if (!granted.ok) {
+      await sendText(this.env, operator, 'No pude leer tu mensaje ahora, intenta de nuevo en un momento.');
+      return;
+    }
+    let raw: string;
+    try {
+      raw = await runModel(
+        chainRunner(this.env, () => guardFallbackTake(this.env)),
+        modelConfig(this.env),
+        [
+          { role: 'system', content: operatorBookingPrompt(bogotaDateKey(now), pending) },
+          { role: 'user', content: text },
+        ],
+        800
+      );
+    } catch {
+      await sendText(this.env, operator, HELP);
+      return;
+    }
+    const parsed = parseOperatorBooking(raw);
+    if (parsed.intent === 'none') {
+      await sendText(this.env, operator, HELP);
+      return;
+    }
+    if (parsed.intent === 'no') {
+      if (!pending) {
+        await sendText(this.env, operator, HELP);
+        return;
+      }
+      this.clearProposal();
+      await this.armWake(Date.now());
+      await sendText(this.env, operator, proposalCancelledText());
+      return;
+    }
+    if (parsed.intent === 'yes') {
+      if (!pending) {
+        await sendText(this.env, operator, HELP);
+        return;
+      }
+      await this.bookProposal(operator, pending);
+      return;
+    }
+    await this.proposeBooking(operator, parsed, pending, now);
+  }
+
+  /** Turn a booking intent (or a correction) into one stored proposal. */
+  private async proposeBooking(
+    operator: string,
+    intent: Extract<ReturnType<typeof parseOperatorBooking>, { intent: 'book' }>,
+    pending: OperatorProposal | null,
+    now: number
+  ): Promise<void> {
+    const clientRef = intent.client || (pending ? pending.name || pending.phone : '');
+    const service = intent.service || pending?.service || 'consultation';
+    const minutes = intent.minutes ?? pending?.minutes ?? minutesFor(service);
+    let name = '';
+    let phone = '';
+    let hasConversation = false;
+    if (clientRef) {
+      const row = this.lookup(normName(clientRef));
+      if (row) {
+        name = row.name;
+        phone = row.phone;
+        hasConversation = true;
+      } else {
+        const digits = phoneDigits(clientRef);
+        if (digits) {
+          const byPhone = this.lookupByPhone(digits);
+          if (byPhone) {
+            name = byPhone.name;
+            phone = byPhone.phone;
+            hasConversation = true;
+          } else {
+            phone = digits;
+          }
+        }
+      }
+    }
+    if (!phone) {
+      await sendText(this.env, operator, clientRef ? unknownClientText(clientRef) : HELP);
+      return;
+    }
+    let startIso: string | null = null;
+    if (intent.date && intent.time) startIso = proposalStartMs(intent.date, intent.time, now);
+    else if (pending) startIso = pending.startIso;
+    if (!startIso) {
+      await sendText(this.env, operator, missingWhenText());
+      return;
+    }
+    const proposal: OperatorProposal = {
+      name,
+      phone,
+      hasConversation,
+      service,
+      minutes,
+      startIso,
+      notify: intent.notify || (pending?.notify ?? false),
+      createdAt: now,
+      expiresAt: now + PROPOSAL_TTL_MS,
+    };
+    this.setProposal(proposal);
+    await this.armWake(now);
+    await sendText(this.env, operator, proposalText(proposal, formatSlot(startIso, 'es') || startIso));
+  }
+
+  /** A yes books through the booking service binding: status then reserve. */
+  private async bookProposal(operator: string, pending: OperatorProposal): Promise<void> {
+    this.clearProposal();
+    await this.armWake(Date.now());
+    const key = contactKey('wa', pending.phone);
+    const status = await calendarCall(this.env, {
+      action: 'status',
+      contactKey: key,
+      service: pending.service,
+      minutes: pending.minutes,
+      now: Date.now(),
+    });
+    if (!status.ok) {
+      await sendText(this.env, operator, proposalFailedText(this.reasonOf(status)));
+      return;
+    }
+    const slots = Array.isArray((status as { slots?: unknown }).slots)
+      ? ((status as { slots?: unknown }).slots as unknown[]).filter((s): s is string => typeof s === 'string')
+      : [];
+    if ((status as { active?: unknown }).active || !slots.includes(pending.startIso)) {
+      await sendText(
+        this.env,
+        operator,
+        proposalConflictText(slots.map((s) => formatSlot(s, 'es') || s))
+      );
+      return;
+    }
+    const who = pending.name || '+' + pending.phone;
+    const res = await calendarCall(this.env, {
+      action: 'reserve',
+      contactKey: key,
+      service: pending.service,
+      lang: 'es',
+      startIso: pending.startIso,
+      minutes: pending.minutes,
+      summary: pending.service + ' · ' + who + ' (operador)',
+      description: 'Reserva del operador para ' + who + ': ' + pending.service + '.',
+      conference: true,
+      sendUpdates: 'none',
+      now: Date.now(),
+    });
+    if (!res.ok) {
+      const reason = this.reasonOf(res);
+      if (reason === 'slot-taken') {
+        const fresh = await calendarCall(this.env, {
+          action: 'status',
+          contactKey: key,
+          service: pending.service,
+          minutes: pending.minutes,
+          now: Date.now(),
+        });
+        const freshSlots =
+          fresh.ok && Array.isArray((fresh as { slots?: unknown }).slots)
+            ? ((fresh as { slots?: unknown }).slots as unknown[]).filter((s): s is string => typeof s === 'string')
+            : [];
+        await sendText(
+          this.env,
+          operator,
+          proposalConflictText(freshSlots.map((s) => formatSlot(s, 'es') || s))
+        );
+        return;
+      }
+      await sendText(this.env, operator, proposalFailedText(reason));
+      return;
+    }
+    const slot = formatSlot(pending.startIso, 'es') || pending.startIso;
+    await sendText(this.env, operator, proposalBookedText(who, pending.service, slot));
+    // Exactly one client message: every known conversation gets it, a bare
+    // number only when the operator asked to tell them.
+    if (pending.hasConversation || pending.notify) {
+      const lang: Lang = (pending.name && this.lookup(pending.name)?.lang === 'en' ? 'en' : 'es') as Lang;
+      const meet = typeof (res as { meet?: unknown }).meet === 'string' ? ((res as { meet?: unknown }).meet as string) : '';
+      try {
+        await sendText(this.env, pending.phone, clientBookedText(lang, pending.service, formatSlot(pending.startIso, lang) || pending.startIso, meet));
+      } catch {
+        /* the booking stands even when the client notice fails */
+      }
+    }
+  }
+
+  private reasonOf(res: { ok: boolean; reason?: unknown }): string {
+    return typeof (res as { reason?: unknown }).reason === 'string'
+      ? ((res as { reason?: unknown }).reason as string)
+      : 'calendar-down';
+  }
+
+  /** A proposal the owner never confirmed is gone after 30 minutes. */
+  private async expireProposal(now: number): Promise<void> {
+    const pending = this.getProposal();
+    if (!pending || now < pending.expiresAt) return;
+    this.clearProposal();
+    await this.deliver({ name: 'agenda', text: proposalExpiredText(), tag: 'CITA', priority: 'normal' });
+  }
+
   /** Plain operator text while a passthrough is open goes to the client as is. */
   private async relayToPass(operator: string, pass: Pass, text: string): Promise<void> {
     let sent = false;
@@ -782,17 +1079,22 @@ export class Operator extends DurableObject<Env> {
     } catch {
       /* an alarm that is not there needs no clearing */
     }
+    // A pending operator proposal keeps its own expiry wake: the delete
+    // above must not cancel it. With nothing scheduled this clears again.
+    if (this.getProposal()) await this.armWake(Date.now());
     await sendText(this.env, operator, 'Liberado [' + pass.name + ']: el agente retoma.');
     await this.flush();
   }
 
   private async recapList(now: number): Promise<string> {
+    const fallback = this.guardNum('guard:fallback:' + bogotaDateKey(now));
+    const prefix = fallback > 0 ? 'Fallback Meta hoy: ' + fallback + '\n' : '';
     const rows = this.ctx.storage.sql
       .exec(
         'SELECT name, phone, lang, kind, service, start, event_id, created_at, tag, priority FROM conversations ORDER BY created_at ASC, rowid ASC'
       )
       .toArray() as unknown as RegistryRow[];
-    if (rows.length === 0) return 'Sin conversaciones abiertas.';
+    if (rows.length === 0) return prefix + 'Sin conversaciones abiertas.';
     const enriched = await Promise.all(
       rows.map(async (r) => {
         const data = await this.controlData<{ lastAt?: unknown; phase?: unknown }>(r.phone, { action: 'summary' });
@@ -804,16 +1106,19 @@ export class Operator extends DurableObject<Env> {
     enriched.sort(
       (a, b) => prioRank(a.r.priority) - prioRank(b.r.priority) || a.r.created_at - b.r.created_at
     );
-    return enriched
-      .map(({ r, lastAt, phase }) => {
-        const ago = lastAt === null ? '—' : 'hace ' + Math.max(0, Math.floor((now - lastAt) / 60000)) + ' min';
-        const slot = r.start ? ' · ' + (formatSlot(r.start, 'es') || r.start) : '';
-        const booking = phase ? ' · ' + phase : '';
-        const tag = r.tag ?? '—';
-        const prio = r.priority ? PRIO_WORD[asPriority(r.priority)] : '—';
-        return '· [' + r.name + '] ' + tag + ' · ' + prio + ' · ' + ago + booking + slot;
-      })
-      .join('\n');
+    return (
+      prefix +
+      enriched
+        .map(({ r, lastAt, phase }) => {
+          const ago = lastAt === null ? '—' : 'hace ' + Math.max(0, Math.floor((now - lastAt) / 60000)) + ' min';
+          const slot = r.start ? ' · ' + (formatSlot(r.start, 'es') || r.start) : '';
+          const booking = phase ? ' · ' + phase : '';
+          const tag = r.tag ?? '—';
+          const prio = r.priority ? PRIO_WORD[asPriority(r.priority)] : '—';
+          return '· [' + r.name + '] ' + tag + ' · ' + prio + ' · ' + ago + booking + slot;
+        })
+        .join('\n')
+    );
   }
 
   private async recapOne(operator: string, name: string): Promise<void> {
@@ -837,9 +1142,8 @@ export class Operator extends DurableObject<Env> {
       return;
     }
     try {
-      const ai = this.env.AI;
       const raw = await runModel(
-        { run: ai.run.bind(ai) } as never,
+        chainRunner(this.env, () => guardFallbackTake(this.env)),
         modelConfig(this.env),
         [
           { role: 'system', content: recapPrompt() },

@@ -11,9 +11,13 @@ export const DELIVERED: Record<Lang, string> = {
   en: 'Done, I booked your audit delivery session: {slot}. I will write here if anything changes.',
 };
 
-/** A delivery runs the consultation length: every other service is 15 minutes. */
+/** A delivery runs the consultation length, a signing session runs 45
+ *  minutes: every other service is 15 minutes. Mirror of the booking
+ *  worker: the owner quotes with the same lengths the worker reserves. */
 export function minutesFor(service: string): number {
-  return service === 'consultation' || service === 'delivery' ? 60 : 15;
+  if (service === 'consultation' || service === 'delivery') return 60;
+  if (service === 'signing-session') return 45;
+  return 15;
 }
 export type BookingPhase = 'offered' | 'held' | 'booked';
 

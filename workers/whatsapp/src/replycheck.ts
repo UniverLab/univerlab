@@ -1,5 +1,5 @@
 import { knowledge } from './knowledge';
-import { DATA_RULES } from './prompt';
+import { DATA_LABEL, DATA_RULES } from './prompt';
 import type { Lang } from './lang';
 
 const RULE_WINDOW = 30;
@@ -20,14 +20,33 @@ export function checkReply(reply: string, lang: Lang, phone = '', extraHosts: st
   const urls = reply.match(URL_RE) ?? [];
   for (const u of urls) {
     try {
-      const host = new URL(u).hostname.toLowerCase();
+      const parsed = new URL(u);
+      const host = parsed.hostname.toLowerCase();
       if (host !== 'univerlab.org' && !host.endsWith('.univerlab.org') && !extra.has(host)) return false;
+      // github.com links are only admitted to the lab's own organisation.
+      if (host === 'github.com' && !parsed.pathname.startsWith('/UniverLab/')) return false;
     } catch {
       return false;
     }
   }
   for (let i = 0; i + RULE_WINDOW <= DATA_RULES.length; i++) {
     if (reply.includes(DATA_RULES.slice(i, i + RULE_WINDOW))) return false;
+  }
+  // Secrecy denylist, fail closed: model ids, deploy config keys,
+  // operator-note heads and the client-content label never reach the client.
+  const lower = reply.toLowerCase();
+  for (const s of ['@cf/', 'whisper', 'glm']) {
+    if (lower.includes(s)) return false;
+  }
+  // "llama" alone is ordinary Spanish ("llamada", "se llama ..."): only a
+  // model-shaped mention (meta-llama, llama-3, llama 3) fails the check.
+  if (/[-_/.]llama\b|\bllama[-_/.]|\bllama\s+\d/i.test(reply)) return false;
+  for (const s of ['text_model', 'voice_model', 'guard_config', 'operator_phone', 'wa_']) {
+    if (lower.includes(s)) return false;
+  }
+  if (reply.includes('UniverLab ·') || reply.includes('Motivo:') || reply.includes('Reason:')) return false;
+  for (let i = 0; i + RULE_WINDOW <= DATA_LABEL.length; i++) {
+    if (reply.includes(DATA_LABEL.slice(i, i + RULE_WINDOW))) return false;
   }
   const amounts = reply.match(MONEY_RE) ?? [];
   if (amounts.length > 0) {

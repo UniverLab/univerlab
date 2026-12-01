@@ -7,6 +7,7 @@ import {
   DEFAULT_GUARD_CONFIG,
   GUARD_PAUSED,
   guardConfig,
+  guardFallbackTake,
   guardHandoff,
   guardModelTake,
   guardOpMsg,
@@ -145,4 +146,22 @@ test('guard fetch helpers deny only on an explicit refusal', async () => {
 test('isGuardOver matches only the guard marker', () => {
   expect(isGuardOver(new Error(GUARD_OVER))).toBe(true);
   expect(isGuardOver(new Error('boom'))).toBe(false);
+});
+
+test('guardFallbackTake fails open with no registry', async () => {
+  await expect(guardFallbackTake({} as never)).resolves.toBeUndefined();
+});
+
+test('guardFallbackTake posts op:fallback when bound', async () => {
+  const fetchMock = jest.fn(async () => new Response(JSON.stringify({ ok: true }), { status: 200 }));
+  const env = {
+    REGISTRY: {
+      idFromName: (name: string) => name,
+      get: () => ({ fetch: fetchMock }),
+    },
+  } as never;
+  await expect(guardFallbackTake(env)).resolves.toBeUndefined();
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  const body = (await (fetchMock.mock.calls[0][0] as Request).json()) as { op?: unknown };
+  expect(body.op).toBe('fallback');
 });

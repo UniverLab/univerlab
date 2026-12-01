@@ -74,6 +74,9 @@ function makeCtx() {
       if (query.startsWith('SELECT name, phone, lang, kind, service, start, event_id, created_at, tag, priority FROM conversations WHERE name = ?')) {
         return { toArray: () => rows.filter((r) => r.name === params[0]) };
       }
+      if (query.startsWith('SELECT name, phone, lang, kind, service, start, event_id, created_at, tag, priority FROM conversations WHERE phone = ?')) {
+        return { toArray: () => rows.filter((r) => r.phone === params[0]) };
+      }
       if (query === 'SELECT name FROM conversations') {
         return { toArray: () => rows.map((r) => ({ name: r.name })) };
       }
@@ -1033,4 +1036,262 @@ test('/cupos rejects a number outside 0 to 5 and stores nothing', async () => {
 
   expect(kv.put).not.toHaveBeenCalled();
   expect(toOperator()).toEqual(['Los cupos van de 0 a 5: /cupos <n>. · /help']);
+});
+
+// The operator books on a client's behalf in plain language: a request
+// becomes one proposal, yes books it through the booking service, and every
+// terminal path deletes the proposal.
+
+const START = '2026-01-06T20:00:00.000Z';
+
+function bookAi(...responses: string[]) {
+  const mock = jest.fn();
+  for (const r of responses) mock.mockResolvedValueOnce({ response: r });
+  mock.mockResolvedValue({ response: '{"intent": "none"}' });
+  return mock;
+}
+
+function bookingBinding(handler: (body: Record<string, unknown>) => unknown) {
+  const seen: Record<string, unknown>[] = [];
+  const fetch = jest.fn(async (req: Request) => {
+    const body = (await req.json()) as Record<string, unknown>;
+    seen.push(body);
+    return new Response(JSON.stringify(handler(body)), { status: 200 });
+  });
+  return { seen, BOOKING: { fetch } };
+}
+
+function bookIntent(overrides: Record<string, unknown> = {}) {
+  return JSON.stringify({
+    intent: 'book',
+    client: 'ana',
+    service: 'consultation',
+    minutes: 60,
+    date: '2026-01-06',
+    time: '15:00',
+    notify: false,
+    ...overrides,
+  });
+}
+
+async function requestProposal(
+  op: Operator,
+  text = 'agéndame con ana mañana a las 3 la consulta'
+): Promise<void> {
+  await op.command(opMsg({ text }));
+}
+
+test('a scheduling request becomes one proposal and books nothing', async () => {
+  const { ctx, guard } = makeCtx();
+  const ai = bookAi(bookIntent());
+  const { seen, BOOKING } = bookingBinding(() => ({ ok: true }));
+  const op = new Operator(ctx as never, { ...makeEnv(undefined, ai), BOOKING, INTERNAL_CALL_SECRET: 's' } as never);
+  await register(op, { name: 'Ana' });
+  (sendText as jest.Mock).mockClear();
+
+  await requestProposal(op);
+
+  const bodies = toOperator();
+  expect(bodies).toHaveLength(1);
+  expect(bodies[0]).toContain('¿Agendo');
+  expect(bodies[0]).toContain('[ana]');
+  expect(bodies[0]).toContain('60 min');
+  expect(seen).toHaveLength(0);
+  expect(toClient(CLIENT)).toEqual([]);
+  expect(guard.get('opbooking')).toBeDefined();
+});
+
+test('yes books through status then reserve and tells the client once', async () => {
+  const { ctx, guard } = makeCtx();
+  const ai = bookAi(bookIntent(), '{"intent": "yes"}');
+  const { seen, BOOKING } = bookingBinding((body) => {
+    if (body.action === 'status') return { ok: true, active: null, slots: [START, '2026-01-06T20:15:00.000Z'] };
+    return { ok: true, eventId: 'ev1', start: START, kind: 'booked', meet: 'https://meet.example/x' };
+  });
+  const op = new Operator(ctx as never, { ...makeEnv(undefined, ai), BOOKING, INTERNAL_CALL_SECRET: 's' } as never);
+  await register(op, { name: 'Ana' });
+  (sendText as jest.Mock).mockClear();
+
+  await requestProposal(op);
+  (sendText as jest.Mock).mockClear();
+  await op.command(opMsg({ text: 'sí, dale' }));
+
+  const status = seen.find((b) => b.action === 'status');
+  expect(status).toMatchObject({ contactKey: 'wa:' + CLIENT, service: 'consultation', minutes: 60 });
+  const reserve = seen.find((b) => b.action === 'reserve');
+  expect(reserve).toMatchObject({
+    contactKey: 'wa:' + CLIENT,
+    service: 'consultation',
+    startIso: START,
+    minutes: 60,
+    conference: true,
+    sendUpdates: 'none',
+  });
+  expect(typeof reserve?.summary).toBe('string');
+  expect((reserve?.summary as string)).toContain('ana');
+  expect(typeof reserve?.description).toBe('string');
+  expect(toOperator()).toHaveLength(1);
+  expect(toOperator()[0]).toContain('Agendado');
+  expect(toClient(CLIENT)).toHaveLength(1);
+  expect(toClient(CLIENT)[0]).toContain('https://meet.example/x');
+  // A terminal path: the proposal is gone, so another yes gets HELP.
+  expect(guard.get('opbooking')).toBeUndefined();
+  (sendText as jest.Mock).mockClear();
+  await op.command(opMsg({ text: 'sí' }));
+  expect(toOperator()).toEqual([HELP]);
+});
+
+test('no books nothing and clears the proposal', async () => {
+  const { ctx, guard } = makeCtx();
+  const ai = bookAi(bookIntent(), '{"intent": "no"}');
+  const { seen, BOOKING } = bookingBinding(() => ({ ok: true }));
+  const op = new Operator(ctx as never, { ...makeEnv(undefined, ai), BOOKING, INTERNAL_CALL_SECRET: 's' } as never);
+  await register(op, { name: 'Ana' });
+  (sendText as jest.Mock).mockClear();
+
+  await requestProposal(op);
+  (sendText as jest.Mock).mockClear();
+  await op.command(opMsg({ text: 'no, mejor no' }));
+
+  expect(toOperator()).toEqual(['Listo, no agendé nada.']);
+  expect(seen).toHaveLength(0);
+  expect(toClient(CLIENT)).toEqual([]);
+  expect(guard.get('opbooking')).toBeUndefined();
+});
+
+test('a slot conflict reports the nearest free slots and reserves nothing', async () => {
+  const { ctx, guard } = makeCtx();
+  const ai = bookAi(bookIntent(), '{"intent": "yes"}');
+  const { seen, BOOKING } = bookingBinding((body) => {
+    if (body.action === 'status') return { ok: true, active: null, slots: ['2026-01-06T21:00:00.000Z'] };
+    return { ok: false, reason: 'slot-taken' };
+  });
+  const op = new Operator(ctx as never, { ...makeEnv(undefined, ai), BOOKING, INTERNAL_CALL_SECRET: 's' } as never);
+  await register(op, { name: 'Ana' });
+  (sendText as jest.Mock).mockClear();
+
+  await requestProposal(op);
+  (sendText as jest.Mock).mockClear();
+  await op.command(opMsg({ text: 'sí' }));
+
+  expect(toOperator()).toHaveLength(1);
+  expect(toOperator()[0]).toContain('ya no está libre');
+  expect(toOperator()[0]).toContain('2026-01-06T21:00:00.000Z');
+  expect(seen.some((b) => b.action === 'reserve')).toBe(false);
+  expect(toClient(CLIENT)).toEqual([]);
+  expect(guard.get('opbooking')).toBeUndefined();
+});
+
+test('a correction keeps the client and moves the proposal', async () => {
+  const { ctx, guard } = makeCtx();
+  const ai = bookAi(
+    bookIntent(),
+    JSON.stringify({ intent: 'book', client: '', service: '', minutes: null, date: '2026-01-06', time: '16:00', notify: false })
+  );
+  const { seen, BOOKING } = bookingBinding(() => ({ ok: true }));
+  const op = new Operator(ctx as never, { ...makeEnv(undefined, ai), BOOKING, INTERNAL_CALL_SECRET: 's' } as never);
+  await register(op, { name: 'Ana' });
+  (sendText as jest.Mock).mockClear();
+
+  await requestProposal(op);
+  (sendText as jest.Mock).mockClear();
+  await op.command(opMsg({ text: 'mejor a las 4' }));
+
+  const bodies = toOperator();
+  expect(bodies).toHaveLength(1);
+  expect(bodies[0]).toContain('[ana]');
+  expect(bodies[0]).toContain('2026-01-06T21:00:00.000Z');
+  expect(seen).toHaveLength(0);
+  expect(guard.get('opbooking')).toBeDefined();
+});
+
+test('an unknown client is rejected and stores no proposal', async () => {
+  const { ctx, guard } = makeCtx();
+  const ai = bookAi(bookIntent({ client: 'nadie' }));
+  const { seen, BOOKING } = bookingBinding(() => ({ ok: true }));
+  const op = new Operator(ctx as never, { ...makeEnv(undefined, ai), BOOKING, INTERNAL_CALL_SECRET: 's' } as never);
+  await register(op, { name: 'Ana' });
+  (sendText as jest.Mock).mockClear();
+
+  await op.command(opMsg({ text: 'agéndame con nadie mañana a las 3' }));
+
+  expect(toOperator()).toHaveLength(1);
+  expect(toOperator()[0]).toContain('nadie');
+  expect(seen).toHaveLength(0);
+  expect(guard.get('opbooking')).toBeUndefined();
+});
+
+test('a bare number resolves by digits and is told only when asked', async () => {
+  const NUMBER = '573005556677';
+  const { ctx, guard } = makeCtx();
+  const ai = bookAi(
+    bookIntent({ client: '+57 300 555 6677', notify: true }),
+    '{"intent": "yes"}',
+    bookIntent({ client: '+57 300 555 6677', notify: false }),
+    '{"intent": "yes"}'
+  );
+  const { seen, BOOKING } = bookingBinding((body) => {
+    if (body.action === 'status') return { ok: true, active: null, slots: [START] };
+    return { ok: true, eventId: 'ev1', start: START, kind: 'booked', meet: '' };
+  });
+  const op = new Operator(ctx as never, { ...makeEnv(undefined, ai), BOOKING, INTERNAL_CALL_SECRET: 's' } as never);
+  await register(op, { name: 'Ana' });
+
+  (sendText as jest.Mock).mockClear();
+  await op.command(opMsg({ text: 'agéndale al +57 300 555 6677 mañana a las 3 y avísale' }));
+  expect(toOperator()[0]).toContain('+' + NUMBER);
+  (sendText as jest.Mock).mockClear();
+  await op.command(opMsg({ text: 'sí' }));
+  expect(toOperator()[0]).toContain('Agendado');
+  expect((sendText as jest.Mock).mock.calls.filter((c) => c[1] === NUMBER)).toHaveLength(1);
+  expect(guard.get('opbooking')).toBeUndefined();
+
+  // Without notify the bare number gets no client message.
+  (sendText as jest.Mock).mockClear();
+  await op.command(opMsg({ text: 'agéndale al +57 300 555 6677 mañana a las 3' }));
+  (sendText as jest.Mock).mockClear();
+  await op.command(opMsg({ text: 'sí' }));
+  expect(toOperator()[0]).toContain('Agendado');
+  expect((sendText as jest.Mock).mock.calls.filter((c) => c[1] === NUMBER)).toHaveLength(0);
+  expect(seen.filter((b) => b.action === 'reserve')).toHaveLength(2);
+});
+
+test('an unanswered proposal expires after 30 minutes and books nothing', async () => {
+  const { ctx, guard } = makeCtx();
+  const ai = bookAi(bookIntent(), '{"intent": "yes"}');
+  const { seen, BOOKING } = bookingBinding(() => ({ ok: true }));
+  const op = new Operator(ctx as never, { ...makeEnv(undefined, ai), BOOKING, INTERNAL_CALL_SECRET: 's' } as never);
+  await register(op, { name: 'Ana' });
+  (sendText as jest.Mock).mockClear();
+
+  await requestProposal(op);
+  expect(guard.get('opbooking')).toBeDefined();
+
+  jest.spyOn(Date, 'now').mockReturnValue(T0 + 31 * 60 * 1000);
+  (sendText as jest.Mock).mockClear();
+  await op.command(opMsg({ text: 'sí' }));
+
+  const bodies = toOperator();
+  expect(bodies[0]).toContain('venció');
+  expect(bodies[1]).toBe(HELP);
+  expect(seen).toHaveLength(0);
+  expect(guard.get('opbooking')).toBeUndefined();
+});
+
+test('the alarm expires a stale proposal with one notice', async () => {
+  const { ctx } = makeCtx();
+  const ai = bookAi(bookIntent());
+  const { BOOKING } = bookingBinding(() => ({ ok: true }));
+  const op = new Operator(ctx as never, { ...makeEnv(undefined, ai), BOOKING, INTERNAL_CALL_SECRET: 's' } as never);
+  await register(op, { name: 'Ana' });
+  (sendText as jest.Mock).mockClear();
+
+  await requestProposal(op);
+  (sendText as jest.Mock).mockClear();
+  jest.spyOn(Date, 'now').mockReturnValue(T0 + 31 * 60 * 1000);
+  await op.alarm();
+
+  const bodies = toOperator();
+  expect(bodies).toHaveLength(1);
+  expect(bodies[0]).toContain('venció');
 });

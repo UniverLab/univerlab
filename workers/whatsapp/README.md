@@ -25,6 +25,9 @@ Secrets (set in the deploy workflow, never in code):
   `POST /internal/call`, set to the same value as the booking worker's
   `BOOKING_INTERNAL_CALL_SECRET`. Without it every calendar read and
   write answers calendar-down.
+- `META_API_KEY`: key for the Meta API fallback (the OpenAI-compatible
+  chat completions endpoint). Without it a failing Workers AI call
+  keeps today's behaviour: no fallback is attempted.
 
 Booking configuration (calendar id, windows, digest) lives in the
 `deploy-booking` workflow: this worker reaches the calendar over the
@@ -133,6 +136,31 @@ unless `reasoning_effort` is set; GLM-4.7 Flash takes
 `{"chat_template_kwargs":{"enable_thinking":false}}`
 instead; its schema has no `reasoning_effort`.
 
+Model fallback (configuration, not code): when the Workers AI call
+throws, comes back empty (the quota/capacity shape on the Free plan's
+10,000 neurons a day) or times out, the agent retries once against the
+Meta API's OpenAI-compatible chat completions endpoint with the
+`muse-spark-1.3-contributor` model. The `production`
+environment's variables `WA_META_MODEL`, `WA_META_BASE_URL`,
+`WA_META_MODEL_OPTIONS` (a JSON object merged into the request),
+`WA_META_MAX_TOKENS` and `WA_MODEL_TIMEOUT_MS` reach the Worker as
+`META_MODEL`, `META_BASE_URL`, `META_MODEL_OPTIONS`,
+`META_MAX_TOKENS` and `MODEL_TIMEOUT_MS`. Unset, they use the Meta
+endpoint and model above, a 2,048-token completion budget (the model
+reasons heavily: budgets under ~350 come back empty and count as a
+failure) and a 25-second primary timeout. The key is a secret,
+`META_API_KEY` (next to the other secrets in the deploy workflow).
+When both providers fail the client gets today's fixed sentence with
+a handoff, and no message text is ever logged. Each fallback use is
+counted per Bogota day and `/recap` shows it as `Fallback Meta hoy:
+N`. To switch, set them and re-run the deploy workflow:
+
+```sh
+gh variable set WA_META_MAX_TOKENS --env production --body '2048'
+gh variable set WA_MODEL_TIMEOUT_MS --env production --body '25000'
+gh workflow run deploy-whatsapp.yml --ref main
+```
+
 Voice model (configuration, not code): a voice note is downloaded
 from the WhatsApp media endpoint and transcribed by a
 speech-to-text model on Cloudflare Workers AI, and the transcript
@@ -141,7 +169,7 @@ is processed exactly as if the client had typed it. The
 `WA_VOICE_MODEL_OPTIONS` (a JSON object merged into the request)
 and `WA_VOICE_MAX_SECONDS` reach the Worker as `VOICE_MODEL`,
 `VOICE_MODEL_OPTIONS` and `VOICE_MAX_SECONDS`. Unset, it uses
-`@cf/openai/whisper` with a 180-second limit. A note longer than
+`@cf/openai/whisper-large-v3-turbo` with a 180-second limit. A note longer than
 the limit, or one that fails to download or transcribe, goes to a
 person at the lab untranscribed, like any other non-text message.
 To switch, set them and re-run the deploy workflow:
@@ -241,8 +269,10 @@ number are commands; every other number never runs them.
   `[name]`, the tag and the priority; no codes travel anywhere.
 - `/help` lists the commands. `/recap` lists the open conversations
   (name, tag, priority, minutes since the last client message, booking
-  state); `/recap <name>` asks the text model for a Spanish summary of
-  that conversation (nothing reaches the client). `/response <name>
+  state), headed by the day's Meta fallback count (`Fallback Meta hoy:
+  N`, only when at least one fallback ran); `/recap <name>` asks the
+  text model for a Spanish summary of that conversation (nothing
+  reaches the client). `/response <name>
   <texto>` sends one message to the client; the agent stays in charge.
   `/take <name>` opens a passthrough: every operator message that is
   not a command goes to the client as is, every client message is

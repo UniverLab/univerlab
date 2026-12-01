@@ -279,11 +279,12 @@ function overlaps(aStart: number, aEnd: number, bStart: number, bEnd: number): b
 }
 
 /**
- * The notice a service needs: the first call keeps the plain `noticeHours`,
- * every other (paid) service needs `paidNoticeHours`.
+ * The notice a service needs: the free sessions (the first call and the
+ * signing session) keep the plain `noticeHours`, every other (paid)
+ * service needs `paidNoticeHours`.
  */
 export function noticeHoursFor(cfg: BookingConfig, service: string): number {
-  return service === 'first-call' ? cfg.noticeHours : cfg.paidNoticeHours;
+  return service === 'first-call' || service === 'signing-session' ? cfg.noticeHours : cfg.paidNoticeHours;
 }
 
 /**

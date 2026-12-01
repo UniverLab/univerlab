@@ -204,6 +204,18 @@ export async function guardModelTake(env: Env, lang: Lang, now?: number): Promis
   return res === null || res.ok !== false;
 }
 
+/**
+ * Count one fallback use for the Bogota day. Fails open like every other
+ * guard write: a missing registry or a throwing fetch never breaks a reply.
+ */
+export async function guardFallbackTake(env: Env, now?: number): Promise<void> {
+  try {
+    await guardFetch(env, { action: 'guard', op: 'fallback', now: now ?? Date.now() });
+  } catch {
+    /* the count is best effort */
+  }
+}
+
 /** Whether this client's handoff notice may reach the operator now. */
 export async function guardHandoff(env: Env, client: string, now?: number): Promise<boolean> {
   const res = await guardFetch(env, { action: 'guard', op: 'handoff', client, now: now ?? Date.now() });

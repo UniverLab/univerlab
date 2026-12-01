@@ -49,15 +49,25 @@ jobs:
             WA_PHONE_NUMBER_ID
             OPERATOR_PHONE
             INTERNAL_CALL_SECRET
-          # The text model and the guard configuration are configuration,
-          # not code: change the environment variables and re-run this
-          # workflow, no commit or release needed. Booking configuration
-          # (calendar id, windows, digest) lives in the deploy-booking
-          # workflow: this worker reaches it over the BOOKING binding.
+            META_API_KEY
+          # The text model, the Meta fallback and the guard configuration
+          # are configuration, not code: change the environment variables
+          # and re-run this workflow, no commit or release needed. Booking
+          # configuration (calendar id, windows, digest) lives in the
+          # deploy-booking workflow: this worker reaches it over the
+          # BOOKING binding.
           vars: |
             TEXT_MODEL
             TEXT_MODEL_OPTIONS
+            META_MODEL
+            META_BASE_URL
+            META_MODEL_OPTIONS
+            META_MAX_TOKENS
+            MODEL_TIMEOUT_MS
             GUARD_CONFIG
+            VOICE_MODEL
+            VOICE_MODEL_OPTIONS
+            VOICE_MAX_SECONDS
         env:
           WA_APP_SECRET: ${{ secrets.WA_APP_SECRET }}
           WA_VERIFY_TOKEN: ${{ secrets.WA_VERIFY_TOKEN }}
@@ -65,6 +75,15 @@ jobs:
           WA_PHONE_NUMBER_ID: ${{ secrets.WA_PHONE_NUMBER_ID }}
           OPERATOR_PHONE: ${{ secrets.OPERATOR_PHONE }}
           INTERNAL_CALL_SECRET: ${{ secrets.BOOKING_INTERNAL_CALL_SECRET }}
+          META_API_KEY: ${{ secrets.META_API_KEY }}
           TEXT_MODEL: ${{ vars.WA_TEXT_MODEL }}
           TEXT_MODEL_OPTIONS: ${{ vars.WA_TEXT_MODEL_OPTIONS }}
+          META_MODEL: ${{ vars.WA_META_MODEL }}
+          META_BASE_URL: ${{ vars.WA_META_BASE_URL }}
+          META_MODEL_OPTIONS: ${{ vars.WA_META_MODEL_OPTIONS }}
+          META_MAX_TOKENS: ${{ vars.WA_META_MAX_TOKENS }}
+          MODEL_TIMEOUT_MS: ${{ vars.WA_MODEL_TIMEOUT_MS }}
           GUARD_CONFIG: ${{ vars.WA_GUARD_CONFIG }}
+          VOICE_MODEL: ${{ vars.WA_VOICE_MODEL }}
+          VOICE_MODEL_OPTIONS: ${{ vars.WA_VOICE_MODEL_OPTIONS }}
+          VOICE_MAX_SECONDS: ${{ vars.WA_VOICE_MAX_SECONDS }}

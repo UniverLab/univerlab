@@ -18,6 +18,8 @@ import {
   handlePublicBooking,
   openCancelToken,
   parseBooking,
+  parseGuests,
+  parseSigningCapability,
   signCancelToken,
 } from '../src/public-booking';
 import type { Env } from '../src/env';
@@ -41,6 +43,7 @@ interface Scenario {
   turnstile?: boolean;
   secret?: string | null;
   bookingDigestSent?: boolean;
+  signingSecret?: string | null;
 }
 
 function makeEnv(s: Scenario): {
@@ -78,6 +81,7 @@ function makeEnv(s: Scenario): {
         return gate(body);
       }),
       OPERATOR: operator,
+      ...(s.signingSecret === null ? {} : { SIGN_BOOKING_SECRET: s.signingSecret ?? 'booking-secret' }),
       ...(s.secret === null ? {} : { TURNSTILE_SECRET: s.secret ?? SECRET }),
     } as unknown as Env,
   };
@@ -536,4 +540,360 @@ test('nothing in this path calls a language model', async () => {
   for (const c of (globalThis.fetch as jest.Mock).mock.calls) {
     expect(String(c[0])).toContain('challenges.cloudflare.com');
   }
+});
+
+describe('signing-session bookings', () => {
+  const ID = 'a1b2c3d4e5f60718293a4b5c6d7e8f90';
+  const TOKEN = 'booking-capability-token';
+  const CAP = { id: ID, token: TOKEN };
+  const IDENTITY = { ok: true, signerName: 'Ana', signerEmail: 'ana@example.com', ownerEmail: 'owner@univerlab.org', lang: 'es', title: 'Doc' };
+
+  /** Route worker fetches: Turnstile always verifies, Pages answers from
+   *  `validate`, and every Pages confirmation is recorded. */
+  function stubPages(validate: { status: number; body: unknown }, confirmSeen: Record<string, unknown>[]) {
+    const fetched: string[] = [];
+    (globalThis.fetch as jest.Mock).mockImplementation(async (input: unknown, init?: RequestInit) => {
+      const url = String(input);
+      fetched.push(url);
+      if (url.includes('/api/sign-booking')) {
+        if (init?.method === 'POST') {
+          confirmSeen.push({
+            ...(JSON.parse(String(init.body)) as Record<string, unknown>),
+            authorization: new Headers(init.headers).get('authorization'),
+          });
+          return Response.json({ ok: true, id: ID, bookedAt: SLOT });
+        }
+        return new Response(JSON.stringify(validate.body), { status: validate.status });
+      }
+      return Response.json({ success: true });
+    });
+    return fetched;
+  }
+
+  const validPages = (confirmSeen: Record<string, unknown>[]) =>
+    stubPages({ status: 200, body: IDENTITY }, confirmSeen);
+
+  test('parseSigningCapability accepts the mailed shape and rejects the rest', () => {
+    expect(parseSigningCapability(CAP)).toEqual(CAP);
+    expect(parseSigningCapability({ id: ID })).toBeNull();
+    expect(parseSigningCapability({ id: 'short', token: TOKEN })).toBeNull();
+    expect(parseSigningCapability({ id: ID, token: 'short' })).toBeNull();
+    expect(parseSigningCapability(null)).toBeNull();
+    expect(parseSigningCapability('nope')).toBeNull();
+  });
+
+  test('signing slots quote the 45-minute kickoff service under the same rules', async () => {
+    jest.spyOn(Date, 'now').mockReturnValue(NOW + 480000);
+    const { env, seen } = makeEnv({
+      calendar: (body) => (body.action === 'quote' ? { ok: true, slots: [SLOT], days: {} } : { ok: false, reason: 'calendar-down' }),
+    });
+    const confirmSeen: Record<string, unknown>[] = [];
+    validPages(confirmSeen);
+    const res = await call(`/slots?signing=${ID}&key=${TOKEN}`, env);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true, slots: [SLOT], days: {} });
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toMatchObject({ action: 'quote', service: 'signing-session', minutes: 45 });
+    // A used-up capability refuses the read and never reaches the owner.
+    stubPages({ status: 409, body: { ok: false, error: 'booked' } }, confirmSeen);
+    const used = await call(`/slots?signing=${ID}&key=${TOKEN}`, env);
+    expect(used.status).toBe(400);
+    expect(await used.json()).toEqual({ ok: false, reason: 'invalid' });
+    expect(seen).toHaveLength(1);
+  });
+
+  test('signing slots refuse forged and malformed capabilities without quoting', async () => {
+    jest.spyOn(Date, 'now').mockReturnValue(NOW + 600000);
+    const { env, seen } = makeEnv({ calendar: () => ({ ok: true, slots: [SLOT] }) });
+    const confirmSeen: Record<string, unknown>[] = [];
+    const fetched = stubPages({ status: 404, body: { ok: false, error: 'missing' } }, confirmSeen);
+    const forged = await call(`/slots?signing=${ID}&key=${'f'.repeat(32)}`, env);
+    expect(forged.status).toBe(400);
+    expect(seen).toHaveLength(0);
+    fetched.length = 0;
+    const malformed = await call(`/slots?signing=short&key=x`, env);
+    expect(malformed.status).toBe(400);
+    expect(seen).toHaveLength(0);
+    // Malformed means no Pages check at all: only the read gate ran.
+    expect(fetched.filter((u) => u.includes('/api/sign-booking'))).toHaveLength(0);
+  });
+
+  test('signing bookings fail closed when the shared confirmation secret is absent', async () => {
+    const { env, seen } = makeEnv({ signingSecret: null });
+    const confirmSeen: Record<string, unknown>[] = [];
+    validPages(confirmSeen);
+    const slots = await call(`/slots?signing=${ID}&key=${TOKEN}`, env);
+    const booking = await call('/book', env, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Ana',
+        email: 'ana@example.com',
+        lang: 'es',
+        slot: SLOT,
+        turnstileToken: 't',
+        signing: CAP,
+      }),
+    });
+    expect(slots.status).toBe(503);
+    expect(booking.status).toBe(503);
+    expect(seen).toHaveLength(0);
+    expect(confirmSeen).toHaveLength(0);
+  });
+
+  test('a signing booking reserves 45 minutes under the signer identity and confirms it', async () => {
+    jest.spyOn(Date, 'now').mockReturnValue(Date.UTC(2026, 10, 19, 12, 0));
+    const { env, seen, notes } = makeEnv({
+      calendar: () => ({ ok: true, eventId: 'ev9', start: SLOT, end: SLOT, kind: 'booked', meet: 'https://meet.google.com/x' }),
+      bookingDigestSent: true,
+    });
+    const confirmSeen: Record<string, unknown>[] = [];
+    validPages(confirmSeen);
+    const res = await call('/book', env, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Someone Else',
+        email: 'other@example.com',
+        lang: 'es',
+        note: '',
+        slot: SLOT,
+        turnstileToken: 't',
+        signing: CAP,
+      }),
+    });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true, slot: SLOT, meet: 'https://meet.google.com/x' });
+    expect(seen).toHaveLength(1);
+    // The capability forces the service and length: the signer's submitted
+    // name and email are replaced by the validated identity.
+    expect(seen[0]).toMatchObject({
+      action: 'reserve',
+      service: 'signing-session',
+      minutes: 45,
+      contactKey: 'web:ana@example.com',
+      attendee: 'ana@example.com',
+      startIso: SLOT,
+    });
+    const sent = seen[0] as Record<string, string>;
+    expect(sent.summary).toContain('Sesión de contexto');
+    expect(sent.description).toContain('Sesión de contexto');
+    expect(sent.description).toContain('/cancel?t=');
+    // The exact reserved start is confirmed with the Pages afterwards.
+    expect(confirmSeen).toEqual([{ id: ID, token: TOKEN, start: SLOT, guests: [], authorization: 'Bearer booking-secret' }]);
+    expect(notes).toHaveLength(1);
+    expect(String((notes[0] as { text?: unknown }).text ?? '')).toContain('Sesión de contexto agendada (web)');
+    // The cancel link carries the signing service, so its page matches.
+    const cancelUrl = sent.description.split('\n').find((l) => l.includes('/cancel?t='))!.split('/cancel?t=')[1];
+    const claim = await openCancelToken(cancelUrl, SECRET);
+    expect(claim?.service).toBe('signing-session');
+  });
+
+  test('the capability cannot select another service or duration', async () => {
+    const { env, seen } = makeEnv({
+      calendar: () => ({ ok: true, eventId: 'ev9', start: SLOT, end: SLOT, kind: 'booked', meet: 'm' }),
+    });
+    const confirmSeen: Record<string, unknown>[] = [];
+    validPages(confirmSeen);
+    const res = await call('/book', env, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Ana',
+        email: 'ana@example.com',
+        lang: 'es',
+        slot: SLOT,
+        turnstileToken: 't',
+        signing: CAP,
+        service: 'delivery',
+        minutes: 60,
+      }),
+    });
+    expect(res.status).toBe(200);
+    expect(seen[0]).toMatchObject({ action: 'reserve', service: 'signing-session', minutes: 45 });
+  });
+
+  test('parseGuests validates, lowercases and strips the signer and owner', () => {
+    expect(parseGuests(undefined, [])).toEqual([]);
+    expect(parseGuests([], [])).toEqual([]);
+    expect(parseGuests(['B@example.com', ' c@example.com '], [])).toEqual(['b@example.com', 'c@example.com']);
+    expect(parseGuests(['ana@example.com', 'b@example.com'], ['ana@example.com'])).toEqual(['b@example.com']);
+    expect(parseGuests('b@example.com', [])).toBeNull();
+    expect(parseGuests(['b@example.com', 'B@EXAMPLE.COM'], [])).toBeNull();
+    expect(parseGuests(['not-an-email'], [])).toBeNull();
+    expect(parseGuests(['ok@example.com', 'bad'], [])).toBeNull();
+    expect(parseGuests(['a@e.com', 'b@e.com', 'c@e.com', 'd@e.com', 'f@e.com', 'g@e.com'], [])).toBeNull();
+  });
+
+  test('a signing booking with guests invites them on the calendar event and records them', async () => {
+    jest.spyOn(Date, 'now').mockReturnValue(Date.UTC(2026, 10, 19, 12, 0));
+    const { env, seen } = makeEnv({
+      calendar: () => ({ ok: true, eventId: 'ev9', start: SLOT, end: SLOT, kind: 'booked', meet: 'https://meet.google.com/x' }),
+      bookingDigestSent: true,
+    });
+    const confirmSeen: Record<string, unknown>[] = [];
+    validPages(confirmSeen);
+    const res = await call('/book', env, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Someone Else',
+        email: 'other@example.com',
+        lang: 'es',
+        note: '',
+        slot: SLOT,
+        turnstileToken: 't',
+        signing: CAP,
+        guests: ['B@example.com', 'c@example.com'],
+      }),
+    });
+    expect(res.status).toBe(200);
+    expect(seen[0]).toMatchObject({
+      action: 'reserve',
+      service: 'signing-session',
+      minutes: 45,
+      attendee: 'ana@example.com',
+      guests: ['b@example.com', 'c@example.com'],
+    });
+    expect(confirmSeen).toEqual([
+      { id: ID, token: TOKEN, start: SLOT, guests: ['b@example.com', 'c@example.com'], authorization: 'Bearer booking-secret' },
+    ]);
+  });
+
+  test('invalid, duplicate and oversized guest lists are refused without creating anything', async () => {
+    const lists: unknown[] = [
+      'b@example.com',
+      ['not-an-email'],
+      ['b@example.com', 'B@EXAMPLE.COM'],
+      ['a@e.com', 'b@e.com', 'c@e.com', 'd@e.com', 'f@e.com', 'g@e.com'],
+    ];
+    for (const guests of lists) {
+      const { env, seen } = makeEnv({
+        calendar: () => ({ ok: true, eventId: 'ev9', start: SLOT, end: SLOT, kind: 'booked', meet: 'm' }),
+      });
+      const confirmSeen: Record<string, unknown>[] = [];
+      validPages(confirmSeen);
+      const res = await call('/book', env, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ name: 'Ana', email: 'ana@example.com', lang: 'es', slot: SLOT, turnstileToken: 't', signing: CAP, guests }),
+      });
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ ok: false, reason: 'invalid' });
+      expect(seen).toHaveLength(0);
+      expect(confirmSeen).toHaveLength(0);
+    }
+  });
+
+  test('the signer and the owner are stripped, never invited as guests', async () => {
+    jest.spyOn(Date, 'now').mockReturnValue(Date.UTC(2026, 10, 19, 12, 0));
+    const { env, seen } = makeEnv({
+      calendar: () => ({ ok: true, eventId: 'ev9', start: SLOT, end: SLOT, kind: 'booked', meet: 'm' }),
+      bookingDigestSent: true,
+    });
+    const confirmSeen: Record<string, unknown>[] = [];
+    validPages(confirmSeen);
+    const res = await call('/book', env, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Ana',
+        email: 'ana@example.com',
+        lang: 'es',
+        slot: SLOT,
+        turnstileToken: 't',
+        signing: CAP,
+        guests: ['ana@example.com', 'owner@univerlab.org', 'b@example.com'],
+      }),
+    });
+    expect(res.status).toBe(200);
+    expect(seen[0]).toMatchObject({ action: 'reserve', guests: ['b@example.com'] });
+    expect(confirmSeen[0]).toMatchObject({ guests: ['b@example.com'] });
+  });
+
+  test('a failed Pages confirmation cancels the reservation and does not notify success', async () => {
+    const { env, seen, notes } = makeEnv({
+      calendar: (body) =>
+        body.action === 'reserve'
+          ? { ok: true, eventId: 'ev9', start: SLOT, end: SLOT, kind: 'booked', meet: 'm' }
+          : { ok: true },
+      bookingDigestSent: true,
+    });
+    const confirmSeen: Record<string, unknown>[] = [];
+    (globalThis.fetch as jest.Mock).mockImplementation(async (input: unknown, init?: RequestInit) => {
+      if (String(input).includes('/api/sign-booking')) {
+        if (init?.method === 'POST') {
+          confirmSeen.push(JSON.parse(String(init.body)) as Record<string, unknown>);
+          return new Response('unavailable', { status: 503 });
+        }
+        return Response.json(IDENTITY);
+      }
+      return Response.json({ success: true });
+    });
+    const res = await call('/book', env, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Ana',
+        email: 'ana@example.com',
+        lang: 'en',
+        slot: SLOT,
+        turnstileToken: 't',
+        signing: CAP,
+      }),
+    });
+    expect(res.status).toBe(503);
+    expect(seen.map((entry) => entry.action)).toEqual(['reserve', 'cancel']);
+    expect(seen[1]).toMatchObject({ contactKey: 'web:ana@example.com', startIso: SLOT });
+    expect(confirmSeen).toHaveLength(1);
+    expect(notes).toHaveLength(0);
+  });
+
+  test('a used or terminal capability refuses the booking and creates nothing', async () => {
+    const table: Array<[number, Record<string, unknown>]> = [
+      [409, { ok: false, error: 'booked' }],
+      [409, { ok: false, error: 'signed' }],
+      [410, { ok: false, error: 'revoked' }],
+      [410, { ok: false, error: 'expired' }],
+    ];
+    for (const [status, body] of table) {
+      const { env, seen } = makeEnv({
+        calendar: () => ({ ok: true, eventId: 'ev9', start: SLOT, end: SLOT, kind: 'booked', meet: 'm' }),
+      });
+      const confirmSeen: Record<string, unknown>[] = [];
+      stubPages({ status, body }, confirmSeen);
+      const res = await call('/book', env, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ name: 'Ana', email: 'ana@example.com', lang: 'es', slot: SLOT, turnstileToken: 't', signing: CAP }),
+      });
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ ok: false, reason: 'invalid' });
+      expect(seen).toHaveLength(0);
+      expect(confirmSeen).toHaveLength(0);
+    }
+    // A malformed capability never reaches the Pages nor the owner.
+    const { env, seen } = makeEnv({
+      calendar: () => ({ ok: true, eventId: 'ev9', start: SLOT, end: SLOT, kind: 'booked', meet: 'm' }),
+    });
+    const confirmSeen: Record<string, unknown>[] = [];
+    const fetched = stubPages({ status: 200, body: IDENTITY }, confirmSeen);
+    const bad = await call('/book', env, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name: 'Ana', email: 'ana@example.com', lang: 'es', slot: SLOT, turnstileToken: 't', signing: { id: 'x' } }),
+    });
+    expect(bad.status).toBe(400);
+    expect(seen).toHaveLength(0);
+    expect(fetched.filter((u) => u.includes('/api/sign-booking'))).toHaveLength(0);
+  });
+
+  test('the cancel page names the signing session', async () => {
+    const claim = { k: 'web:ana@example.com', s: SLOT, n: 'Ana', l: 'es' as const, service: 'signing-session' };
+    const token = await signCancelToken(claim, SECRET);
+    const { env } = makeEnv({ calendar: () => ({ ok: true, start: SLOT }) });
+    const shown = await call('/cancel?t=' + encodeURIComponent(token), env);
+    expect(shown.status).toBe(200);
+    expect(await shown.text()).toContain('Cancela tu sesión de contexto');
+  });
 });
