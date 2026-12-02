@@ -2783,3 +2783,73 @@ test('/new closes an open capture with the fixed sentence and never classifies',
   expect(freshHistory.some((turn) => turn.text.includes('necesito ayuda con mi proyecto'))).toBe(false);
   expect(freshHistory.some((turn) => turn.text.includes('cuanto cuesta'))).toBe(true);
 });
+
+function termsState(ctx: unknown, key: string): unknown[] {
+  const storage = (ctx as { storage: { sql: { exec: (...args: unknown[]) => { toArray: () => unknown[] } } } }).storage;
+  return storage.sql.exec('SELECT value FROM state WHERE key = ?', key).toArray();
+}
+
+test('no terms notice when the stored version is unchanged', async () => {
+  const { ctx } = makeCtx();
+  const c = new Conversation(ctx as never, { ...env, TERMS_VERSION: '1' } as never);
+  seedMessage(ctx, 'wamid.tc0', 'user', 'hola', AT);
+  seedState(ctx, 'termsVersion', '1');
+  (answer as jest.Mock).mockResolvedValue({ reply: 'respuesta', booking: false, handoff: false });
+
+  await say(c, inbound({ id: 'wamid.tc1', text: 'cuanto cuesta' }));
+
+  expect(clientTexts()).toEqual(['respuesta']);
+});
+
+test('one terms notice after a version change and none on the next message', async () => {
+  const { ctx } = makeCtx();
+  const c = new Conversation(ctx as never, { ...env, TERMS_VERSION: '2' } as never);
+  seedMessage(ctx, 'wamid.tc0', 'user', 'hola', AT);
+  seedState(ctx, 'termsVersion', '1');
+  (answer as jest.Mock).mockResolvedValue({ reply: 'respuesta', booking: false, handoff: false });
+
+  await say(c, inbound({ id: 'wamid.tc1', text: 'cuanto cuesta' }));
+
+  const changed = (es as unknown as { wa: { fixed: { termsChanged: string } } }).wa.fixed.termsChanged;
+  expect(clientTexts()).toEqual([changed + '\n\n' + 'respuesta']);
+  expect(termsState(ctx, 'termsVersion')).toEqual([{ value: '2' }]);
+
+  await say(c, inbound({ id: 'wamid.tc2', text: 'y otra cosa', timestamp: AT + 60 }));
+
+  expect(clientTexts()).toEqual([changed + '\n\n' + 'respuesta', 'respuesta']);
+  expect(termsState(ctx, 'termsVersion')).toEqual([{ value: '2' }]);
+});
+
+test('no terms notice for a pre-existing client right after deploy', async () => {
+  const { ctx } = makeCtx();
+  const c = new Conversation(ctx as never, { ...env, TERMS_VERSION: '2' } as never);
+  seedMessage(ctx, 'wamid.tc0', 'user', 'hola', AT);
+  (answer as jest.Mock).mockResolvedValue({ reply: 'respuesta', booking: false, handoff: false });
+
+  await say(c, inbound({ id: 'wamid.tc1', text: 'cuanto cuesta' }));
+
+  expect(clientTexts()).toEqual(['respuesta']);
+  expect(termsState(ctx, 'termsVersion')).toEqual([{ value: '2' }]);
+});
+
+test('keeps the terms notice pending when WhatsApp rejects the reply', async () => {
+  const { ctx } = makeCtx();
+  const c = new Conversation(ctx as never, { ...env, TERMS_VERSION: '2' } as never);
+  seedMessage(ctx, 'wamid.tc0', 'user', 'hola', AT);
+  seedState(ctx, 'termsVersion', '1');
+  (answer as jest.Mock).mockResolvedValue({ reply: 'respuesta', booking: false, handoff: false });
+  (sendText as jest.Mock).mockResolvedValueOnce(false);
+  const changed = (es as unknown as { wa: { fixed: { termsChanged: string } } }).wa.fixed.termsChanged;
+
+  await say(c, inbound({ id: 'wamid.tc1', text: 'cuanto cuesta' }));
+
+  expect(clientTexts()).toEqual([changed + '\n\n' + 'respuesta']);
+  expect(termsState(ctx, 'termsVersion')).toEqual([{ value: '1' }]);
+  expect(termsState(ctx, 'termsNoticePending')).toEqual([{ value: '1' }]);
+
+  await say(c, inbound({ id: 'wamid.tc2', text: 'y otra cosa', timestamp: AT + 60 }));
+
+  expect(clientTexts()).toEqual([changed + '\n\n' + 'respuesta', changed + '\n\n' + 'respuesta']);
+  expect(termsState(ctx, 'termsVersion')).toEqual([{ value: '2' }]);
+  expect(termsState(ctx, 'termsNoticePending')).toEqual([]);
+});

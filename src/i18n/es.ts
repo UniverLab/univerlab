@@ -1084,6 +1084,7 @@ export const es: Dict = {
       openSourceFallback: 'Mira la documentación en univerlab.org y los repositorios en github.com/UniverLab. Dime de qué herramienta se trata y te paso su enlace exacto.',
       newSession: 'Listo, empecemos de nuevo; cuéntame en qué te puedo ayudar.',
       noWork: 'Por aquí no escribo código, ensayos ni otros trabajos: te ayudo con UniverLab y su Banco de trabajo, y para código te oriento a una consultoría del Banco de trabajo.',
+      termsChanged: 'Nuestros términos y la política de privacidad cambiaron: univerlab.org/es/terms y univerlab.org/es/privacy. Al continuar la conversación aceptas los nuevos términos y la política de privacidad.',
     },
     tools: {
       platforms: 'Plataformas',

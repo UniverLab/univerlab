@@ -31,6 +31,7 @@ export interface Env {
   BURST_MAX_MS?: string;
   GUARD_CONFIG?: string;
   SESSION_WINDOW_MS?: string;
+  TERMS_VERSION?: string;
 }
 
 /** How long the agent waits for a burst of client messages before answering. */
@@ -51,6 +52,15 @@ export const DEFAULT_SESSION_WINDOW_MS = 6 * 3600 * 1000;
 export function sessionWindowMs(env: { SESSION_WINDOW_MS?: string }): number {
   const window = Number(env.SESSION_WINDOW_MS);
   return Number.isFinite(window) && window >= 0 ? window : DEFAULT_SESSION_WINDOW_MS;
+}
+
+/** The current terms version is deploy configuration with this fallback. */
+export const DEFAULT_TERMS_VERSION = '1';
+
+/** The configured terms version, trimmed, or the fallback when absent. */
+export function currentTermsVersion(env: { TERMS_VERSION?: string }): string {
+  const v = (env.TERMS_VERSION ?? '').trim();
+  return v === '' ? DEFAULT_TERMS_VERSION : v;
 }
 
 /** The burst window is deploy configuration with these defaults as fallback,

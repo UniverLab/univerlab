@@ -176,7 +176,8 @@ export type FixedKey =
   | 'openSourceFallback'
   | 'greeting'
   | 'newSession'
-  | 'noWork';
+  | 'noWork'
+  | 'termsChanged';
 
 /** One fixed client sentence that is not a capture question or closing. */
 export function fixed(key: FixedKey, lang: Lang): string {
