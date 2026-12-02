@@ -168,6 +168,33 @@ function parseCapture(raw: string | null): CaptureState | null {
   }
 }
 
+/** An explicit ask to talk to a person, in either language: normalized and
+ *  matched without a model call so an open booking hands off the same way
+ *  an open intake does (the intake model already reports these as handoff). */
+function wantsHuman(text: string): boolean {
+  const n = text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (n.length === 0 || n.length > 200) return false;
+  const res = [
+    /hablar\s+con\s+(una\s+)?(persona|alguien|humano|humana|agente)/,
+    /(quiero|necesito|quisiera)\s+(hablar|una\s+persona|un\s+humano)/,
+    /pas[ae]me?\s+con\s+(una\s+)?(persona|alguien|humano|agente)/,
+    /una\s+persona(\s+(real|de\s+verdad|del\s+laboratorio))?/,
+    /un\s+(humano|agente)(\s+(real|de\s+verdad))?/,
+    /talk\s+to\s+(a\s+)?(person|human|someone|somebody|agent)/,
+    /speak\s+(to|with)\s+(a\s+|some)?(person|human|someone|somebody|agent)/,
+    /want\s+to\s+talk\s+to/,
+    /get\s+me\s+(a\s+)?(person|human|agent)/,
+    /real\s+(person|human)/,
+    /human\s+(agent|support|operator)/,
+  ];
+  return res.some((re) => re.test(n));
+}
+
 export class Conversation extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -1081,6 +1108,7 @@ export class Conversation extends DurableObject<Env> {
       return;
     }
     const b = await brief(this.ai(), st, modelConfig(this.env));
+    const reason = this.state('intakeReason');
     const minutes = minutesFor(service);
     // The owner answers first: an active booking seeds the chat instead of
     // offering, a limit refuses with fixed wording, and only a free contact
@@ -1111,6 +1139,7 @@ export class Conversation extends DurableObject<Env> {
       });
       this.state('booking', JSON.stringify(seeded));
       this.state('intake', null);
+      this.state('intakeReason', null);
       const text = renderBooking(EXISTING[st.lang], { slot: formatSlot(active.start, st.lang) });
       await sendText(this.env, m.from, text);
       this.storeAssistant(m.timestamp, 'a-' + m.id + '-existing', text);
@@ -1125,6 +1154,7 @@ export class Conversation extends DurableObject<Env> {
     const booking: BookingState = {
       service,
       lang: st.lang,
+      ...(reason === 'flow' || reason === 'audit' ? { reason } : {}),
       offered: slots,
       phase: 'offered',
       createdAt: now,
@@ -1134,6 +1164,7 @@ export class Conversation extends DurableObject<Env> {
     };
     this.state('booking', JSON.stringify(booking));
     this.state('intake', null);
+    this.state('intakeReason', null);
     const text = offerText(st.lang, slots.map((s) => formatSlot(s, st.lang)));
     await sendText(this.env, m.from, text);
     this.storeAssistant(m.timestamp, 'a-' + m.id + '-offer', text);
@@ -1221,13 +1252,16 @@ export class Conversation extends DurableObject<Env> {
       st.service === 'delivery'
         ? 'Entrega de auditoría · ' + (st.name || '+' + st.phone)
         : serviceLabel(st.lang, st.service) + ' · ' + (st.name || '+' + st.phone);
-    const description = formatBrief({
+    let description = formatBrief({
       name: st.name,
       phone: st.phone,
       lang: st.lang,
       service: st.service,
       bullets: st.brief,
     });
+    if (st.reason === 'flow' || st.reason === 'audit') {
+      description += '\n' + (st.lang === 'es' ? 'Motivo: ' : 'Reason: ') + (st.reason === 'flow' ? 'FLUJO' : 'AUDITORÍA');
+    }
     // The serialized owner checks the slot free again at write time: when
     // two clients pick the same slot at once exactly one gets it.
     // A paid consultation's move returns kind 'booked', so the moved note
@@ -1484,6 +1518,22 @@ export class Conversation extends DurableObject<Env> {
   }
 
   private async handleBooking(m: Inbound, st: BookingState): Promise<void> {
+    // At any point of the booking the client may ask for a person: hand off
+    // as human does today instead of falling through to the fallback reply.
+    if (wantsHuman(m.text ?? '')) {
+      this.state('booking', null);
+      this.state('intakeReason', null);
+      const current = (m.text ?? '').slice(0, 500);
+      await this.reasonHandoff(
+        m,
+        'human',
+        st.lang,
+        st.brief[0] ?? current,
+        [...st.brief.slice(1), current].filter((b) => b.length > 0),
+        m.id
+      );
+      return;
+    }
     const res = await decide(
       this.ai(),
       modelConfig(this.env),
@@ -1973,10 +2023,7 @@ export class Conversation extends DurableObject<Env> {
           if (res.status === 'handoff') {
             this.state('intake', null);
             this.state('intakeReason', null);
-            const fallback = FALLBACK[lang];
-            await sendText(this.env, m.from, fallback);
-            this.storeAssistant(m.timestamp, 'a-' + m.id, fallback);
-            await this.notify(m);
+            await this.reasonHandoff(m, 'human', st.lang, st.opening, [...st.answers, (m.text ?? '').slice(0, 500)], m.id);
             return;
           }
           st.answers.push((m.text ?? '').slice(0, 500));
@@ -1994,11 +2041,8 @@ export class Conversation extends DurableObject<Env> {
             return;
           }
           if (res.status === 'ready') {
-            const service = normalizeService(st.service);
-            if (service === 'first-call' || service === 'consultation') {
-              await this.startBooking(m, st, service);
-              return;
-            }
+            await this.startBooking(m, st, normalizeService(st.service) === 'consultation' ? 'consultation' : 'first-call');
+            return;
           }
           await this.finishBooking(m, st);
           return;

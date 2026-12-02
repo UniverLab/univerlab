@@ -24,6 +24,9 @@ export type BookingPhase = 'offered' | 'held' | 'booked';
 export interface BookingState {
   service: BookingService;
   lang: Lang;
+  /** Why the intake started: carried from the flow/audit route into the
+   *  operator note, so the owner arrives at the call knowing the topic. */
+  reason?: 'flow' | 'audit';
   /** UTC ISO slot starts currently offered (or the booked one). */
   offered: string[];
   phase: BookingPhase;

@@ -2240,7 +2240,7 @@ test.each([['first-call'], ['consultation']] as Array<[string]>)(
   }
 );
 
-test('a flow intake that completes tags the operator note FLUJO', async () => {
+test('a flow intake that completes offers slots and tags the booking FLUJO', async () => {
   const { ctx } = makeCtx();
   const c = new Conversation(ctx as never, env as never);
   (classify as jest.Mock).mockResolvedValue('flow');
@@ -2251,10 +2251,24 @@ test('a flow intake that completes tags the operator note FLUJO', async () => {
   (intake as jest.Mock).mockResolvedValue({ status: 'ready', reply: '' });
   await say(c, inbound({ id: 'wamid.r9b', text: 'automatizar reportes' }));
 
-  expect(clientTexts()).toContain('confirm');
-  const ops = operatorBodies();
-  expect(ops).toHaveLength(1);
-  expect(ops[0]).toContain('FLUJO');
+  // Self-booking: slots are offered and nobody is paged before a pick.
+  const texts = clientTexts();
+  expect(texts.some((t) => t.includes(SLOT_A) && t.includes(SLOT_B))).toBe(true);
+  expect(texts).not.toContain('confirm');
+  expect(operatorBodies()).toHaveLength(0);
+
+  // Booking one of the slots carries the FLUJO reason to the operator.
+  (decide as jest.Mock).mockResolvedValue({ action: 'pick', slot: 1, date: '' });
+  (calendarCall as jest.Mock).mockImplementation(async (_env: unknown, body: { action: string }) => {
+    if (body.action === 'status') return { ok: true, active: null, slots: [SLOT_A, SLOT_B] };
+    if (body.action === 'reserve') return { ok: true, eventId: 'ev9', start: SLOT_A, end: SLOT_B, kind: 'booked' };
+    return { ok: false, reason: 'calendar-down' };
+  });
+  await say(c, inbound({ id: 'wamid.r9c', text: 'el primero' }));
+
+  const reserve = (calendarCall as jest.Mock).mock.calls.find((call) => call[1].action === 'reserve');
+  expect(reserve).toBeDefined();
+  expect(reserve[1].description).toContain('FLUJO');
 });
 
 test('a tag from an aborted flow intake does not leak into the next booking note', async () => {
