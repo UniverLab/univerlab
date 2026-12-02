@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import type { Env } from './env';
-import { burstConfig, sessionWindowMs } from './env';
+import { burstConfig, currentTermsVersion, sessionWindowMs } from './env';
 import {
   appendSummary,
   bookingSurvives,
@@ -36,6 +36,7 @@ import {
   pausedNoticeDue,
   type PausedNotice,
 } from './guard';
+import { logHandoff, type HandoffCause } from './handoff-log';
 import { chainRunner } from './provider';
 import { awayNotice, isQuietHour, nextBusinessMorning, quietStartBefore } from './quiet';
 import {
@@ -157,6 +158,7 @@ function parseCapture(raw: string | null): CaptureState | null {
       reason: p.reason as CaptureReason,
       lang: p.lang,
       phone: p.phone,
+      ...(p.classifierFallback === true ? { classifierFallback: true } : {}),
       name: typeof p.name === 'string' ? p.name : '',
       opening: p.opening,
       answers: p.answers.filter((a): a is string => typeof a === 'string').slice(0, 8),
@@ -166,6 +168,33 @@ function parseCapture(raw: string | null): CaptureState | null {
   } catch {
     return null;
   }
+}
+
+/** An explicit ask to talk to a person, in either language: normalized and
+ *  matched without a model call so an open booking hands off the same way
+ *  an open intake does (the intake model already reports these as handoff). */
+function wantsHuman(text: string): boolean {
+  const n = text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (n.length === 0 || n.length > 200) return false;
+  const res = [
+    /hablar\s+con\s+(una\s+)?(persona|alguien|humano|humana|agente)/,
+    /(quiero|necesito|quisiera)\s+(hablar|una\s+persona|un\s+humano)/,
+    /pas[ae]me?\s+con\s+(una\s+)?(persona|alguien|humano|agente)/,
+    /una\s+persona(\s+(real|de\s+verdad|del\s+laboratorio))?/,
+    /un\s+(humano|agente)(\s+(real|de\s+verdad))?/,
+    /talk\s+to\s+(a\s+)?(person|human|someone|somebody|agent)/,
+    /speak\s+(to|with)\s+(a\s+|some)?(person|human|someone|somebody|agent)/,
+    /want\s+to\s+talk\s+to/,
+    /get\s+me\s+(a\s+)?(person|human|agent)/,
+    /real\s+(person|human)/,
+    /human\s+(agent|support|operator)/,
+  ];
+  return res.some((re) => re.test(n));
 }
 
 export class Conversation extends DurableObject<Env> {
@@ -254,6 +283,38 @@ export class Conversation extends DurableObject<Env> {
       service,
       bullets
     );
+  }
+
+  /** A pending terms-change notice in the client's language. */
+  private termsNotice(lang: Lang): string | null {
+    return this.state('termsNoticePending') === '1' ? reasonFixed('termsChanged', lang) : null;
+  }
+
+  private markTermsNoticeSent(): void {
+    this.state('termsNoticePending', null);
+    this.state('termsVersion', currentTermsVersion(this.env));
+  }
+
+  /** Every client reply goes through here so a pending terms-change notice
+   *  joins the reply instead of arriving as a separate burst. swallow keeps
+   *  the operator-door fire-and-forget sends from throwing. */
+  private async sendClient(
+    phone: string,
+    text: string,
+    at: number,
+    id: string,
+    lang: Lang,
+    swallow = false
+  ): Promise<void> {
+    const notice = this.termsNotice(lang);
+    const out = notice === null ? text : notice + '\n\n' + text;
+    try {
+      const sent = await sendText(this.env, phone, out);
+      if (sent && notice !== null) this.markTermsNoticeSent();
+    } catch (e) {
+      if (!swallow) throw e;
+    }
+    this.storeAssistant(at, id, out);
   }
 
   private storeAssistant(at: number, id: string, text: string): void {
@@ -623,12 +684,7 @@ export class Conversation extends DurableObject<Env> {
       const text = renderBooking(CONFIRMED[st.lang], {
         slot: formatSlot(st.start ?? '', st.lang),
       });
-      try {
-        await sendText(this.env, st.phone, text);
-      } catch {
-        /* the hold is confirmed even when the client notice fails */
-      }
-      this.storeAssistant(Math.floor(at / 1000), 'a-op-confirm-' + st.eventId, text);
+      await this.sendClient(st.phone, text, Math.floor(at / 1000), 'a-op-confirm-' + st.eventId, st.lang, true);
       await this.deregister(st.phone);
       await this.armNext(at);
       return { ok: true };
@@ -650,12 +706,7 @@ export class Conversation extends DurableObject<Env> {
       const text = renderBooking(REJECTED[st.lang], {
         slot: formatSlot(st.start ?? '', st.lang),
       });
-      try {
-        await sendText(this.env, st.phone, text);
-      } catch {
-        /* the hold stands even when the client notice fails */
-      }
-      this.storeAssistant(Math.floor(at / 1000), 'a-op-reject-' + st.eventId, text);
+      await this.sendClient(st.phone, text, Math.floor(at / 1000), 'a-op-reject-' + st.eventId, st.lang, true);
       await this.armNext(at);
       return { ok: true };
     } catch {
@@ -682,12 +733,7 @@ export class Conversation extends DurableObject<Env> {
         service: serviceLabel(st.lang, st.service),
         slot: formatSlot(st.start, st.lang),
       });
-      try {
-        await sendText(this.env, st.phone, text);
-      } catch {
-        /* the booking is cancelled even when the client notice fails */
-      }
-      this.storeAssistant(Math.floor(at / 1000), 'a-op-cancel-' + st.eventId, text);
+      await this.sendClient(st.phone, text, Math.floor(at / 1000), 'a-op-cancel-' + st.eventId, st.lang, true);
       await this.deregister(st.phone);
       await this.armNext(at);
       return { ok: true };
@@ -753,12 +799,7 @@ export class Conversation extends DurableObject<Env> {
       const seeded = seedFromActive(active, { lang, phone, name, service: svc, brief: [] });
       this.state('booking', JSON.stringify(seeded));
       const text = renderBooking(EXISTING[lang], { slot: formatSlot(active.start, lang) });
-      try {
-        await sendText(this.env, phone, text);
-      } catch {
-        /* the seeded state still stands */
-      }
-      this.storeAssistant(Math.floor(Date.now() / 1000), 'a-op-delivery-existing-' + active.eventId, text);
+      await this.sendClient(phone, text, Math.floor(Date.now() / 1000), 'a-op-delivery-existing-' + active.eventId, lang, true);
       // No alarm: the next client message sets the retention deadline, and an
       // empty armNext would wipe the stored booking. A booking the calendar
       // already holds never authorises a new delivery session.
@@ -785,12 +826,7 @@ export class Conversation extends DurableObject<Env> {
     };
     this.state('booking', JSON.stringify(booking));
     const text = offerText(lang, slots.map((s) => formatSlot(s, lang)));
-    try {
-      await sendText(this.env, phone, text);
-    } catch {
-      /* the offer stands in state even when the notice fails */
-    }
-    this.storeAssistant(Math.floor(now / 1000), 'a-op-delivery-offer', text);
+    await this.sendClient(phone, text, Math.floor(now / 1000), 'a-op-delivery-offer', lang, true);
     // No alarm: the next client message sets the retention deadline, and an
     // empty armNext would wipe the stored booking.
     return { ok: true };
@@ -946,8 +982,7 @@ export class Conversation extends DurableObject<Env> {
         if (res.ok && res.expired === true) {
           this.state('booking', null);
           const text = EXPIRED[st.lang];
-          await sendText(this.env, st.phone, text);
-          this.storeAssistant(Math.floor(now / 1000), 'a-alarm-expire-' + st.eventId, text);
+          await this.sendClient(st.phone, text, Math.floor(now / 1000), 'a-alarm-expire-' + st.eventId, st.lang);
           await postNote(this.env, {
             name: this.state('name') || nameBase(st.name || st.phone),
             text: noteBody(
@@ -967,8 +1002,7 @@ export class Conversation extends DurableObject<Env> {
           const text = renderBooking(CONFIRMED[st.lang], {
             slot: formatSlot(st.start ?? '', st.lang),
           });
-          await sendText(this.env, st.phone, text);
-          this.storeAssistant(Math.floor(now / 1000), 'a-alarm-confirm-' + st.eventId, text);
+          await this.sendClient(st.phone, text, Math.floor(now / 1000), 'a-alarm-confirm-' + st.eventId, st.lang);
           await this.deregister(st.phone);
         }
         await this.armNext(now);
@@ -986,6 +1020,7 @@ export class Conversation extends DurableObject<Env> {
   }
 
   private async finishBooking(m: Inbound, st: IntakeState): Promise<void> {
+    logHandoff(st.lang, 'booking', m.from, 'booking-confirm');
     this.state('handoff', '1');
     const b = await brief(this.ai(), st, modelConfig(this.env));
     this.briefs(1, m.timestamp, m.from, m.name ?? '', st.lang, st.service, JSON.stringify(b.bullets));
@@ -1018,8 +1053,7 @@ export class Conversation extends DurableObject<Env> {
       await this.note(note, 'CITA', 'normal');
     }
     const confirm = CONFIRM_SLOT[st.lang];
-    await sendText(this.env, m.from, confirm);
-    this.storeAssistant(m.timestamp, 'a-' + m.id + '-confirm', confirm);
+    await this.sendClient(m.from, confirm, m.timestamp, 'a-' + m.id + '-confirm', st.lang);
     this.state('intake', null);
   }
 
@@ -1028,8 +1062,10 @@ export class Conversation extends DurableObject<Env> {
     lang: Lang,
     service: string,
     bullets: string[],
-    name: string
+    name: string,
+    route = 'booking'
   ): Promise<void> {
+    logHandoff(lang, route, m.from, 'calendar-down');
     this.state('booking', null);
     this.state('handoff', '1');
     const registered = await register(this.env, {
@@ -1047,8 +1083,7 @@ export class Conversation extends DurableObject<Env> {
       await this.note('La agenda falló: agendar a mano.\n' + note, 'CITA', 'normal');
     }
     const down = CALENDAR_DOWN[lang];
-    await sendText(this.env, m.from, down);
-    this.storeAssistant(m.timestamp, 'a-' + m.id + '-caldown', down);
+    await this.sendClient(m.from, down, m.timestamp, 'a-' + m.id + '-caldown', lang);
   }
 
   /** A limit refusal: no event, the client gets the fixed wording and a person gets the brief. */
@@ -1061,6 +1096,7 @@ export class Conversation extends DurableObject<Env> {
     brief: string[],
     reason: 'free-limit' | 'expired-holds' | 'hold-cap' | 'day-cap' | 'moves'
   ): Promise<void> {
+    logHandoff(lang, 'booking', phone, `booking-limit:${reason}`);
     this.state('booking', null);
     this.state('handoff', '1');
     const registered = await refuseAndHandOff(this.env, { lang, phone, name, service, brief, reason });
@@ -1081,6 +1117,7 @@ export class Conversation extends DurableObject<Env> {
       return;
     }
     const b = await brief(this.ai(), st, modelConfig(this.env));
+    const reason = this.state('intakeReason');
     const minutes = minutesFor(service);
     // The owner answers first: an active booking seeds the chat instead of
     // offering, a limit refuses with fixed wording, and only a free contact
@@ -1111,9 +1148,9 @@ export class Conversation extends DurableObject<Env> {
       });
       this.state('booking', JSON.stringify(seeded));
       this.state('intake', null);
+      this.state('intakeReason', null);
       const text = renderBooking(EXISTING[st.lang], { slot: formatSlot(active.start, st.lang) });
-      await sendText(this.env, m.from, text);
-      this.storeAssistant(m.timestamp, 'a-' + m.id + '-existing', text);
+      await this.sendClient(m.from, text, m.timestamp, 'a-' + m.id + '-existing', st.lang);
       return;
     }
     const slots = ((res.slots ?? []) as string[]).slice(0, 5);
@@ -1125,6 +1162,7 @@ export class Conversation extends DurableObject<Env> {
     const booking: BookingState = {
       service,
       lang: st.lang,
+      ...(reason === 'flow' || reason === 'audit' ? { reason } : {}),
       offered: slots,
       phase: 'offered',
       createdAt: now,
@@ -1134,9 +1172,9 @@ export class Conversation extends DurableObject<Env> {
     };
     this.state('booking', JSON.stringify(booking));
     this.state('intake', null);
+    this.state('intakeReason', null);
     const text = offerText(st.lang, slots.map((s) => formatSlot(s, st.lang)));
-    await sendText(this.env, m.from, text);
-    this.storeAssistant(m.timestamp, 'a-' + m.id + '-offer', text);
+    await this.sendClient(m.from, text, m.timestamp, 'a-' + m.id + '-offer', st.lang);
   }
 
   /** The lost race: the slot is gone, so the remaining ones are offered. */
@@ -1174,23 +1212,20 @@ export class Conversation extends DurableObject<Env> {
       });
       this.state('booking', JSON.stringify(seeded));
       const text = renderBooking(EXISTING[st.lang], { slot: formatSlot(active.start, st.lang) });
-      await sendText(this.env, m.from, text);
-      this.storeAssistant(m.timestamp, 'a-' + m.id + '-existing', text);
+      await this.sendClient(m.from, text, m.timestamp, 'a-' + m.id + '-existing', st.lang);
       return;
     }
     const slots = ((res.slots ?? []) as string[]).slice(0, 5);
     if (slots.length === 0) {
-      await this.notify(m);
+      await this.notify(m, 'booking-confirm', 'booking');
       const fallback = FALLBACK[st.lang];
-      await sendText(this.env, m.from, fallback);
-      this.storeAssistant(m.timestamp, 'a-' + m.id, fallback);
+      await this.sendClient(m.from, fallback, m.timestamp, 'a-' + m.id, st.lang);
       return;
     }
     st.offered = slots;
     this.state('booking', JSON.stringify(st));
     const text = SLOT_TAKEN[st.lang] + '\n' + offerText(st.lang, st.offered.map((s) => formatSlot(s, st.lang)));
-    await sendText(this.env, m.from, text);
-    this.storeAssistant(m.timestamp, 'a-' + m.id + '-retaken', text);
+    await this.sendClient(m.from, text, m.timestamp, 'a-' + m.id + '-retaken', st.lang);
   }
 
   private async pickSlot(
@@ -1201,8 +1236,7 @@ export class Conversation extends DurableObject<Env> {
     const idx = slot1 - 1;
     if (!(idx >= 0 && idx < st.offered.length)) {
       const text = offerText(st.lang, st.offered.map((s) => formatSlot(s, st.lang)));
-      await sendText(this.env, m.from, text);
-      this.storeAssistant(m.timestamp, 'a-' + m.id + '-reoffer', text);
+      await this.sendClient(m.from, text, m.timestamp, 'a-' + m.id + '-reoffer', st.lang);
       return;
     }
     const startIso = st.offered[idx];
@@ -1221,13 +1255,16 @@ export class Conversation extends DurableObject<Env> {
       st.service === 'delivery'
         ? 'Entrega de auditoría · ' + (st.name || '+' + st.phone)
         : serviceLabel(st.lang, st.service) + ' · ' + (st.name || '+' + st.phone);
-    const description = formatBrief({
+    let description = formatBrief({
       name: st.name,
       phone: st.phone,
       lang: st.lang,
       service: st.service,
       bullets: st.brief,
     });
+    if (st.reason === 'flow' || st.reason === 'audit') {
+      description += '\n' + (st.lang === 'es' ? 'Motivo: ' : 'Reason: ') + (st.reason === 'flow' ? 'FLUJO' : 'AUDITORÍA');
+    }
     // The serialized owner checks the slot free again at write time: when
     // two clients pick the same slot at once exactly one gets it.
     // A paid consultation's move returns kind 'booked', so the moved note
@@ -1290,8 +1327,7 @@ export class Conversation extends DurableObject<Env> {
           });
           this.state('booking', JSON.stringify(seeded));
           const text = renderBooking(EXISTING[st.lang], { slot: formatSlot(active.start, st.lang) });
-          await sendText(this.env, m.from, text);
-          this.storeAssistant(m.timestamp, 'a-' + m.id + '-existing', text);
+          await this.sendClient(m.from, text, m.timestamp, 'a-' + m.id + '-existing', st.lang);
           return;
         }
       }
@@ -1362,8 +1398,7 @@ export class Conversation extends DurableObject<Env> {
               slot: slotText,
               service: serviceLabel(st.lang, st.service),
             });
-    await sendText(this.env, m.from, text);
-    this.storeAssistant(m.timestamp, 'a-' + m.id + '-booked', text);
+    await this.sendClient(m.from, text, m.timestamp, 'a-' + m.id + '-booked', st.lang);
     const ret = Number(this.state('retention') ?? '0');
     const when = kind === 'hold'
       ? ret > 0
@@ -1378,10 +1413,9 @@ export class Conversation extends DurableObject<Env> {
     st: BookingState
   ): Promise<void> {
     if (!st.eventId || !st.start) {
-      await this.notify(m);
+      await this.notify(m, 'booking-confirm', 'booking');
       const fallback = FALLBACK[st.lang];
-      await sendText(this.env, m.from, fallback);
-      this.storeAssistant(m.timestamp, 'a-' + m.id, fallback);
+      await this.sendClient(m.from, fallback, m.timestamp, 'a-' + m.id, st.lang);
       return;
     }
     // The Terms' 24-hour move-once rule covers paid sessions, i.e. holds the
@@ -1431,8 +1465,7 @@ export class Conversation extends DurableObject<Env> {
       service: serviceLabel(st.lang, st.service),
       slot: formatSlot(st.start, st.lang),
     });
-    await sendText(this.env, m.from, text);
-    this.storeAssistant(m.timestamp, 'a-' + m.id + '-cancel', text);
+    await this.sendClient(m.from, text, m.timestamp, 'a-' + m.id + '-cancel', st.lang);
   }
 
   private async reoffer(
@@ -1468,10 +1501,9 @@ export class Conversation extends DurableObject<Env> {
     const picked = dayKey ? slots.filter((s) => bogotaDateKey(Date.parse(s)) === dayKey) : slots;
     if (picked.length > 0) slots = picked;
     if (slots.length === 0) {
-      await this.notify(m);
+      await this.notify(m, 'booking-confirm', 'booking');
       const fallback = FALLBACK[st.lang];
-      await sendText(this.env, m.from, fallback);
-      this.storeAssistant(m.timestamp, 'a-' + m.id, fallback);
+      await this.sendClient(m.from, fallback, m.timestamp, 'a-' + m.id, st.lang);
       return;
     }
     st.offered = slots.slice(0, 5);
@@ -1479,11 +1511,28 @@ export class Conversation extends DurableObject<Env> {
     const text =
       (movedNote ? MOVE_ONCE[st.lang] : '') +
       offerText(st.lang, st.offered.map((s) => formatSlot(s, st.lang)));
-    await sendText(this.env, m.from, text);
-    this.storeAssistant(m.timestamp, 'a-' + m.id + '-reoffer', text);
+    await this.sendClient(m.from, text, m.timestamp, 'a-' + m.id + '-reoffer', st.lang);
   }
 
   private async handleBooking(m: Inbound, st: BookingState): Promise<void> {
+    // At any point of the booking the client may ask for a person: hand off
+    // as human does today instead of falling through to the fallback reply.
+    if (wantsHuman(m.text ?? '')) {
+      this.state('booking', null);
+      this.state('intakeReason', null);
+      const current = (m.text ?? '').slice(0, 500);
+      await this.reasonHandoff(
+        m,
+        'human',
+        st.lang,
+        st.brief[0] ?? current,
+        [...st.brief.slice(1), current].filter((b) => b.length > 0),
+        m.id,
+        'intake-handoff',
+        'booking'
+      );
+      return;
+    }
     const res = await decide(
       this.ai(),
       modelConfig(this.env),
@@ -1510,10 +1559,9 @@ export class Conversation extends DurableObject<Env> {
       await this.reoffer(m, st, res.action === 'day' ? res.date : '');
       return;
     }
-    await this.notify(m);
+    await this.notify(m, 'booking-confirm', 'booking');
     const fallback = FALLBACK[st.lang];
-    await sendText(this.env, m.from, fallback);
-    this.storeAssistant(m.timestamp, 'a-' + m.id, fallback);
+    await this.sendClient(m.from, fallback, m.timestamp, 'a-' + m.id, st.lang);
   }
 
   async receive(m: Inbound): Promise<void> {
@@ -1600,6 +1648,15 @@ export class Conversation extends DurableObject<Env> {
     } else {
       this.state(LAST_CLIENT_AT, String(clientNow));
     }
+    // A returning client whose stored version differs from the current one
+    // gets the change notice once with the next reply; a client stored
+    // before this change counts as having seen the current version.
+    const currentTerms = currentTermsVersion(this.env);
+    if (!firstContact) {
+      const shown = this.state('termsVersion');
+      if (shown === null) this.state('termsVersion', currentTerms);
+      else if (shown !== currentTerms) this.state('termsNoticePending', '1');
+    }
     // Handle the exact client command before the opening, taken relay, burst
     // limiter, or model path. Operator messages returned above are unaffected.
     if (m.type === 'text' && isNewSessionCommand(m.text ?? '')) {
@@ -1607,8 +1664,7 @@ export class Conversation extends DurableObject<Env> {
       const lang = this.clientLang();
       this.closeSession(now, new Set([m.id]), m.timestamp, m.id);
       const fresh = reasonFixed('newSession', lang);
-      await sendText(this.env, m.from, fresh);
-      this.storeAssistant(m.timestamp, 'a-' + m.id + '-newsession', fresh);
+      await this.sendClient(m.from, fresh, m.timestamp, 'a-' + m.id + '-newsession', lang);
       await this.armNext(now);
       return;
     }
@@ -1617,14 +1673,14 @@ export class Conversation extends DurableObject<Env> {
       const text = OPENING[lang];
       await sendText(this.env, m.from, text);
       this.storeAssistant(m.timestamp, 'a-' + m.id + '-opening', text);
+      this.state('termsVersion', currentTermsVersion(this.env));
     }
     // The Worker is over its daily model calls: the stored voice note gets
     // the fixed fallback sentence and a handoff, with no model call.
     if (voiceGlobalOver) {
       const lang = this.clientLang();
-      await sendText(this.env, m.from, FALLBACK[lang]);
-      this.storeAssistant(m.timestamp, 'a-' + m.id + '-global', FALLBACK[lang]);
-      await this.notify(m);
+      await this.sendClient(m.from, FALLBACK[lang], m.timestamp, 'a-' + m.id + '-global', lang);
+      await this.notify(m, 'daily-limit', 'voice');
       await this.armNext(Date.now());
       return;
     }
@@ -1654,9 +1710,8 @@ export class Conversation extends DurableObject<Env> {
     // every other non-text message, and the client is told who listens.
     if (voiceFailed) {
       const voiceLang = this.clientLang();
-      await sendText(this.env, m.from, VOICE_HANDOFF[voiceLang]);
-      this.storeAssistant(m.timestamp, 'a-' + m.id + '-voice', VOICE_HANDOFF[voiceLang]);
-      await this.notify(m);
+      await this.sendClient(m.from, VOICE_HANDOFF[voiceLang], m.timestamp, 'a-' + m.id + '-voice', voiceLang);
+      await this.notify(m, 'voice-untranscribed', 'voice');
       await this.armNext(Date.now());
       return;
     }
@@ -1842,8 +1897,7 @@ export class Conversation extends DurableObject<Env> {
       const notice = this.pausedNotice();
       if (pausedNoticeDue(now, limit.window, notice)) {
         const lang = detectLang(joined);
-        await sendText(this.env, from, GUARD_PAUSED[lang]);
-        this.storeAssistant(last.at, 'a-' + last.id + '-paused', GUARD_PAUSED[lang]);
+        await this.sendClient(from, GUARD_PAUSED[lang], last.at, 'a-' + last.id + '-paused', lang);
         this.state(
           'guardPaused',
           JSON.stringify({
@@ -1870,9 +1924,8 @@ export class Conversation extends DurableObject<Env> {
     // model call, until the next day; the operator is told once.
     if (!(await guardModelTake(this.env, this.guardLang))) {
       const fallback = FALLBACK[this.guardLang];
-      await sendText(this.env, from, fallback);
-      this.storeAssistant(last.at, 'a-' + last.id + '-global', fallback);
-      await this.notify(m);
+      await this.sendClient(from, fallback, last.at, 'a-' + last.id + '-global', this.guardLang);
+      await this.notify(m, 'daily-limit', 'burst');
       return;
     }
     let replied = false;
@@ -1888,9 +1941,8 @@ export class Conversation extends DurableObject<Env> {
         if (name !== undefined) mediaIn.name = name;
         if (!(await this.proofIfHeld(mediaIn))) {
           const mediaLang = detectLang(joined);
-          await sendText(this.env, from, NON_TEXT[mediaLang]);
-          this.storeAssistant(firstMedia.at, 'a-' + firstMedia.id + '-nontext', NON_TEXT[mediaLang]);
-          await this.notify(mediaIn);
+          await this.sendClient(from, NON_TEXT[mediaLang], firstMedia.at, 'a-' + firstMedia.id + '-nontext', mediaLang);
+          await this.notify(mediaIn, 'non-text-media', 'media');
           replied = true;
         }
       }
@@ -1912,16 +1964,14 @@ export class Conversation extends DurableObject<Env> {
             await this.erase(m, pendingLang);
             return;
           }
-          await sendText(this.env, m.from, NOT_DELETED[pendingLang]);
-          this.storeAssistant(m.timestamp, 'a-' + m.id + '-notdeleted', NOT_DELETED[pendingLang]);
+          await this.sendClient(m.from, NOT_DELETED[pendingLang], m.timestamp, 'a-' + m.id + '-notdeleted', pendingLang);
         }
       }
       const text = m.text ?? '';
       const lang = detectLang(text);
       if (await fuzzyDeletionRequest(this.ai(), modelConfig(this.env), lang, text)) {
         this.state('pendingErase', JSON.stringify({ lang, expiresAt: Date.now() + CONFIRM_MS }));
-        await sendText(this.env, m.from, PENDING_ERASE[lang]);
-        this.storeAssistant(m.timestamp, 'a-' + m.id + '-pending', PENDING_ERASE[lang]);
+        await this.sendClient(m.from, PENDING_ERASE[lang], m.timestamp, 'a-' + m.id + '-pending', lang);
         return;
       }
       const booked = this.state('booking');
@@ -1943,7 +1993,15 @@ export class Conversation extends DurableObject<Env> {
           this.state('capture', null);
         } else if (Date.now() - cap.updatedAt >= CAPTURE_MS) {
           this.state('capture', null);
-          await this.reasonHandoff(m, cap.reason, cap.lang, cap.opening, cap.answers, m.id + '-silent');
+          await this.reasonHandoff(
+            m,
+            cap.reason,
+            cap.lang,
+            cap.opening,
+            cap.answers,
+            m.id + '-silent',
+            cap.classifierFallback ? 'classifier-fallback-human' : `capture:${cap.reason}`
+          );
         } else {
           const questions = reasonAsk(cap.reason, cap.lang);
           const open = questions[Math.min(cap.answers.length, questions.length - 1)];
@@ -1973,32 +2031,25 @@ export class Conversation extends DurableObject<Env> {
           if (res.status === 'handoff') {
             this.state('intake', null);
             this.state('intakeReason', null);
-            const fallback = FALLBACK[lang];
-            await sendText(this.env, m.from, fallback);
-            this.storeAssistant(m.timestamp, 'a-' + m.id, fallback);
-            await this.notify(m);
+            await this.reasonHandoff(m, 'human', st.lang, st.opening, [...st.answers, (m.text ?? '').slice(0, 500)], m.id, 'intake-handoff', 'intake');
             return;
           }
           st.answers.push((m.text ?? '').slice(0, 500));
           st.answers = st.answers.slice(-8);
           if (res.status === 'more' && st.asks < 2) {
             const follow = res.reply || INTAKE_FOLLOWUP[st.lang];
-            await sendText(this.env, m.from, follow);
-            this.storeAssistant(m.timestamp, 'a-' + m.id, follow);
+            await this.sendClient(m.from, follow, m.timestamp, 'a-' + m.id, st.lang);
             // An empty follow-up means the model text failed the reply
             // check: a person takes over from here.
-            if (!res.reply) await this.notify(m);
+            if (!res.reply) await this.notify(m, 'reply-check-failed', 'intake');
             st.asks += 1;
             st.lastAsk = follow;
             this.state('intake', JSON.stringify(st));
             return;
           }
           if (res.status === 'ready') {
-            const service = normalizeService(st.service);
-            if (service === 'first-call' || service === 'consultation') {
-              await this.startBooking(m, st, service);
-              return;
-            }
+            await this.startBooking(m, st, normalizeService(st.service) === 'consultation' ? 'consultation' : 'first-call');
+            return;
           }
           await this.finishBooking(m, st);
           return;
@@ -2010,25 +2061,32 @@ export class Conversation extends DurableObject<Env> {
       if (isGreetingOnly(joined)) {
         if (this.state('justOpened') === '1') return;
         const hello = reasonFixed('greeting', lang);
-        await sendText(this.env, m.from, hello);
-        this.storeAssistant(m.timestamp, 'a-' + m.id + '-greeting', hello);
+        await this.sendClient(m.from, hello, m.timestamp, 'a-' + m.id + '-greeting', lang);
         return;
       }
       // Code/general-work requests and prompt-extraction framings get one
       // fixed sentence with no model call: the agent does not do that here.
       if (isRefusalRequest(joined, lang)) {
         const noWork = reasonFixed('noWork', lang);
-        await sendText(this.env, m.from, noWork);
-        this.storeAssistant(m.timestamp, 'a-' + m.id + '-nowork', noWork);
+        await this.sendClient(m.from, noWork, m.timestamp, 'a-' + m.id + '-nowork', lang);
         return;
       }
       // A new topic (no booking, intake or capture in progress) is
       // classified into exactly one reason; code decides what happens.
-      const reason = await classify(this.ai(), modelConfig(this.env), this.historyTurns(), lang, this.sessionSummary());
+      let classifierFallback = false;
+      const reason = await classify(
+        this.ai(),
+        modelConfig(this.env),
+        this.historyTurns(),
+        lang,
+        this.sessionSummary(),
+        () => {
+          classifierFallback = true;
+        }
+      );
       const startIntake = async (service: IntakeState['service']): Promise<void> => {
         const ask = INTAKE_ASK[lang];
-        await sendText(this.env, m.from, ask);
-        this.storeAssistant(m.timestamp, 'a-' + m.id, ask);
+        await this.sendClient(m.from, ask, m.timestamp, 'a-' + m.id, lang);
         // A fresh intake starts with no reason tag: the tag is set only by
         // the flow/audit routes below, and finishBooking consumes it. Without
         // this, a tag from an aborted earlier intake would leak into the next
@@ -2057,9 +2115,8 @@ export class Conversation extends DurableObject<Env> {
             await startIntake(normalizeService(a.service));
             return;
           }
-          await sendText(this.env, m.from, a.reply);
-          this.storeAssistant(m.timestamp, 'a-' + m.id, a.reply);
-          if (a.handoff) await this.notify(m);
+          await this.sendClient(m.from, a.reply, m.timestamp, 'a-' + m.id, lang);
+          if (a.handoff) await this.notify(m, 'model-handoff', 'question');
           return;
         }
         case 'booking-first-call':
@@ -2082,7 +2139,7 @@ export class Conversation extends DurableObject<Env> {
             now: Date.now(),
           });
           if (!res.ok) {
-            await this.calendarDown(m, lang, 'my-booking', [(m.text ?? '').slice(0, 500)], m.name ?? '');
+            await this.calendarDown(m, lang, 'my-booking', [(m.text ?? '').slice(0, 500)], m.name ?? '', 'my-booking');
             return;
           }
           if (res.active) {
@@ -2103,13 +2160,11 @@ export class Conversation extends DurableObject<Env> {
             this.state('booking', JSON.stringify(seeded));
             this.state('intake', null);
             const text = renderBooking(EXISTING[lang], { slot: formatSlot(active.start, lang) });
-            await sendText(this.env, m.from, text);
-            this.storeAssistant(m.timestamp, 'a-' + m.id + '-existing', text);
+            await this.sendClient(m.from, text, m.timestamp, 'a-' + m.id + '-existing', lang);
             return;
           }
           const text = reasonFixed('noBooking', lang);
-          await sendText(this.env, m.from, text);
-          this.storeAssistant(m.timestamp, 'a-' + m.id + '-nobooking', text);
+          await this.sendClient(m.from, text, m.timestamp, 'a-' + m.id + '-nobooking', lang);
           return;
         }
         case 'open-source': {
@@ -2131,39 +2186,43 @@ export class Conversation extends DurableObject<Env> {
               .join(' ');
           const f = findTool(said, lang);
           const text = f ? toolAnswer(lang, f) : a.handoff ? toolAnswer(lang, undefined) : a.reply;
-          await sendText(this.env, m.from, text);
-          this.storeAssistant(m.timestamp, 'a-' + m.id, text);
+          await this.sendClient(m.from, text, m.timestamp, 'a-' + m.id, lang);
           return;
         }
         case 'vendor': {
           const text = reasonFixed('vendor', lang);
-          await sendText(this.env, m.from, text);
-          this.storeAssistant(m.timestamp, 'a-' + m.id + '-vendor', text);
+          await this.sendClient(m.from, text, m.timestamp, 'a-' + m.id + '-vendor', lang);
           return;
         }
         case 'off-topic': {
           const text = reasonFixed('offTopic', lang);
-          await sendText(this.env, m.from, text);
-          this.storeAssistant(m.timestamp, 'a-' + m.id + '-offtopic', text);
+          await this.sendClient(m.from, text, m.timestamp, 'a-' + m.id + '-offtopic', lang);
           return;
         }
         default: {
           if (!isCaptureReason(reason)) {
-            await this.notify(m);
+            await this.notify(m, 'classifier-fallback-human', 'classify');
             const fallback = FALLBACK[lang];
-            await sendText(this.env, m.from, fallback);
-            this.storeAssistant(m.timestamp, 'a-' + m.id, fallback);
+            await this.sendClient(m.from, fallback, m.timestamp, 'a-' + m.id, lang);
             return;
           }
           if (reason === 'complaint' && complaintSays(joined)) {
             // The message already says what happened: ack and hand off.
             const ack = reasonFixed('complaintAck', lang);
-            await sendText(this.env, m.from, ack);
-            this.storeAssistant(m.timestamp, 'a-' + m.id + '-ack', ack);
-            await this.reasonHandoff(m, reason, lang, joined.slice(0, 500), [], m.id);
+            await this.sendClient(m.from, ack, m.timestamp, 'a-' + m.id + '-ack', lang);
+            await this.reasonHandoff(
+              m,
+              reason,
+              lang,
+              joined.slice(0, 500),
+              [],
+              m.id,
+              classifierFallback ? 'classifier-fallback-human' : 'complaint-ack',
+              'capture'
+            );
             return;
           }
-          await this.startCapture(m, reason, lang, joined.slice(0, 500));
+          await this.startCapture(m, reason, lang, joined.slice(0, 500), classifierFallback);
           return;
         }
       }
@@ -2176,9 +2235,8 @@ export class Conversation extends DurableObject<Env> {
       if (name !== undefined) mediaIn.name = name;
       // A held booking's receipt is read as a proof and never says NON_TEXT.
       if (await this.proofIfHeld(mediaIn)) return;
-      await sendText(this.env, m.from, NON_TEXT[lang]);
-      this.storeAssistant(m.timestamp, 'a-' + m.id, NON_TEXT[lang]);
-      await this.notify(m);
+      await this.sendClient(m.from, NON_TEXT[lang], m.timestamp, 'a-' + m.id, lang);
+      await this.notify(m, 'non-text-media', 'media');
       }
     } catch (e) {
       if (!isGuardOver(e)) throw e;
@@ -2186,9 +2244,8 @@ export class Conversation extends DurableObject<Env> {
       // and a handoff, unless this burst already answered the client.
       if (!replied) {
         const lang = detectLang(joined);
-        await sendText(this.env, from, FALLBACK[lang]);
-        this.storeAssistant(last.at, 'a-' + last.id + '-global', FALLBACK[lang]);
-        await this.notify(m);
+        await this.sendClient(from, FALLBACK[lang], last.at, 'a-' + last.id + '-global', lang);
+        await this.notify(m, 'daily-limit', 'burst');
       }
     }
   }
@@ -2220,8 +2277,7 @@ export class Conversation extends DurableObject<Env> {
         );
         if (!fwd) return false;
         await this.note(fwd.operatorText, 'PAGO', 'normal');
-        await sendText(this.env, mediaIn.from, fwd.clientText);
-        this.storeAssistant(mediaIn.timestamp, 'a-' + mediaIn.id + '-proof', fwd.clientText);
+        await this.sendClient(mediaIn.from, fwd.clientText, mediaIn.timestamp, 'a-' + mediaIn.id + '-proof', st.lang);
         await this.armNext(Date.now());
         return true;
       }
@@ -2241,8 +2297,7 @@ export class Conversation extends DurableObject<Env> {
       this.state('booking', JSON.stringify(st));
       this.state('guardProof', JSON.stringify({ hold: holdKey, count: usedHold + 1 }));
       await this.note(res.operatorText, 'PAGO', 'normal');
-      await sendText(this.env, mediaIn.from, res.clientText);
-      this.storeAssistant(mediaIn.timestamp, 'a-' + mediaIn.id + '-proof', res.clientText);
+      await this.sendClient(mediaIn.from, res.clientText, mediaIn.timestamp, 'a-' + mediaIn.id + '-proof', st.lang);
       await this.armNext(Date.now());
       return true;
     } catch (e) {
@@ -2297,8 +2352,11 @@ export class Conversation extends DurableObject<Env> {
     lang: Lang,
     opening: string,
     answers: string[],
-    stamp: string
+    stamp: string,
+    cause: HandoffCause = `capture:${reason}`,
+    route = 'capture'
   ): Promise<void> {
+    logHandoff(lang, route, m.from, cause);
     this.state('handoff', '1');
     this.state('capture', null);
     const registered = await register(this.env, {
@@ -2330,8 +2388,7 @@ export class Conversation extends DurableObject<Env> {
     const text = held
       ? awayNotice(lang, formatSlot(new Date(nextBusinessMorning(Date.now())).toISOString(), lang))
       : reasonClosing(reason, lang);
-    await sendText(this.env, m.from, text);
-    this.storeAssistant(Math.floor(Date.now() / 1000), 'a-' + stamp + '-closing', text);
+    await this.sendClient(m.from, text, Math.floor(Date.now() / 1000), 'a-' + stamp + '-closing', lang);
     await this.armNext(Date.now());
   }
 
@@ -2342,22 +2399,36 @@ export class Conversation extends DurableObject<Env> {
     cap.updatedAt = Date.now();
     const step = nextCaptureStep(cap.reason, cap.lang, cap.answers, declined);
     if (step.action === 'handoff') {
-      await this.reasonHandoff(m, cap.reason, cap.lang, cap.opening, cap.answers, m.id);
+      await this.reasonHandoff(
+        m,
+        cap.reason,
+        cap.lang,
+        cap.opening,
+        cap.answers,
+        m.id,
+        cap.classifierFallback ? 'classifier-fallback-human' : `capture:${cap.reason}`
+      );
       return;
     }
     cap.asks += 1;
     this.state('capture', JSON.stringify(cap));
-    await sendText(this.env, m.from, step.question);
-    this.storeAssistant(m.timestamp, 'a-' + m.id + '-capture', step.question);
+    await this.sendClient(m.from, step.question, m.timestamp, 'a-' + m.id + '-capture', cap.lang);
     await this.armNext(Date.now());
   }
 
   /** A new topic that needs a person: ask the first fixed question. */
-  private async startCapture(m: Inbound, reason: CaptureReason, lang: Lang, opening: string): Promise<void> {
+  private async startCapture(
+    m: Inbound,
+    reason: CaptureReason,
+    lang: Lang,
+    opening: string,
+    classifierFallback = false
+  ): Promise<void> {
     const cap: CaptureState = {
       reason,
       lang,
       phone: m.from,
+      ...(classifierFallback ? { classifierFallback: true } : {}),
       name: m.name ?? '',
       opening: opening.slice(0, 500),
       answers: [],
@@ -2367,17 +2438,16 @@ export class Conversation extends DurableObject<Env> {
     this.state('capture', JSON.stringify(cap));
     if (reason === 'complaint') {
       const text = reasonFixed('complaintAck', lang) + '\n' + reasonAsk(reason, lang)[0];
-      await sendText(this.env, m.from, text);
-      this.storeAssistant(m.timestamp, 'a-' + m.id + '-capture', text);
+      await this.sendClient(m.from, text, m.timestamp, 'a-' + m.id + '-capture', lang);
     } else {
       const question = reasonAsk(reason, lang)[0];
-      await sendText(this.env, m.from, question);
-      this.storeAssistant(m.timestamp, 'a-' + m.id + '-capture', question);
+      await this.sendClient(m.from, question, m.timestamp, 'a-' + m.id + '-capture', lang);
     }
     await this.armNext(Date.now());
   }
 
-  private async notify(m: Inbound): Promise<void> {
+  private async notify(m: Inbound, cause: HandoffCause, route: string): Promise<void> {
+    logHandoff(detectLang(m.text ?? ''), route, m.from, cause);
     this.state('handoff', '1');
     const lang = detectLang(m.text ?? '');
     const registered = await register(this.env, {

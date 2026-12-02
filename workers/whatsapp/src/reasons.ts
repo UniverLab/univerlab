@@ -176,7 +176,8 @@ export type FixedKey =
   | 'openSourceFallback'
   | 'greeting'
   | 'newSession'
-  | 'noWork';
+  | 'noWork'
+  | 'termsChanged';
 
 /** One fixed client sentence that is not a capture question or closing. */
 export function fixed(key: FixedKey, lang: Lang): string {
@@ -202,7 +203,7 @@ export function classifyPrompt(lang: Lang, sessionSummary = ''): string {
   );
 }
 
-export function parseReason(raw: string): Reason {
+function parseReasonResult(raw: string): { reason: Reason; fallback: boolean } {
   try {
     const text = raw.replace(/<think>[\s\S]*?<\/think>/g, '');
     const start = text.indexOf('{');
@@ -212,22 +213,27 @@ export function parseReason(raw: string): Reason {
     if (typeof parsed !== 'object' || parsed === null) throw new Error('bad-shape');
     const reason = (parsed as { reason?: unknown }).reason;
     if (typeof reason === 'string' && (REASONS as string[]).includes(reason)) {
-      return reason as Reason;
+      return { reason: reason as Reason, fallback: false };
     }
     throw new Error('bad-reason');
   } catch {
-    return 'human';
+    return { reason: 'human', fallback: true };
   }
 }
 
-/** Classify one new topic from the recent session turns; the latest turn is
- *  the message to route. Anything outside the set, or no answer, is human. */
+export function parseReason(raw: string): Reason {
+  return parseReasonResult(raw).reason;
+}
+
+/** Classify one new topic from recent session turns; report when an invalid
+ *  result or model error defaults the route to human. */
 export async function classify(
   ai: { run(model: string, input: unknown): Promise<unknown> },
   cfg: ModelConfig,
   history: Turn[],
   lang: Lang,
-  sessionSummary = ''
+  sessionSummary = '',
+  onFallback: () => void = () => undefined
 ): Promise<Reason> {
   try {
     const raw = await runModel(
@@ -244,9 +250,12 @@ export async function classify(
       ],
       300
     );
-    return parseReason(raw);
+    const result = parseReasonResult(raw);
+    if (result.fallback) onFallback();
+    return result.reason;
   } catch (e) {
     if (isGuardOver(e)) throw e;
+    onFallback();
     return 'human';
   }
 }
@@ -308,6 +317,7 @@ export interface CaptureState {
   reason: CaptureReason;
   lang: Lang;
   phone: string;
+  classifierFallback?: boolean;
   name: string;
   opening: string;
   answers: string[];

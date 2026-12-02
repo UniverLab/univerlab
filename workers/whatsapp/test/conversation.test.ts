@@ -118,7 +118,7 @@ jest.mock('../src/daybook', () => {
 });
 
 import { answer, runModel } from '../src/brain';
-import { transcribe } from '../src/audio';
+import { transcribe, VOICE_HANDOFF } from '../src/audio';
 import { brief, intake } from '../src/intake';
 import { markRead, sendText } from '../src/meta';
 import { CONFIRM_MS, ERASED, NOT_DELETED, operatorErased, PENDING_ERASE, retentionDeadline } from '../src/erase';
@@ -2240,7 +2240,7 @@ test.each([['first-call'], ['consultation']] as Array<[string]>)(
   }
 );
 
-test('a flow intake that completes tags the operator note FLUJO', async () => {
+test('a flow intake that completes offers slots and tags the booking FLUJO', async () => {
   const { ctx } = makeCtx();
   const c = new Conversation(ctx as never, env as never);
   (classify as jest.Mock).mockResolvedValue('flow');
@@ -2251,10 +2251,24 @@ test('a flow intake that completes tags the operator note FLUJO', async () => {
   (intake as jest.Mock).mockResolvedValue({ status: 'ready', reply: '' });
   await say(c, inbound({ id: 'wamid.r9b', text: 'automatizar reportes' }));
 
-  expect(clientTexts()).toContain('confirm');
-  const ops = operatorBodies();
-  expect(ops).toHaveLength(1);
-  expect(ops[0]).toContain('FLUJO');
+  // Self-booking: slots are offered and nobody is paged before a pick.
+  const texts = clientTexts();
+  expect(texts.some((t) => t.includes(SLOT_A) && t.includes(SLOT_B))).toBe(true);
+  expect(texts).not.toContain('confirm');
+  expect(operatorBodies()).toHaveLength(0);
+
+  // Booking one of the slots carries the FLUJO reason to the operator.
+  (decide as jest.Mock).mockResolvedValue({ action: 'pick', slot: 1, date: '' });
+  (calendarCall as jest.Mock).mockImplementation(async (_env: unknown, body: { action: string }) => {
+    if (body.action === 'status') return { ok: true, active: null, slots: [SLOT_A, SLOT_B] };
+    if (body.action === 'reserve') return { ok: true, eventId: 'ev9', start: SLOT_A, end: SLOT_B, kind: 'booked' };
+    return { ok: false, reason: 'calendar-down' };
+  });
+  await say(c, inbound({ id: 'wamid.r9c', text: 'el primero' }));
+
+  const reserve = (calendarCall as jest.Mock).mock.calls.find((call) => call[1].action === 'reserve');
+  expect(reserve).toBeDefined();
+  expect(reserve[1].description).toContain('FLUJO');
 });
 
 test('a tag from an aborted flow intake does not leak into the next booking note', async () => {
@@ -2768,4 +2782,211 @@ test('/new closes an open capture with the fixed sentence and never classifies',
   const freshHistory = answerHistories()[0];
   expect(freshHistory.some((turn) => turn.text.includes('necesito ayuda con mi proyecto'))).toBe(false);
   expect(freshHistory.some((turn) => turn.text.includes('cuanto cuesta'))).toBe(true);
+});
+
+function termsState(ctx: unknown, key: string): unknown[] {
+  const storage = (ctx as { storage: { sql: { exec: (...args: unknown[]) => { toArray: () => unknown[] } } } }).storage;
+  return storage.sql.exec('SELECT value FROM state WHERE key = ?', key).toArray();
+}
+
+test('no terms notice when the stored version is unchanged', async () => {
+  const { ctx } = makeCtx();
+  const c = new Conversation(ctx as never, { ...env, TERMS_VERSION: '1' } as never);
+  seedMessage(ctx, 'wamid.tc0', 'user', 'hola', AT);
+  seedState(ctx, 'termsVersion', '1');
+  (answer as jest.Mock).mockResolvedValue({ reply: 'respuesta', booking: false, handoff: false });
+
+  await say(c, inbound({ id: 'wamid.tc1', text: 'cuanto cuesta' }));
+
+  expect(clientTexts()).toEqual(['respuesta']);
+});
+
+test('one terms notice after a version change and none on the next message', async () => {
+  const { ctx } = makeCtx();
+  const c = new Conversation(ctx as never, { ...env, TERMS_VERSION: '2' } as never);
+  seedMessage(ctx, 'wamid.tc0', 'user', 'hola', AT);
+  seedState(ctx, 'termsVersion', '1');
+  (answer as jest.Mock).mockResolvedValue({ reply: 'respuesta', booking: false, handoff: false });
+
+  await say(c, inbound({ id: 'wamid.tc1', text: 'cuanto cuesta' }));
+
+  const changed = (es as unknown as { wa: { fixed: { termsChanged: string } } }).wa.fixed.termsChanged;
+  expect(clientTexts()).toEqual([changed + '\n\n' + 'respuesta']);
+  expect(termsState(ctx, 'termsVersion')).toEqual([{ value: '2' }]);
+
+  await say(c, inbound({ id: 'wamid.tc2', text: 'y otra cosa', timestamp: AT + 60 }));
+
+  expect(clientTexts()).toEqual([changed + '\n\n' + 'respuesta', 'respuesta']);
+  expect(termsState(ctx, 'termsVersion')).toEqual([{ value: '2' }]);
+});
+
+test('no terms notice for a pre-existing client right after deploy', async () => {
+  const { ctx } = makeCtx();
+  const c = new Conversation(ctx as never, { ...env, TERMS_VERSION: '2' } as never);
+  seedMessage(ctx, 'wamid.tc0', 'user', 'hola', AT);
+  (answer as jest.Mock).mockResolvedValue({ reply: 'respuesta', booking: false, handoff: false });
+
+  await say(c, inbound({ id: 'wamid.tc1', text: 'cuanto cuesta' }));
+
+  expect(clientTexts()).toEqual(['respuesta']);
+  expect(termsState(ctx, 'termsVersion')).toEqual([{ value: '2' }]);
+});
+
+test('keeps the terms notice pending when WhatsApp rejects the reply', async () => {
+  const { ctx } = makeCtx();
+  const c = new Conversation(ctx as never, { ...env, TERMS_VERSION: '2' } as never);
+  seedMessage(ctx, 'wamid.tc0', 'user', 'hola', AT);
+  seedState(ctx, 'termsVersion', '1');
+  (answer as jest.Mock).mockResolvedValue({ reply: 'respuesta', booking: false, handoff: false });
+  (sendText as jest.Mock).mockResolvedValueOnce(false);
+  const changed = (es as unknown as { wa: { fixed: { termsChanged: string } } }).wa.fixed.termsChanged;
+
+  await say(c, inbound({ id: 'wamid.tc1', text: 'cuanto cuesta' }));
+
+  expect(clientTexts()).toEqual([changed + '\n\n' + 'respuesta']);
+  expect(termsState(ctx, 'termsVersion')).toEqual([{ value: '1' }]);
+  expect(termsState(ctx, 'termsNoticePending')).toEqual([{ value: '1' }]);
+
+  await say(c, inbound({ id: 'wamid.tc2', text: 'y otra cosa', timestamp: AT + 60 }));
+
+  expect(clientTexts()).toEqual([changed + '\n\n' + 'respuesta', changed + '\n\n' + 'respuesta']);
+  expect(termsState(ctx, 'termsVersion')).toEqual([{ value: '2' }]);
+  expect(termsState(ctx, 'termsNoticePending')).toEqual([]);
+});
+
+// Every handoff leaves exactly one JSON log line shaped
+// {event: 'handoff', cause, lang, route, contactKey}. The tests below pin
+// the cause per path and prove no phone number or message text reaches
+// the log: the contact key is a one-way hash, nothing else is logged.
+function handoffLines(spy: jest.SpyInstance): Array<Record<string, string>> {
+  const out: Array<Record<string, string>> = [];
+  for (const call of spy.mock.calls) {
+    for (const arg of call) {
+      if (typeof arg !== 'string') continue;
+      try {
+        const parsed = JSON.parse(arg) as Record<string, unknown>;
+        if (parsed.event === 'handoff') out.push(parsed as Record<string, string>);
+      } catch {
+        /* not a JSON log line */
+      }
+    }
+  }
+  return out;
+}
+
+function expectSingleHandoff(
+  spy: jest.SpyInstance,
+  cause: string,
+  secrets: string[]
+): Record<string, string> {
+  const lines = handoffLines(spy);
+  expect(lines).toHaveLength(1);
+  expect(lines[0]).toMatchObject({ event: 'handoff', cause });
+  expect(lines[0].contactKey).toMatch(/^[0-9a-f]{8}$/);
+  expect(typeof lines[0].lang).toBe('string');
+  expect(typeof lines[0].route).toBe('string');
+  const body = JSON.stringify(lines[0]);
+  expect(body).not.toContain(CLIENT);
+  for (const secret of secrets) expect(body).not.toContain(secret);
+  return lines[0];
+}
+
+test('a classified human capture hands off with capture:human and no PII in the log', async () => {
+  const { ctx } = makeCtx();
+  const c = new Conversation(ctx as never, env as never);
+  (classify as jest.Mock).mockResolvedValue('human');
+  const spy = jest.spyOn(console, 'log').mockImplementation(() => undefined);
+  try {
+    await say(c, inbound({ id: 'wamid.h1', text: 'necesito ayuda con un pago' }));
+    await say(c, inbound({ id: 'wamid.h2', text: 'no, mejor no' }));
+    const line = expectSingleHandoff(spy, 'capture:human', ['necesito ayuda', 'mejor no']);
+    expect(line).toMatchObject({ lang: 'es', route: 'capture' });
+  } finally {
+    spy.mockRestore();
+  }
+});
+
+test('a model handoff flag logs model-handoff without client content', async () => {
+  const { ctx } = makeCtx();
+  const c = new Conversation(ctx as never, env as never);
+  (answer as jest.Mock).mockResolvedValue({
+    reply: 'Te paso con una persona',
+    booking: false,
+    handoff: true,
+  });
+  const spy = jest.spyOn(console, 'log').mockImplementation(() => undefined);
+  try {
+    await say(c, inbound({ id: 'wamid.m1', text: 'quiero hablar con una persona' }));
+    const line = expectSingleHandoff(spy, 'model-handoff', [
+      'quiero hablar con una persona',
+      'Te paso con una persona',
+    ]);
+    expect(line).toMatchObject({ lang: 'es', route: 'question' });
+  } finally {
+    spy.mockRestore();
+  }
+});
+
+test('an empty model follow-up logs reply-check-failed', async () => {
+  const { ctx } = makeCtx();
+  const c = new Conversation(ctx as never, env as never);
+  (classify as jest.Mock).mockResolvedValue('first-call');
+  (intake as jest.Mock).mockResolvedValue({ status: 'more', reply: '' });
+  const spy = jest.spyOn(console, 'log').mockImplementation(() => undefined);
+  try {
+    await say(c, inbound({ id: 'wamid.r1', text: 'quiero agendar una llamada' }));
+    await say(c, inbound({ id: 'wamid.r2', text: 'quiero lograr equis' }));
+    const line = expectSingleHandoff(spy, 'reply-check-failed', ['quiero lograr equis']);
+    expect(line).toMatchObject({ lang: 'es', route: 'intake' });
+  } finally {
+    spy.mockRestore();
+  }
+});
+
+test('an intake brief with no slots logs booking-confirm', async () => {
+  const { ctx } = makeCtx();
+  const c = new Conversation(ctx as never, BOOKING_ENV as never);
+  (answer as jest.Mock).mockResolvedValue({ reply: 'x', booking: true, handoff: true, service: 'first-call' });
+  (intake as jest.Mock).mockResolvedValue({ status: 'ready', reply: '' });
+  (calendarCall as jest.Mock).mockResolvedValue({ ok: true, active: null, slots: [] });
+  const spy = jest.spyOn(console, 'log').mockImplementation(() => undefined);
+  try {
+    await say(c, inbound({ id: 'wamid.k1', text: 'quiero agendar una llamada' }));
+    await say(c, inbound({ id: 'wamid.k2', text: 'quiero lograr equis, uso ye' }));
+    const line = expectSingleHandoff(spy, 'booking-confirm', ['quiero lograr equis']);
+    expect(line).toMatchObject({ lang: 'es', route: 'booking' });
+  } finally {
+    spy.mockRestore();
+  }
+});
+
+test('an untranscribable voice note logs voice-untranscribed', async () => {
+  const { ctx } = makeCtx();
+  const c = new Conversation(ctx as never, env as never);
+  const spy = jest.spyOn(console, 'log').mockImplementation(() => undefined);
+  try {
+    await c.receive(inbound({ id: 'wamid.v1', type: 'audio', text: undefined }));
+    const line = expectSingleHandoff(spy, 'voice-untranscribed', [VOICE_HANDOFF.es, VOICE_HANDOFF.en]);
+    expect(line).toMatchObject({ lang: 'es', route: 'voice' });
+  } finally {
+    spy.mockRestore();
+  }
+});
+
+test('a classifier model failure logs classifier-fallback-human after the capture', async () => {
+  const { ctx } = makeCtx();
+  const c = new Conversation(ctx as never, env as never);
+  (classify as jest.Mock).mockImplementation(async (...args: unknown[]) => {
+    (args[5] as () => void)();
+    return 'human';
+  });
+  const spy = jest.spyOn(console, 'log').mockImplementation(() => undefined);
+  try {
+    await say(c, inbound({ id: 'wamid.cf1', text: 'necesito ayuda' }));
+    await say(c, inbound({ id: 'wamid.cf2', text: 'sí' }));
+    const line = expectSingleHandoff(spy, 'classifier-fallback-human', ['necesito ayuda', 'sí']);
+    expect(line).toMatchObject({ lang: 'es', route: 'capture' });
+  } finally {
+    spy.mockRestore();
+  }
 });

@@ -1090,6 +1090,7 @@ export const en = {
       openSourceFallback: 'See the docs at univerlab.org and the repositories at github.com/UniverLab. Tell me which tool it is about and I will send you its exact link.',
       newSession: 'Done, let\'s start fresh; tell me how I can help.',
       noWork: 'I don\'t write code, essays or other work here: I help with UniverLab and its Workbench, and for code work the way in is a Workbench consultation.',
+      termsChanged: 'Our terms and privacy policy changed: univerlab.org/terms and univerlab.org/privacy. By continuing the conversation you accept the updated terms and privacy policy.',
     },
     tools: {
       platforms: 'Platforms',

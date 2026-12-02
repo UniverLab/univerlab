@@ -65,7 +65,23 @@ test('unparseable or out-of-set answers classify as human', () => {
 
 test('classify falls back to human when the model call fails', async () => {
   const ai = { run: jest.fn(async () => Promise.reject(new Error('down'))) };
-  await expect(classify(ai, CFG, [{ role: 'user', text: 'hola' }], 'es')).resolves.toBe('human');
+  const onFallback = jest.fn();
+  await expect(classify(ai, CFG, [{ role: 'user', text: 'hola' }], 'es', '', onFallback)).resolves.toBe('human');
+  expect(onFallback).toHaveBeenCalledTimes(1);
+});
+
+test('an explicit human classification is not marked as a classifier failure', async () => {
+  const ai = aiFor('{"reason": "human"}');
+  const onFallback = jest.fn();
+  await expect(classify(ai, CFG, [{ role: 'user', text: 'hola' }], 'es', '', onFallback)).resolves.toBe('human');
+  expect(onFallback).not.toHaveBeenCalled();
+});
+
+test('an invalid classifier result marks the human fallback', async () => {
+  const ai = aiFor('{"reason": "unknown"}');
+  const onFallback = jest.fn();
+  await expect(classify(ai, CFG, [{ role: 'user', text: 'hola' }], 'es', '', onFallback)).resolves.toBe('human');
+  expect(onFallback).toHaveBeenCalledTimes(1);
 });
 
 test('classify rethrows the guard-over marker instead of swallowing it', async () => {
