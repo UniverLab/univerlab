@@ -36,6 +36,7 @@ import {
   pausedNoticeDue,
   type PausedNotice,
 } from './guard';
+import { logHandoff, type HandoffCause } from './handoff-log';
 import { chainRunner } from './provider';
 import { awayNotice, isQuietHour, nextBusinessMorning, quietStartBefore } from './quiet';
 import {
@@ -157,6 +158,7 @@ function parseCapture(raw: string | null): CaptureState | null {
       reason: p.reason as CaptureReason,
       lang: p.lang,
       phone: p.phone,
+      ...(p.classifierFallback === true ? { classifierFallback: true } : {}),
       name: typeof p.name === 'string' ? p.name : '',
       opening: p.opening,
       answers: p.answers.filter((a): a is string => typeof a === 'string').slice(0, 8),
@@ -1018,6 +1020,7 @@ export class Conversation extends DurableObject<Env> {
   }
 
   private async finishBooking(m: Inbound, st: IntakeState): Promise<void> {
+    logHandoff(st.lang, 'booking', m.from, 'booking-confirm');
     this.state('handoff', '1');
     const b = await brief(this.ai(), st, modelConfig(this.env));
     this.briefs(1, m.timestamp, m.from, m.name ?? '', st.lang, st.service, JSON.stringify(b.bullets));
@@ -1059,8 +1062,10 @@ export class Conversation extends DurableObject<Env> {
     lang: Lang,
     service: string,
     bullets: string[],
-    name: string
+    name: string,
+    route = 'booking'
   ): Promise<void> {
+    logHandoff(lang, route, m.from, 'calendar-down');
     this.state('booking', null);
     this.state('handoff', '1');
     const registered = await register(this.env, {
@@ -1091,6 +1096,7 @@ export class Conversation extends DurableObject<Env> {
     brief: string[],
     reason: 'free-limit' | 'expired-holds' | 'hold-cap' | 'day-cap' | 'moves'
   ): Promise<void> {
+    logHandoff(lang, 'booking', phone, `booking-limit:${reason}`);
     this.state('booking', null);
     this.state('handoff', '1');
     const registered = await refuseAndHandOff(this.env, { lang, phone, name, service, brief, reason });
@@ -1211,7 +1217,7 @@ export class Conversation extends DurableObject<Env> {
     }
     const slots = ((res.slots ?? []) as string[]).slice(0, 5);
     if (slots.length === 0) {
-      await this.notify(m);
+      await this.notify(m, 'booking-confirm', 'booking');
       const fallback = FALLBACK[st.lang];
       await this.sendClient(m.from, fallback, m.timestamp, 'a-' + m.id, st.lang);
       return;
@@ -1407,7 +1413,7 @@ export class Conversation extends DurableObject<Env> {
     st: BookingState
   ): Promise<void> {
     if (!st.eventId || !st.start) {
-      await this.notify(m);
+      await this.notify(m, 'booking-confirm', 'booking');
       const fallback = FALLBACK[st.lang];
       await this.sendClient(m.from, fallback, m.timestamp, 'a-' + m.id, st.lang);
       return;
@@ -1495,7 +1501,7 @@ export class Conversation extends DurableObject<Env> {
     const picked = dayKey ? slots.filter((s) => bogotaDateKey(Date.parse(s)) === dayKey) : slots;
     if (picked.length > 0) slots = picked;
     if (slots.length === 0) {
-      await this.notify(m);
+      await this.notify(m, 'booking-confirm', 'booking');
       const fallback = FALLBACK[st.lang];
       await this.sendClient(m.from, fallback, m.timestamp, 'a-' + m.id, st.lang);
       return;
@@ -1521,7 +1527,9 @@ export class Conversation extends DurableObject<Env> {
         st.lang,
         st.brief[0] ?? current,
         [...st.brief.slice(1), current].filter((b) => b.length > 0),
-        m.id
+        m.id,
+        'intake-handoff',
+        'booking'
       );
       return;
     }
@@ -1551,7 +1559,7 @@ export class Conversation extends DurableObject<Env> {
       await this.reoffer(m, st, res.action === 'day' ? res.date : '');
       return;
     }
-    await this.notify(m);
+    await this.notify(m, 'booking-confirm', 'booking');
     const fallback = FALLBACK[st.lang];
     await this.sendClient(m.from, fallback, m.timestamp, 'a-' + m.id, st.lang);
   }
@@ -1672,7 +1680,7 @@ export class Conversation extends DurableObject<Env> {
     if (voiceGlobalOver) {
       const lang = this.clientLang();
       await this.sendClient(m.from, FALLBACK[lang], m.timestamp, 'a-' + m.id + '-global', lang);
-      await this.notify(m);
+      await this.notify(m, 'daily-limit', 'voice');
       await this.armNext(Date.now());
       return;
     }
@@ -1703,7 +1711,7 @@ export class Conversation extends DurableObject<Env> {
     if (voiceFailed) {
       const voiceLang = this.clientLang();
       await this.sendClient(m.from, VOICE_HANDOFF[voiceLang], m.timestamp, 'a-' + m.id + '-voice', voiceLang);
-      await this.notify(m);
+      await this.notify(m, 'voice-untranscribed', 'voice');
       await this.armNext(Date.now());
       return;
     }
@@ -1917,7 +1925,7 @@ export class Conversation extends DurableObject<Env> {
     if (!(await guardModelTake(this.env, this.guardLang))) {
       const fallback = FALLBACK[this.guardLang];
       await this.sendClient(from, fallback, last.at, 'a-' + last.id + '-global', this.guardLang);
-      await this.notify(m);
+      await this.notify(m, 'daily-limit', 'burst');
       return;
     }
     let replied = false;
@@ -1934,7 +1942,7 @@ export class Conversation extends DurableObject<Env> {
         if (!(await this.proofIfHeld(mediaIn))) {
           const mediaLang = detectLang(joined);
           await this.sendClient(from, NON_TEXT[mediaLang], firstMedia.at, 'a-' + firstMedia.id + '-nontext', mediaLang);
-          await this.notify(mediaIn);
+          await this.notify(mediaIn, 'non-text-media', 'media');
           replied = true;
         }
       }
@@ -1985,7 +1993,15 @@ export class Conversation extends DurableObject<Env> {
           this.state('capture', null);
         } else if (Date.now() - cap.updatedAt >= CAPTURE_MS) {
           this.state('capture', null);
-          await this.reasonHandoff(m, cap.reason, cap.lang, cap.opening, cap.answers, m.id + '-silent');
+          await this.reasonHandoff(
+            m,
+            cap.reason,
+            cap.lang,
+            cap.opening,
+            cap.answers,
+            m.id + '-silent',
+            cap.classifierFallback ? 'classifier-fallback-human' : `capture:${cap.reason}`
+          );
         } else {
           const questions = reasonAsk(cap.reason, cap.lang);
           const open = questions[Math.min(cap.answers.length, questions.length - 1)];
@@ -2015,7 +2031,7 @@ export class Conversation extends DurableObject<Env> {
           if (res.status === 'handoff') {
             this.state('intake', null);
             this.state('intakeReason', null);
-            await this.reasonHandoff(m, 'human', st.lang, st.opening, [...st.answers, (m.text ?? '').slice(0, 500)], m.id);
+            await this.reasonHandoff(m, 'human', st.lang, st.opening, [...st.answers, (m.text ?? '').slice(0, 500)], m.id, 'intake-handoff', 'intake');
             return;
           }
           st.answers.push((m.text ?? '').slice(0, 500));
@@ -2025,7 +2041,7 @@ export class Conversation extends DurableObject<Env> {
             await this.sendClient(m.from, follow, m.timestamp, 'a-' + m.id, st.lang);
             // An empty follow-up means the model text failed the reply
             // check: a person takes over from here.
-            if (!res.reply) await this.notify(m);
+            if (!res.reply) await this.notify(m, 'reply-check-failed', 'intake');
             st.asks += 1;
             st.lastAsk = follow;
             this.state('intake', JSON.stringify(st));
@@ -2057,7 +2073,17 @@ export class Conversation extends DurableObject<Env> {
       }
       // A new topic (no booking, intake or capture in progress) is
       // classified into exactly one reason; code decides what happens.
-      const reason = await classify(this.ai(), modelConfig(this.env), this.historyTurns(), lang, this.sessionSummary());
+      let classifierFallback = false;
+      const reason = await classify(
+        this.ai(),
+        modelConfig(this.env),
+        this.historyTurns(),
+        lang,
+        this.sessionSummary(),
+        () => {
+          classifierFallback = true;
+        }
+      );
       const startIntake = async (service: IntakeState['service']): Promise<void> => {
         const ask = INTAKE_ASK[lang];
         await this.sendClient(m.from, ask, m.timestamp, 'a-' + m.id, lang);
@@ -2090,7 +2116,7 @@ export class Conversation extends DurableObject<Env> {
             return;
           }
           await this.sendClient(m.from, a.reply, m.timestamp, 'a-' + m.id, lang);
-          if (a.handoff) await this.notify(m);
+          if (a.handoff) await this.notify(m, 'model-handoff', 'question');
           return;
         }
         case 'booking-first-call':
@@ -2113,7 +2139,7 @@ export class Conversation extends DurableObject<Env> {
             now: Date.now(),
           });
           if (!res.ok) {
-            await this.calendarDown(m, lang, 'my-booking', [(m.text ?? '').slice(0, 500)], m.name ?? '');
+            await this.calendarDown(m, lang, 'my-booking', [(m.text ?? '').slice(0, 500)], m.name ?? '', 'my-booking');
             return;
           }
           if (res.active) {
@@ -2175,7 +2201,7 @@ export class Conversation extends DurableObject<Env> {
         }
         default: {
           if (!isCaptureReason(reason)) {
-            await this.notify(m);
+            await this.notify(m, 'classifier-fallback-human', 'classify');
             const fallback = FALLBACK[lang];
             await this.sendClient(m.from, fallback, m.timestamp, 'a-' + m.id, lang);
             return;
@@ -2184,10 +2210,19 @@ export class Conversation extends DurableObject<Env> {
             // The message already says what happened: ack and hand off.
             const ack = reasonFixed('complaintAck', lang);
             await this.sendClient(m.from, ack, m.timestamp, 'a-' + m.id + '-ack', lang);
-            await this.reasonHandoff(m, reason, lang, joined.slice(0, 500), [], m.id);
+            await this.reasonHandoff(
+              m,
+              reason,
+              lang,
+              joined.slice(0, 500),
+              [],
+              m.id,
+              classifierFallback ? 'classifier-fallback-human' : 'complaint-ack',
+              'capture'
+            );
             return;
           }
-          await this.startCapture(m, reason, lang, joined.slice(0, 500));
+          await this.startCapture(m, reason, lang, joined.slice(0, 500), classifierFallback);
           return;
         }
       }
@@ -2201,7 +2236,7 @@ export class Conversation extends DurableObject<Env> {
       // A held booking's receipt is read as a proof and never says NON_TEXT.
       if (await this.proofIfHeld(mediaIn)) return;
       await this.sendClient(m.from, NON_TEXT[lang], m.timestamp, 'a-' + m.id, lang);
-      await this.notify(m);
+      await this.notify(m, 'non-text-media', 'media');
       }
     } catch (e) {
       if (!isGuardOver(e)) throw e;
@@ -2210,7 +2245,7 @@ export class Conversation extends DurableObject<Env> {
       if (!replied) {
         const lang = detectLang(joined);
         await this.sendClient(from, FALLBACK[lang], last.at, 'a-' + last.id + '-global', lang);
-        await this.notify(m);
+        await this.notify(m, 'daily-limit', 'burst');
       }
     }
   }
@@ -2317,8 +2352,11 @@ export class Conversation extends DurableObject<Env> {
     lang: Lang,
     opening: string,
     answers: string[],
-    stamp: string
+    stamp: string,
+    cause: HandoffCause = `capture:${reason}`,
+    route = 'capture'
   ): Promise<void> {
+    logHandoff(lang, route, m.from, cause);
     this.state('handoff', '1');
     this.state('capture', null);
     const registered = await register(this.env, {
@@ -2361,7 +2399,15 @@ export class Conversation extends DurableObject<Env> {
     cap.updatedAt = Date.now();
     const step = nextCaptureStep(cap.reason, cap.lang, cap.answers, declined);
     if (step.action === 'handoff') {
-      await this.reasonHandoff(m, cap.reason, cap.lang, cap.opening, cap.answers, m.id);
+      await this.reasonHandoff(
+        m,
+        cap.reason,
+        cap.lang,
+        cap.opening,
+        cap.answers,
+        m.id,
+        cap.classifierFallback ? 'classifier-fallback-human' : `capture:${cap.reason}`
+      );
       return;
     }
     cap.asks += 1;
@@ -2371,11 +2417,18 @@ export class Conversation extends DurableObject<Env> {
   }
 
   /** A new topic that needs a person: ask the first fixed question. */
-  private async startCapture(m: Inbound, reason: CaptureReason, lang: Lang, opening: string): Promise<void> {
+  private async startCapture(
+    m: Inbound,
+    reason: CaptureReason,
+    lang: Lang,
+    opening: string,
+    classifierFallback = false
+  ): Promise<void> {
     const cap: CaptureState = {
       reason,
       lang,
       phone: m.from,
+      ...(classifierFallback ? { classifierFallback: true } : {}),
       name: m.name ?? '',
       opening: opening.slice(0, 500),
       answers: [],
@@ -2393,7 +2446,8 @@ export class Conversation extends DurableObject<Env> {
     await this.armNext(Date.now());
   }
 
-  private async notify(m: Inbound): Promise<void> {
+  private async notify(m: Inbound, cause: HandoffCause, route: string): Promise<void> {
+    logHandoff(detectLang(m.text ?? ''), route, m.from, cause);
     this.state('handoff', '1');
     const lang = detectLang(m.text ?? '');
     const registered = await register(this.env, {

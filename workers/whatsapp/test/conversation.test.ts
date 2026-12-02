@@ -118,7 +118,7 @@ jest.mock('../src/daybook', () => {
 });
 
 import { answer, runModel } from '../src/brain';
-import { transcribe } from '../src/audio';
+import { transcribe, VOICE_HANDOFF } from '../src/audio';
 import { brief, intake } from '../src/intake';
 import { markRead, sendText } from '../src/meta';
 import { CONFIRM_MS, ERASED, NOT_DELETED, operatorErased, PENDING_ERASE, retentionDeadline } from '../src/erase';
@@ -2852,4 +2852,141 @@ test('keeps the terms notice pending when WhatsApp rejects the reply', async () 
   expect(clientTexts()).toEqual([changed + '\n\n' + 'respuesta', changed + '\n\n' + 'respuesta']);
   expect(termsState(ctx, 'termsVersion')).toEqual([{ value: '2' }]);
   expect(termsState(ctx, 'termsNoticePending')).toEqual([]);
+});
+
+// Every handoff leaves exactly one JSON log line shaped
+// {event: 'handoff', cause, lang, route, contactKey}. The tests below pin
+// the cause per path and prove no phone number or message text reaches
+// the log: the contact key is a one-way hash, nothing else is logged.
+function handoffLines(spy: jest.SpyInstance): Array<Record<string, string>> {
+  const out: Array<Record<string, string>> = [];
+  for (const call of spy.mock.calls) {
+    for (const arg of call) {
+      if (typeof arg !== 'string') continue;
+      try {
+        const parsed = JSON.parse(arg) as Record<string, unknown>;
+        if (parsed.event === 'handoff') out.push(parsed as Record<string, string>);
+      } catch {
+        /* not a JSON log line */
+      }
+    }
+  }
+  return out;
+}
+
+function expectSingleHandoff(
+  spy: jest.SpyInstance,
+  cause: string,
+  secrets: string[]
+): Record<string, string> {
+  const lines = handoffLines(spy);
+  expect(lines).toHaveLength(1);
+  expect(lines[0]).toMatchObject({ event: 'handoff', cause });
+  expect(lines[0].contactKey).toMatch(/^[0-9a-f]{8}$/);
+  expect(typeof lines[0].lang).toBe('string');
+  expect(typeof lines[0].route).toBe('string');
+  const body = JSON.stringify(lines[0]);
+  expect(body).not.toContain(CLIENT);
+  for (const secret of secrets) expect(body).not.toContain(secret);
+  return lines[0];
+}
+
+test('a classified human capture hands off with capture:human and no PII in the log', async () => {
+  const { ctx } = makeCtx();
+  const c = new Conversation(ctx as never, env as never);
+  (classify as jest.Mock).mockResolvedValue('human');
+  const spy = jest.spyOn(console, 'log').mockImplementation(() => undefined);
+  try {
+    await say(c, inbound({ id: 'wamid.h1', text: 'necesito ayuda con un pago' }));
+    await say(c, inbound({ id: 'wamid.h2', text: 'no, mejor no' }));
+    const line = expectSingleHandoff(spy, 'capture:human', ['necesito ayuda', 'mejor no']);
+    expect(line).toMatchObject({ lang: 'es', route: 'capture' });
+  } finally {
+    spy.mockRestore();
+  }
+});
+
+test('a model handoff flag logs model-handoff without client content', async () => {
+  const { ctx } = makeCtx();
+  const c = new Conversation(ctx as never, env as never);
+  (answer as jest.Mock).mockResolvedValue({
+    reply: 'Te paso con una persona',
+    booking: false,
+    handoff: true,
+  });
+  const spy = jest.spyOn(console, 'log').mockImplementation(() => undefined);
+  try {
+    await say(c, inbound({ id: 'wamid.m1', text: 'quiero hablar con una persona' }));
+    const line = expectSingleHandoff(spy, 'model-handoff', [
+      'quiero hablar con una persona',
+      'Te paso con una persona',
+    ]);
+    expect(line).toMatchObject({ lang: 'es', route: 'question' });
+  } finally {
+    spy.mockRestore();
+  }
+});
+
+test('an empty model follow-up logs reply-check-failed', async () => {
+  const { ctx } = makeCtx();
+  const c = new Conversation(ctx as never, env as never);
+  (classify as jest.Mock).mockResolvedValue('first-call');
+  (intake as jest.Mock).mockResolvedValue({ status: 'more', reply: '' });
+  const spy = jest.spyOn(console, 'log').mockImplementation(() => undefined);
+  try {
+    await say(c, inbound({ id: 'wamid.r1', text: 'quiero agendar una llamada' }));
+    await say(c, inbound({ id: 'wamid.r2', text: 'quiero lograr equis' }));
+    const line = expectSingleHandoff(spy, 'reply-check-failed', ['quiero lograr equis']);
+    expect(line).toMatchObject({ lang: 'es', route: 'intake' });
+  } finally {
+    spy.mockRestore();
+  }
+});
+
+test('an intake brief with no slots logs booking-confirm', async () => {
+  const { ctx } = makeCtx();
+  const c = new Conversation(ctx as never, BOOKING_ENV as never);
+  (answer as jest.Mock).mockResolvedValue({ reply: 'x', booking: true, handoff: true, service: 'first-call' });
+  (intake as jest.Mock).mockResolvedValue({ status: 'ready', reply: '' });
+  (calendarCall as jest.Mock).mockResolvedValue({ ok: true, active: null, slots: [] });
+  const spy = jest.spyOn(console, 'log').mockImplementation(() => undefined);
+  try {
+    await say(c, inbound({ id: 'wamid.k1', text: 'quiero agendar una llamada' }));
+    await say(c, inbound({ id: 'wamid.k2', text: 'quiero lograr equis, uso ye' }));
+    const line = expectSingleHandoff(spy, 'booking-confirm', ['quiero lograr equis']);
+    expect(line).toMatchObject({ lang: 'es', route: 'booking' });
+  } finally {
+    spy.mockRestore();
+  }
+});
+
+test('an untranscribable voice note logs voice-untranscribed', async () => {
+  const { ctx } = makeCtx();
+  const c = new Conversation(ctx as never, env as never);
+  const spy = jest.spyOn(console, 'log').mockImplementation(() => undefined);
+  try {
+    await c.receive(inbound({ id: 'wamid.v1', type: 'audio', text: undefined }));
+    const line = expectSingleHandoff(spy, 'voice-untranscribed', [VOICE_HANDOFF.es, VOICE_HANDOFF.en]);
+    expect(line).toMatchObject({ lang: 'es', route: 'voice' });
+  } finally {
+    spy.mockRestore();
+  }
+});
+
+test('a classifier model failure logs classifier-fallback-human after the capture', async () => {
+  const { ctx } = makeCtx();
+  const c = new Conversation(ctx as never, env as never);
+  (classify as jest.Mock).mockImplementation(async (...args: unknown[]) => {
+    (args[5] as () => void)();
+    return 'human';
+  });
+  const spy = jest.spyOn(console, 'log').mockImplementation(() => undefined);
+  try {
+    await say(c, inbound({ id: 'wamid.cf1', text: 'necesito ayuda' }));
+    await say(c, inbound({ id: 'wamid.cf2', text: 'sí' }));
+    const line = expectSingleHandoff(spy, 'classifier-fallback-human', ['necesito ayuda', 'sí']);
+    expect(line).toMatchObject({ lang: 'es', route: 'capture' });
+  } finally {
+    spy.mockRestore();
+  }
 });
