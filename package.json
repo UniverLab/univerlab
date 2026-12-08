@@ -1,6 +1,6 @@
 {
   "name": "univerlab-web",
-  "version": "1.33.0",
+  "version": "1.34.0",
   "description": "<h1 align=\"center\">UniverLab — landing</h1>",
   "scripts": {
     "dev": "astro dev",
