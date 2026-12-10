@@ -1,0 +1,88 @@
+---
+/**
+ * WhatsBubble — a small floating bubble that opens a WhatsApp chat with the
+ * lab's agent (the Banco de trabajo / Workbench agent, first-level support).
+ * Rendered once from BaseLayout, so it is on every page in both languages.
+ *
+ * Server-side only: the href is built with encodeURIComponent at build time,
+ * so this adds zero JavaScript weight (no script element, no chunk) and
+ * loads no third-party code and sets nothing — one plain <a> to wa.me.
+ *
+ * Props:
+ *   lang:     'en' | 'es' — picks the i18n label and prefill.
+ *   pageCode: short code for the page the visitor came from (e.g. 'home',
+ *             'canopy', 'letria/docs'), so the agent knows the context and
+ *             the funnel can count where each conversation started.
+ *   hidden:   when true the component renders '' — used on Workbench pages,
+ *             whose hero and sticky bar already own the WhatsApp call to
+ *             action and must not be duplicated.
+ */
+import { useTranslations } from '../i18n';
+
+interface Props {
+  lang: 'en' | 'es';
+  pageCode: string;
+  hidden?: boolean;
+}
+
+const { lang, pageCode, hidden = false } = Astro.props;
+const t = useTranslations(lang);
+const message = `${t.whatsappBubble.prefix} ${pageCode}`;
+const href = `https://wa.me/573053892323?text=${encodeURIComponent(message)}`;
+---
+{hidden ? '' : (
+  <>
+    <a
+      class="wa-bubble"
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={t.whatsappBubble.aria}
+      title={t.whatsappBubble.label}
+    >
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+        <path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.5L3 21l2-5.4A8.5 8.5 0 1 1 21 11.5z"></path>
+        <circle cx="8.5" cy="11.5" r="0.6" fill="currentColor" stroke="none"></circle>
+        <circle cx="12" cy="11.5" r="0.6" fill="currentColor" stroke="none"></circle>
+        <circle cx="15.5" cy="11.5" r="0.6" fill="currentColor" stroke="none"></circle>
+      </svg>
+    </a>
+    <style is:inline>
+      /* Rests in the bottom-right corner, just below where the GhostHint
+         slip sits (slip bottom edge: 70px), so the two never overlap; the
+         notch-aware insets keep it off the phone's home bar. z-index sits
+         below #cmd-palette (300) and the slips (320), so every overlay
+         paints over the bubble. Colors come from the theme tokens, so day,
+         night, parchment and slate all follow. */
+      .wa-bubble {
+        position: fixed;
+        right: max(16px, env(safe-area-inset-right, 0px));
+        bottom: max(14px, env(safe-area-inset-bottom, 0px));
+        z-index: 290;
+        width: 52px;
+        height: 52px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 50%;
+        background: var(--accent);
+        color: var(--bg);
+        border: 1px solid var(--line);
+        box-shadow: 0 6px 20px rgb(0 0 0 / 0.28);
+        text-decoration: none;
+      }
+      .wa-bubble:hover {
+        filter: brightness(1.08);
+      }
+      .wa-bubble:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      .wa-bubble svg {
+        width: 26px;
+        height: 26px;
+        display: block;
+      }
+    </style>
+  </>
+)}

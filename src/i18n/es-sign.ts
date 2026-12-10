@@ -46,6 +46,9 @@ export const sign = {
     mailSignedBody: 'Tu firma de "{title}" quedó registrada.\nSHA-256 del PDF firmado: {hash}\nAdjuntamos tu copia firmada.\n— UniverLab · https://univerlab.org',
     mailOwnerSignedSubject: 'Firmado: {title} — UniverLab',
     mailOwnerSignedBody: '{signer} firmó "{title}" el {when}.\nRevisa la solicitud en la consola: {consoleLink}\nDescarga el PDF sellado: {pdfLink}\n— UniverLab · https://univerlab.org',
+    mailReminderSubject: 'Recordatorio ({nth} de 2): firma tu documento: {title} — UniverLab',
+    mailReminderBody: 'Hola {name}:\n\nRecordatorio {nth} de 2: "{title}" sigue esperando tu firma.\nAbre este enlace para leer el documento y firmarlo: {link}\n\nSi tienes alguna duda, escríbenos al Banco de trabajo por WhatsApp y menciona este recordatorio de contrato: {whatsappLink}\n\nEl enlace vence a los 30 días y sirve una sola vez.\n— UniverLab · https://univerlab.org',
+    mailReminderWhatsapp: 'Hola Banco de trabajo, tengo una duda sobre un recordatorio de contrato: "{title}".',
     sealTitle: 'Firmas selladas',
     sealIssuer: 'Emisor',
     sealSigner: 'Firmante',
@@ -101,6 +104,8 @@ export const sign = {
     daysLeft: 'quedan {n} días',
     bookedSession: 'Sesión de contexto: {date}',
     bookedGuests: 'Invitados: {emails}',
+    thReminders: 'Recordatorios',
+    remindersNone: 'Ninguno',
     openVerify: 'Verificar',
     downloadOriginal: 'Original',
 };

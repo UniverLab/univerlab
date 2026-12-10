@@ -1,0 +1,24 @@
+name = "univerlab-sign-reminders"
+main = "src/index.ts"
+compatibility_date = "2025-01-01"
+workers_dev = true
+
+# The private signing-request sidecars, same bucket the Pages signing API
+# reads. The bucket itself is provisioned outside this repo; this name must
+# match it.
+[[r2_buckets]]
+binding = "SIGN_DOCS"
+bucket_name = "univerlab-sign"
+
+# The Resend key arrives as a secret (see deploy-sign-reminders.yml), never
+# as a var.
+[vars]
+SITE_ORIGIN = "https://univerlab.org"
+
+[triggers]
+crons = ["0 12 * * *"]
+
+# Domains/routes are managed in UniverLab/infra (Terraform).
+
+[observability]
+enabled = true

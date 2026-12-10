@@ -41,6 +41,9 @@ export const sign = {
     mailSignedBody: 'Your signature of "{title}" is recorded.\nSHA-256 of the signed PDF: {hash}\nYour signed copy is attached.\n— UniverLab · https://univerlab.org',
     mailOwnerSignedSubject: 'Signed: {title} — UniverLab',
     mailOwnerSignedBody: '{signer} signed "{title}" on {when}.\nReview the request in the owner console: {consoleLink}\nDownload the sealed PDF: {pdfLink}\n— UniverLab · https://univerlab.org',
+    mailReminderSubject: 'Reminder ({nth} of 2): sign your document: {title} — UniverLab',
+    mailReminderBody: 'Hello {name}:\n\nReminder {nth} of 2: "{title}" is still waiting for your signature.\nOpen this link to read the document and sign it: {link}\n\nIf you have any doubt, write to the Banco de trabajo on WhatsApp and mention this contract reminder: {whatsappLink}\n\nThe link expires after 30 days and works once.\n— UniverLab · https://univerlab.org',
+    mailReminderWhatsapp: 'Hello Banco de trabajo, I have a doubt about a contract reminder: "{title}".',
     sealTitle: 'Sealed signatures',
     sealIssuer: 'Issuer',
     sealSigner: 'Signer',
@@ -96,6 +99,8 @@ export const sign = {
     daysLeft: '{n} days left',
     bookedSession: 'Kickoff session: {date}',
     bookedGuests: 'Guests: {emails}',
+    thReminders: 'Reminders',
+    remindersNone: 'None',
     openVerify: 'Verify',
     downloadOriginal: 'Original',
 };

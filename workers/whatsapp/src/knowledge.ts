@@ -92,8 +92,9 @@ export function knowledge(lang: Lang, phone = '', foundingLeft?: number | null):
   );
   lines.push('## ' + (lang === 'es' ? 'Herramientas abiertas: documentación e issues' : 'Open tools: docs and issues'));
   for (const f of toolFacts(lang)) {
+    const install = f.install.length > 0 ? ' · ' + f.install.join(' · ') : '';
     lines.push(
-      '- ' + f.id + ': ' + f.name + ' — ' + f.what + ' · ' + f.platforms + ' · ' + f.install.join(' · ') + ' · docs ' + f.docs + ' · install ' + f.installPage + ' · issues ' + f.issues
+      '- ' + f.id + ': ' + f.name + ' — ' + f.what + ' · ' + f.platforms + install + ' · docs ' + f.docs + ' · ' + (f.install.length > 0 ? 'install ' + f.installPage : 'app ' + f.installPage) + ' · issues ' + f.issues
     );
   }
   lines.push('## ' + (lang === 'es' ? 'Contacto' : 'Contact'));

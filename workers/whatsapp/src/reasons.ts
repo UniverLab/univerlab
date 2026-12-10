@@ -51,7 +51,9 @@ export const REASONS: Reason[] = [
   'audit-delivery',
 ];
 
-/** Reasons that open a fixed-question capture and end in an operator note. */
+/** Reasons that open a fixed-question capture and end in an operator note.
+ *  `open-source-bug` is not a classifier reason: the open-source case starts
+ *  it directly when a named tool is reported broken. */
 export type CaptureReason =
   | 'support'
   | 'audit-fixes'
@@ -63,7 +65,8 @@ export type CaptureReason =
   | 'human'
   | 'collab'
   | 'audit-delivery'
-  | 'payment';
+  | 'payment'
+  | 'open-source-bug';
 
 export const CAPTURE_REASONS: CaptureReason[] = [
   'support',
@@ -77,6 +80,7 @@ export const CAPTURE_REASONS: CaptureReason[] = [
   'collab',
   'audit-delivery',
   'payment',
+  'open-source-bug',
 ];
 
 export function isCaptureReason(r: string): r is CaptureReason {

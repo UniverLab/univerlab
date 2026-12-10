@@ -98,6 +98,8 @@ const bookingApi = import.meta.env.PUBLIC_BOOKING_API || 'https://booking.univer
       data-analytics-summary={a.analyticsSummary}
       data-analytics-funnel-title={a.analyticsFunnelTitle}
       data-analytics-installs-title={a.analyticsInstallsTitle}
+      data-analytics-wa-title={a.analyticsWaTitle}
+      data-analytics-wa-handoff={a.analyticsWaHandoff}
       data-th-event={a.thEvent}
       data-th-source={a.thSource}
       data-th-medium={a.thMedium}
@@ -107,6 +109,9 @@ const bookingApi = import.meta.env.PUBLIC_BOOKING_API || 'https://booking.univer
       data-th-count={a.thCount}
       data-th-page={a.thPage}
       data-th-status={a.thStatus}
+      data-th-day={a.thDay}
+      data-th-stage={a.thStage}
+      data-th-origin={a.thOrigin}
       data-analytics-filter-real={a.analyticsFilterReal}
       data-analytics-filter-probes={a.analyticsFilterProbes}
       data-analytics-filter-all={a.analyticsFilterAll}
@@ -139,6 +144,13 @@ const bookingApi = import.meta.env.PUBLIC_BOOKING_API || 'https://booking.univer
           <tr><th>{a.thTool}</th><th>{a.thClient}</th><th>{a.thStatus}</th><th>{a.thCount}</th></tr>
         </thead>
         <tbody id="admin-analytics-installs"></tbody>
+      </table>
+      <h3>{a.analyticsWaTitle}</h3>
+      <table class="sign-table admin-table" id="admin-analytics-wa-table" hidden>
+        <thead>
+          <tr><th>{a.thDay}</th><th>{a.thStage}</th><th>{a.thOrigin}</th><th>{a.thCount}</th></tr>
+        </thead>
+        <tbody id="admin-analytics-wa"></tbody>
       </table>
     </section>
 
@@ -276,6 +288,8 @@ const bookingApi = import.meta.env.PUBLIC_BOOKING_API || 'https://booking.univer
         analyticsSummary: an?.dataset['analyticsSummary'] ?? '',
         analyticsFunnelTitle: an?.dataset['analyticsFunnelTitle'] ?? '',
         analyticsInstallsTitle: an?.dataset['analyticsInstallsTitle'] ?? '',
+        analyticsWaTitle: an?.dataset['analyticsWaTitle'] ?? '',
+        analyticsWaHandoff: an?.dataset['analyticsWaHandoff'] ?? '',
         thEvent: an?.dataset['thEvent'] ?? '',
         thSource: an?.dataset['thSource'] ?? '',
         thMedium: an?.dataset['thMedium'] ?? '',
@@ -285,6 +299,9 @@ const bookingApi = import.meta.env.PUBLIC_BOOKING_API || 'https://booking.univer
         thCount: an?.dataset['thCount'] ?? '',
         thPage: an?.dataset['thPage'] ?? '',
         thStatus: an?.dataset['thStatus'] ?? '',
+        thDay: an?.dataset['thDay'] ?? '',
+        thStage: an?.dataset['thStage'] ?? '',
+        thOrigin: an?.dataset['thOrigin'] ?? '',
         analyticsFilterReal: an?.dataset['analyticsFilterReal'] ?? '',
         analyticsFilterProbes: an?.dataset['analyticsFilterProbes'] ?? '',
         analyticsFilterAll: an?.dataset['analyticsFilterAll'] ?? '',

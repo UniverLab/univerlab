@@ -4,6 +4,7 @@ import Footer from '../components/Footer.astro';
 import EssenceTokens from '../components/EssenceTokens.astro';
 import LiveBackground from '../components/LiveBackground.astro';
 import GhostHint from '../components/GhostHint.astro';
+import WhatsBubble from '../components/WhatsBubble.astro';
 import type { ExperimentId } from '../lib/experiments';
 import { buildSiteAbout } from '../lib/site-about';
 import { WEBMCP_ORIGIN_TRIAL_TOKEN } from '../lib/origin-trial';
@@ -111,6 +112,11 @@ const showAlts = !isDocs && hasCounterpart(path, other);
 // roadmap, the 404) answer false — sending them to their /es spelling is a
 // round trip with that path's _redirects rule, a loop that never lands.
 const autoLang = hasCounterpart(path, other);
+// Floating WhatsApp bubble: names the page the visitor came from (home for
+// /, full slug like letria/docs elsewhere) and stays off Workbench pages,
+// whose hero and sticky bar already own the WhatsApp call to action.
+const pageCode = path.replace(/^\/es(?=\/|$)/, '').replace(/^\/|\/$/g, '') || 'home';
+const hideBubble = /^\/(es\/)?workbench(\/|$)/.test(path);
 
 const orgJsonLd = organizationNode(site, t.meta.description);
 
@@ -472,6 +478,7 @@ function calc(){var n=nat(),h=n.h,sr=n.sr,ss=n.ss,day=n.day,pal;if(day){var w=0,
       <slot />
     </main>
     <Footer expId={expId} />
+    <WhatsBubble lang={lang} pageCode={pageCode} hidden={hideBubble} />
     {ghostHints && (
       <GhostHint hints={[
         { id: 'cmd-palette', msg: t.hints.palette, first: true },

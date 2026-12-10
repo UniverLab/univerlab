@@ -24,6 +24,13 @@ class_name = "Operator"
 binding = "BOOKING"
 service = "univerlab-booking"
 
+# Cookieless WhatsApp funnel counting: aggregate-only data points (no message
+# text, no phone numbers) in the same `univerlab_funnel` dataset the control
+# room already reads. Direct binding, never POST /api/event: no PII on wire.
+[[analytics_engine_datasets]]
+binding = "WA_FUNNEL"
+dataset = "univerlab_funnel"
+
 # SQLite-backed is required on the Workers Free plan.
 [[migrations]]
 tag = "v1"

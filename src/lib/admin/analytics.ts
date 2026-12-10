@@ -59,6 +59,17 @@ export interface InstallRow {
   count: number;
 }
 
+/** One aggregate WhatsApp funnel row: per day and per origin, the stage
+ *  each counted conversation reached. Handoffs are separate rows under the
+ *  `wa_handoff` event — never one of the six booking stages. */
+export interface WaRow {
+  day: string;
+  event: string;
+  stage: string;
+  origin: string;
+  count: number;
+}
+
 /** Coarse client class for the installs table: installer CLIs together,
  *  browsers together, everything else together. */
 export function coarseClientClass(raw: string): 'installer' | 'browser' | 'other' {
@@ -90,6 +101,20 @@ export function buildInstallsQuery(days: AnalyticsWindow): string {
     `SELECT blob1 AS tool, blob3 AS client_class, blob6 AS outcome, SUM(_sample_interval) AS count FROM univerlab_installs ` +
     `WHERE timestamp > NOW() - INTERVAL '${days}' DAY ` +
     `GROUP BY blob1, blob3, blob6 ORDER BY count DESC`
+  );
+}
+
+/** Read-only aggregate over the WhatsApp funnel points in `univerlab_funnel`:
+ *  per day and per origin, how many conversations reached each booking stage.
+ *  Blob1 carries the event, blob2 the stage, blob3 the origin; the `wa_%`
+ *  filter keeps the site funnel rows out. `days` is allowlisted by
+ *  parseAnalyticsWindow, so interpolation is safe. */
+export function buildWaFunnelQuery(days: AnalyticsWindow): string {
+  return (
+    `SELECT toDate(timestamp) AS day, blob1 AS event, blob2 AS stage, blob3 AS origin, ` +
+    `SUM(_sample_interval) AS count FROM univerlab_funnel ` +
+    `WHERE timestamp > NOW() - INTERVAL '${days}' DAY AND blob1 LIKE 'wa_%' ` +
+    `GROUP BY day, event, stage, origin ORDER BY day, count DESC`
   );
 }
 
@@ -152,6 +177,16 @@ function installRows(data: Record<string, unknown>[]): InstallRow[] {
   }));
 }
 
+function waRows(data: Record<string, unknown>[]): WaRow[] {
+  return data.map((r) => ({
+    day: String(r['day'] ?? ''),
+    event: str(r['event']),
+    stage: str(r['stage']),
+    origin: str(r['origin']),
+    count: num(r['count']),
+  }));
+}
+
 /** GET /api/admin-analytics?window=7|30|90: owner-only aggregate counts.
  *  Missing credentials answer an explicit `unconfigured` state (never
  *  zeros); a failed SQL call serves stale cache when there is one, and
@@ -188,18 +223,21 @@ export async function handleAdminAnalytics(
   const fetchImpl = deps.fetchImpl ?? fetch;
   let funnel: FunnelRow[];
   let installs: InstallRow[];
+  let wa: WaRow[];
   try {
-    const [funnelData, installsData] = await Promise.all([
+    const [funnelData, installsData, waData] = await Promise.all([
       fetchSql(accountId, apiToken, buildFunnelQuery(window), fetchImpl),
       fetchSql(accountId, apiToken, buildInstallsQuery(window), fetchImpl),
+      fetchSql(accountId, apiToken, buildWaFunnelQuery(window), fetchImpl),
     ]);
     funnel = funnelRows(funnelData);
     installs = installRows(installsData);
+    wa = waRows(waData);
   } catch {
     return json({ ok: false, error: 'unavailable', window }, 502);
   }
 
-  const res = json({ ok: true, window, funnel, installs });
+  const res = json({ ok: true, window, funnel, installs, wa });
   if (cache) {
     const cached = new Response(await res.clone().text(), {
       status: 200,

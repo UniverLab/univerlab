@@ -42,6 +42,16 @@ export interface SigningRequest {
   /** Guest emails invited to the booked session, once the signer books it.
    *  Old sidecars predate it and read as null: no guests were recorded. */
   bookingGuests: string[] | null;
+  /** ISO time the owner last re-sent the invitation by hand (sign-resend).
+   *  A reminder goes out only when this is absent or older than 7 days.
+   *  Old sidecars predate it and read as null: no manual resend recorded. */
+  lastManualResendAt: string | null;
+  /** ISO time the first automatic reminder (7 days pending) went out, once
+   *  sent. Old sidecars predate it and read as null: no reminder recorded. */
+  reminder1At: string | null;
+  /** ISO time the second automatic reminder (14 days pending) went out, once
+   *  sent. Old sidecars predate it and read as null: no reminder recorded. */
+  reminder2At: string | null;
   status: 'pending' | 'signed' | 'expired' | 'revoked';
   /** ISO time the signature was completed, once signed. */
   signedAt: string | null;
