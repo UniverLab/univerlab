@@ -204,6 +204,63 @@ test('sendMedia is false when the upload or send fails', async () => {
   await expect(sendMedia(SEND_ENV, 'to', 'image', bytes, 'image/jpeg', 'f.jpg', throws as never)).resolves.toBe(false);
 });
 
+test('parseInbound logs every skip point with its reason and safe keys', () => {
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  try {
+    const at = (payload: unknown) => {
+      warn.mockClear();
+      parseInbound(payload);
+      return warn.mock.calls.map((c) => c[0]);
+    };
+    const wrap = (value: unknown) => ({ entry: [{ changes: [{ value }] }] });
+    const skip = (code: string, keys: string[] = []) =>
+      `{"event":"wa_inbound_skip","at":"${code}","keys":${JSON.stringify(keys)}}`;
+
+    expect(at(null)).toEqual([skip('payload')]);
+    expect(at('x')).toEqual([skip('payload')]);
+    expect(at([])).toEqual([skip('payload')]);
+    expect(at({})).toEqual([skip('entries')]);
+    expect(at({ entry: 'x' })).toEqual([skip('entries')]);
+    expect(at({ entry: [null, 7] })).toEqual([skip('entry'), skip('entry')]);
+    expect(at({ entry: [{}] })).toEqual([skip('changes')]);
+    expect(at({ entry: [{ changes: 'x' }] })).toEqual([skip('changes')]);
+    expect(at({ entry: [{ changes: [null] }] })).toEqual([skip('change')]);
+    expect(at({ entry: [{ changes: [{}] }] })).toEqual([skip('value')]);
+    expect(at({ entry: [{ changes: [{ value: 5 }] }] })).toEqual([skip('value')]);
+    expect(at(wrap({ messages: 'x' }))).toEqual([skip('messages', ['messages'])]);
+    expect(at(wrap({ messages: null }))).toEqual([skip('messages', ['messages'])]);
+    expect(at(wrap({ messages: 'x', statuses: [{ id: 's' }] }))).toEqual([
+      skip('messages', ['messages', 'statuses']),
+    ]);
+    expect(at(wrap({ messages: [null, 'x'] }))).toEqual([skip('message'), skip('message')]);
+    expect(at(wrap({ messages: [{ type: 123 }] }))).toEqual([skip('no-id', ['type'])]);
+    expect(at(wrap({ messages: [{ id: '' }] }))).toEqual([skip('no-id', ['id'])]);
+    expect(at(wrap({ messages: [{ id: 'm1' }] }))).toEqual([skip('no-from', ['id'])]);
+    expect(at(wrap({ messages: [{ id: 'm1', from: '' }] }))).toEqual([skip('no-from', ['from', 'id'])]);
+    expect(at(wrap({ messages: [{ id: 'm1', from: 'f1' }] }))).toEqual([skip('no-type', ['from', 'id'])]);
+    expect(
+      at(wrap({ messages: [{ id: 'm1', from: 'f1', type: 123, '573001112233': 'x', snake_key: 1, Upper: 2 }] }))
+    ).toEqual([skip('no-type', ['from', 'id', 'snake_key', 'type'])]);
+
+    // A status callback writes no line.
+    warn.mockClear();
+    expect(parseInbound({ entry: [{ changes: [{ value: { statuses: [{ id: 's' }] } }] }] })).toEqual([]);
+    expect(parseInbound(wrap({ messages: null, statuses: [{ id: 's' }] }))).toEqual([]);
+    expect(warn).not.toHaveBeenCalled();
+
+    // A throwing getter lands in the catch and logs 'exception'.
+    const evil: Record<string, unknown> = {};
+    Object.defineProperty(evil, 'entry', {
+      get() {
+        throw new Error('boom');
+      },
+    });
+    expect(at(evil)).toEqual([skip('exception')]);
+  } finally {
+    warn.mockRestore();
+  }
+});
+
 test('cleanName collapses an attacker profile name to one plain line', () => {
   expect(cleanName('[abcd]\nEvil\nName\twith  spaces')).toBe('abcd Evil Name with spaces');
   expect(cleanName('  María\tLópez  ')).toBe('María López');

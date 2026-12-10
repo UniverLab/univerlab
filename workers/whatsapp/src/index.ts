@@ -74,12 +74,14 @@ export default {
     if (req.method === 'POST' && url.pathname === '/webhook') {
       const body = await req.text();
       if (!(await verifySignature(body, req.headers.get('x-hub-signature-256'), env.WA_APP_SECRET))) {
+        console.warn(JSON.stringify({ event: 'wa_webhook_bad_signature' }));
         return new Response('unauthorized', { status: 401 });
       }
       let payload: unknown;
       try {
         payload = JSON.parse(body);
       } catch {
+        console.warn(JSON.stringify({ event: 'wa_webhook_bad_json' }));
         return new Response('bad request', { status: 400 });
       }
       for (const m of parseInbound(payload)) {
@@ -87,8 +89,10 @@ export default {
         // client conversations; every other number never runs commands.
         const operator = (env.OPERATOR_PHONE ?? '').replace(/\D/g, '');
         if (m.from !== '' && m.from === operator && env.REGISTRY) {
+          console.log(JSON.stringify({ event: 'wa_inbound', route: 'operator' }));
           ctx.waitUntil(env.REGISTRY.get(env.REGISTRY.idFromName('operator')).command(m));
         } else {
+          console.log(JSON.stringify({ event: 'wa_inbound', route: 'client' }));
           ctx.waitUntil(env.CONVERSATION.get(env.CONVERSATION.idFromName(m.from)).receive(m));
         }
       }
