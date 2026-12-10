@@ -3,7 +3,15 @@ import { en } from '../../../src/i18n/en';
 import { es } from '../../../src/i18n/es';
 import { checkReply } from '../src/replycheck';
 import { TOOL_KNOWLEDGE } from '../src/tool-knowledge.generated';
-import { findTool, isBugReport, pageAnswer, toolAnswer, toolFacts } from '../src/tools';
+import { findTool, isBugReport, namedTool, pageAnswer, toolAnswer, toolFacts } from '../src/tools';
+
+test('namedTool matches whole-word ids, names and commands only', () => {
+  expect(namedTool('Estoy probando la herramienta de facet', 'es')?.id).toBe('facetmedia');
+  expect(namedTool('FacetMedia', 'en')?.id).toBe('facetmedia');
+  expect(namedTool('building a house', 'en')).toBeUndefined();
+  expect(namedTool('agents of shield', 'en')).toBeUndefined();
+  expect(namedTool('¿quién ganó el partido?', 'es')).toBeUndefined();
+});
 
 test('a Mac question about facetmedia answers with its limits and install command', () => {
   const esFact = findTool('facetmedia no me funciona en Mac', 'es');

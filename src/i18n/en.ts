@@ -1092,7 +1092,7 @@ export const en = {
     fixed: {
       complaintAck: 'What you tell me is read by a person at the lab, who replies to you here.',
       vendor: 'Thanks for writing, but we do not take sales pitches through this channel.',
-      offTopic: 'I can only help with UniverLab and the Workbench: tell me what you need there.',
+      offTopic: 'I can only help with UniverLab, the Workbench and the lab\'s open-source tools: tell me what you need there.',
       noBooking: 'I see no booking or hold under your name. If you like, we can book one: tell me what you would like to cover.',
       howToPay: 'You can pay by Bre-B in Colombia or by PayPal from abroad. The slot is yours once the payment is checked: send me the receipt here.',
       greeting: 'Hi! Tell me how I can help: I can explain what UniverLab does, what the Workbench includes, or book you a free first call. Send /new to start fresh.',

@@ -1086,7 +1086,7 @@ export const es: Dict = {
     fixed: {
       complaintAck: 'Lo que me cuentas lo lee una persona del laboratorio y te responde por aquí.',
       vendor: 'Gracias por escribir, pero no recibimos propuestas de venta por este medio.',
-      offTopic: 'Solo puedo ayudarte con UniverLab y el Banco de trabajo: cuéntame en qué te ayudo con eso.',
+      offTopic: 'Solo puedo ayudarte con UniverLab, el Banco de trabajo y las herramientas abiertas del lab: cuéntame en qué te ayudo con eso.',
       noBooking: 'No veo ninguna reserva ni apartado a tu nombre. Si quieres, agendamos: cuéntame qué te gustaría tratar.',
       howToPay: 'Puedes pagar por Bre-B en Colombia o por PayPal desde afuera. El espacio queda tuyo al verificar el pago: mándame el comprobante por aquí.',
       greeting: '¡Hola! Cuéntame en qué te puedo ayudar: te explico qué hace UniverLab, qué incluye el Banco de trabajo o te agendo una primera llamada gratis. Envía /new para empezar de nuevo.',

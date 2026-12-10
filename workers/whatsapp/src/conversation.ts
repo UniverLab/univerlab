@@ -19,7 +19,7 @@ import { cleanName, markRead, sendText, type Inbound } from './meta';
 import { forwardUnread, isProofMedia, proofConfig, readProof } from './proof';
 import { transcribe, voiceConfig, VOICE_HANDOFF } from './audio';
 import { answer, FALLBACK, modelConfig, type Turn } from './brain';
-import { findTool, isBugReport, isWhereQuestion, pageAnswer, toolAnswer } from './tools';
+import { findTool, isBugReport, isWhereQuestion, namedTool, pageAnswer, toolAnswer } from './tools';
 import { readFoundingLeft } from '../../../src/lib/founding-spots.ts';
 import {
   burstLimit,
@@ -2107,6 +2107,9 @@ export class Conversation extends DurableObject<Env> {
         }
       );
       recordWa(this.env, 'wa_reason_classified', this.state('waOrigin'));
+      // A message naming a lab tool is never off-topic: a name-only check
+      // backs the model up so a tool question is answered, not refused.
+      const routed = reason === 'off-topic' && namedTool(joined, lang) ? 'open-source' : reason;
       const startIntake = async (service: IntakeState['service']): Promise<void> => {
         const ask = INTAKE_ASK[lang];
         await this.sendClient(m.from, ask, m.timestamp, 'a-' + m.id, lang);
@@ -2126,7 +2129,7 @@ export class Conversation extends DurableObject<Env> {
         };
         this.state('intake', JSON.stringify(st));
       };
-      switch (routeOf(reason)) {
+      switch (routeOf(routed)) {
         case 'question': {
           const history = this.historyTurns();
           const foundingLeft = await readFoundingLeft(this.env.SITE_STATE);
