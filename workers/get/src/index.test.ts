@@ -52,6 +52,24 @@ describe('get worker scanner probe filter', () => {
     expect(res.headers.get('location')).toContain('install.ps1');
   });
 
+  it('letria installs from the UniverLab/letria repo', () => {
+    const env = makeEnv();
+    const res = fetchPath('/letria', env);
+    expect(res.status).toBe(302);
+    expect(res.headers.get('location')).toBe(
+      'https://raw.githubusercontent.com/UniverLab/letria/main/scripts/install.sh',
+    );
+  });
+
+  it('texforge stays working as an alias of the letria repo', () => {
+    const env = makeEnv();
+    const res = fetchPath('/texforge', env);
+    expect(res.status).toBe(302);
+    expect(res.headers.get('location')).toBe(
+      'https://raw.githubusercontent.com/UniverLab/letria/main/scripts/install.sh',
+    );
+  });
+
   it.each(['/', '/index.html'])('%s redirects to experiments and records root', (path) => {
     const env = makeEnv();
     const res = fetchPath(path, env);

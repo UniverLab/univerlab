@@ -25,7 +25,7 @@ afterAll(() => {
   process.env = originalEnv;
 });
 
-const REPO_URL = 'https://github.com/UniverLab/texforge';
+const REPO_URL = 'https://github.com/UniverLab/letria';
 
 describe('releases.ts', () => {
   it('success: fetches /releases/latest, no auth header without a token', async () => {
@@ -36,7 +36,7 @@ describe('releases.ts', () => {
       json: async () => ({
         tag_name: 'v0.9.0',
         published_at: '2026-09-20T10:00:00Z',
-        html_url: 'https://github.com/UniverLab/texforge/releases/tag/v0.9.0',
+        html_url: 'https://github.com/UniverLab/letria/releases/tag/v0.9.0',
         draft: false,
         prerelease: false,
       }),
@@ -45,10 +45,10 @@ describe('releases.ts', () => {
     expect(info).toEqual({
       version: 'v0.9.0',
       publishedAt: '2026-09-20T10:00:00Z',
-      url: 'https://github.com/UniverLab/texforge/releases/tag/v0.9.0',
+      url: 'https://github.com/UniverLab/letria/releases/tag/v0.9.0',
     });
     expect(mockFetch).toHaveBeenCalledTimes(1);
-    expect(mockFetch.mock.calls[0][0]).toBe('https://api.github.com/repos/UniverLab/texforge/releases/latest');
+    expect(mockFetch.mock.calls[0][0]).toBe('https://api.github.com/repos/UniverLab/letria/releases/latest');
     expect(mockFetch.mock.calls[0][1].headers.Accept).toBe('application/vnd.github+json');
     expect(mockFetch.mock.calls[0][1].headers.Authorization).toBeUndefined();
     expect(warnSpy).not.toHaveBeenCalled();
@@ -63,7 +63,7 @@ describe('releases.ts', () => {
       json: async () => ({
         tag_name: 'v0.9.0',
         published_at: '2026-09-20T10:00:00Z',
-        html_url: 'https://github.com/UniverLab/texforge/releases/tag/v0.9.0',
+        html_url: 'https://github.com/UniverLab/letria/releases/tag/v0.9.0',
         draft: false,
         prerelease: false,
       }),

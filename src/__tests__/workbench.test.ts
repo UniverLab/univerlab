@@ -240,8 +240,8 @@ describe('workbench', () => {
   });
 
   it('the proof section links the four experiments with their taglines', () => {
-    expect(en.workbench.proof.items).toEqual(['canopy', 'facetmedia', 'gitkit', 'texforge']);
-    expect(es.workbench.proof.items).toEqual(['canopy', 'facetmedia', 'gitkit', 'texforge']);
+    expect(en.workbench.proof.items).toEqual(['canopy', 'facetmedia', 'gitkit', 'letria']);
+    expect(es.workbench.proof.items).toEqual(['canopy', 'facetmedia', 'gitkit', 'letria']);
     for (const id of en.workbench.proof.items) {
       expect(byId(id).name.length).toBeGreaterThan(0);
       for (const dict of [en, es]) {

@@ -21,7 +21,8 @@ const REF = 'main';
 
 const TOOLS: Record<string, { repo: string; win: boolean }> = {
   canopy: { repo: 'harness-canopy', win: false }, // sh only
-  texforge: { repo: 'texforge', win: true },
+  letria: { repo: 'letria', win: true },
+  texforge: { repo: 'letria', win: true }, // alias: every letria release still publishes texforge-v* archives
   gitkit: { repo: 'gitkit', win: true },
   ghscaff: { repo: 'ghscaff', win: true },
 

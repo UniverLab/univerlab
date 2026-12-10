@@ -87,10 +87,10 @@ describe('home: no dotted background anywhere', () => {
       'newspaper/index.html',
       'es/newspaper/index.html',
       'canopy/index.html',
-      'es/texforge/index.html',
+      'es/letria/index.html',
       'canopy/docs/index.html',
       'gitkit/docs/cli-reference/index.html',
-      'texforge/docs/quickstart/index.html',
+      'letria/docs/quickstart/index.html',
       'ghscaff/docs/index.html',
       'demostage/docs/index.html',
     ];

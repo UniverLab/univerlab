@@ -11,9 +11,9 @@ import { resolve } from 'node:path';
 
 describe('parseGitHubUrl', () => {
   it('should extract owner and repo from a valid repository URL', () => {
-    expect(parseGitHubUrl('https://github.com/UniverLab/texforge')).toEqual({
+    expect(parseGitHubUrl('https://github.com/UniverLab/letria')).toEqual({
       owner: 'UniverLab',
-      repo: 'texforge',
+      repo: 'letria',
     });
   });
 
@@ -22,11 +22,11 @@ describe('parseGitHubUrl', () => {
   });
 
   it('should return null for a URL with extra path segments', () => {
-    expect(parseGitHubUrl('https://github.com/UniverLab/texforge/issues')).toBeNull();
+    expect(parseGitHubUrl('https://github.com/UniverLab/letria/issues')).toBeNull();
   });
 
   it('should return null for a non-GitHub URL', () => {
-    expect(parseGitHubUrl('https://gitlab.com/UniverLab/texforge')).toBeNull();
+    expect(parseGitHubUrl('https://gitlab.com/UniverLab/letria')).toBeNull();
   });
 
   it('should return null for an empty string', () => {
@@ -74,14 +74,14 @@ describe('compareDescriptions', () => {
 describe('getTagline', () => {
   const enDict = {
     experiments: {
-      texforge: { tagline: 'A unified LaTeX workspace' },
+      letria: { tagline: 'A unified LaTeX workspace' },
       quorum: { tagline: 'A self-governing agent runtime' },
       empty: {} as { tagline?: string },
     },
   };
 
   it('should return the tagline for a known experiment', () => {
-    expect(getTagline(enDict, 'texforge')).toBe('A unified LaTeX workspace');
+    expect(getTagline(enDict, 'letria')).toBe('A unified LaTeX workspace');
   });
 
   it('should return undefined for an experiment with no tagline', () => {

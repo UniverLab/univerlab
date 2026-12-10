@@ -24,7 +24,7 @@ import type { Entry } from '../lib/lab-feed';
 
 const entries: Entry[] = [
   { id: 'e1', date: '2026-10-06T01:09:26.735Z', title: 'Newest', body: 'First.\n\nSecond.', type: 'launch', topic: 'canopy', link: null, roadmap_id: 'r1' },
-  { id: 'e2', date: '2026-10-05T10:00:00.000Z', title: 'Notes on TexForge', body: 'Body two.', type: 'note', topic: 'texforge', link: 'https://example.com/o' },
+  { id: 'e2', date: '2026-10-05T10:00:00.000Z', title: 'Notes on TexForge', body: 'Body two.', type: 'note', topic: 'letria', link: 'https://example.com/o' },
   { id: 'e3', date: '2026-10-04T10:00:00.000Z', title: 'Mystery topic', body: 'Body three.', type: 'deploy', topic: 'unknown-thing', link: null },
   { id: 'e4', date: '2026-10-03T10:00:00.000Z', title: 'General note', body: 'Body four.', type: 'note', topic: null, link: null },
   { id: 'e5', date: '2026-10-02T10:00:00.000Z', title: 'Bugfix', body: 'Body five.', type: 'bugfix', topic: 'canopy', link: null },
@@ -104,7 +104,7 @@ describe('lab page (newspaper pages 2 and 3)', () => {
         title: i === 10 ? 'Cut note' : `Note ${i}`,
         body: i === 10 ? 'First.\n\nSecond.' : 'Body.',
         type: 'note',
-        topic: 'texforge',
+        topic: 'letria',
         link: i === 10 ? 'https://example.com/o' : null,
       }) as Entry),
     ];
@@ -269,7 +269,7 @@ describe('lab page (newspaper pages 2 and 3)', () => {
     expect(displayArt('general')).toBe('/bench/postcards/status-day-800.webp');
     expect(displayArt('unknown-thing')).toBe('/bench/postcards/status-day-800.webp');
     expect(displayArtSize('canopy')).toEqual({ width: 611, height: 900 });
-    expect(displayArtSize('texforge')).toEqual({ width: 842, height: 900 });
+    expect(displayArtSize('letria')).toEqual({ width: 842, height: 900 });
     expect(displayArtSize('general')).toEqual({ width: 800, height: 450 });
     const html = labPageHtml(entries, 'en');
     // The newest release belongs to canopy: its display notice carries the plate,
@@ -651,6 +651,10 @@ describe('finalEntryHref', () => {
 
   it('resolves the retired status address to its redirect target', () => {
     expect(finalEntryHref('https://univerlab.org/status')).toBe('https://univerlab.org/newspaper/#lab');
+  });
+
+  it('resolves the retired texforge address to letria', () => {
+    expect(finalEntryHref('https://univerlab.org/texforge/')).toBe('https://univerlab.org/letria/');
   });
 
   it('advertises the final URL on the entry link', () => {

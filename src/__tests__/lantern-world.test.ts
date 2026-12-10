@@ -5,7 +5,7 @@
  * window listener or kept its canvas would fail here.
  */
 import { mount } from '../scripts/fondos/gitkit';
-import { mount as mountReduced } from '../scripts/fondos/texforge';
+import { mount as mountReduced } from '../scripts/fondos/letria';
 
 const rect = (w = 100, h = 80) =>
   ({
@@ -66,7 +66,7 @@ describe('lantern world unmount', () => {
     document.body.appendChild(host);
     host.getBoundingClientRect = () => rect();
 
-    const fondo = mountReduced(host, { night: false, reduced: true, base: '/bench/fondos/texforge/' });
+    const fondo = mountReduced(host, { night: false, reduced: true, base: '/bench/fondos/letria/' });
     // The still engraving is in the host …
     expect(host.childNodes.length).toBeGreaterThan(0);
 

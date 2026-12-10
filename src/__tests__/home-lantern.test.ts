@@ -298,7 +298,7 @@ describe('Home — the bench', () => {
 
   it('describes the projected machine once, in the page language', () => {
     expect(LAB_LANTERN).toContain('alt={e.machineAlt}');
-    for (const id of ['canopy', 'texforge', 'gitkit', 'ghscaff', 'demostage', 'astro-denoise', 'quorum', 'facetmedia'] as const) {
+    for (const id of ['canopy', 'letria', 'gitkit', 'ghscaff', 'demostage', 'astro-denoise', 'quorum', 'facetmedia'] as const) {
       expect(en.experiments[id].machineAlt).toBeTruthy();
       expect(es.experiments[id].machineAlt).toBeTruthy();
       expect(en.experiments[id].machineAlt).not.toBe(es.experiments[id].machineAlt);
@@ -390,7 +390,7 @@ describe('Home — separators', () => {
 
 describe('Home — Plate I world mode', () => {
   it('shares one lazy fondo map between the experiment pages and the lantern', () => {
-    for (const id of ['texforge', 'canopy', 'gitkit', 'ghscaff', 'demostage', 'astro-denoise', 'quorum']) {
+    for (const id of ['letria', 'canopy', 'gitkit', 'ghscaff', 'demostage', 'astro-denoise', 'quorum']) {
       expect(FONDOS_INDEX).toContain(id);
       expect(FONDOS_INDEX).toMatch(
         new RegExp(`['"]?${id.replace(/-/g, '-')}['"]?:\\s*\\(\\)\\s*=>\\s*import\\(`),
@@ -510,13 +510,13 @@ describe('Home — Plate I world mode', () => {
   });
 
   it('adds one world hint per experiment to both dictionaries', () => {
-    for (const id of ['texforge', 'canopy', 'gitkit', 'ghscaff', 'demostage', 'astro-denoise', 'quorum'] as const) {
+    for (const id of ['letria', 'canopy', 'gitkit', 'ghscaff', 'demostage', 'astro-denoise', 'quorum'] as const) {
       expect(en.home.lantern.worldHint[id]).toBeTruthy();
       expect(es.home.lantern.worldHint[id]).toBeTruthy();
       expect(en.home.lantern.worldHint[id]).not.toBe(es.home.lantern.worldHint[id]);
     }
-    expect(en.home.lantern.worldHint.texforge).toContain('ink roller');
-    expect(es.home.lantern.worldHint.texforge).toContain('rodillo');
+    expect(en.home.lantern.worldHint.letria).toContain('ink roller');
+    expect(es.home.lantern.worldHint.letria).toContain('rodillo');
   });
 });
 

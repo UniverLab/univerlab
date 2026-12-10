@@ -19,7 +19,7 @@ const entry = (over: Partial<Entry>): Entry => ({
 
 const mixed: Entry[] = [
   entry({ id: 'l1', type: 'launch', topic: 'canopy', title: 'Launch one' }),
-  entry({ id: 'l2', type: 'launch', topic: 'texforge', title: 'Launch two' }),
+  entry({ id: 'l2', type: 'launch', topic: 'letria', title: 'Launch two' }),
   ...Array.from({ length: 10 }, (_, i) => entry({
     id: `g${i}`,
     date: new Date(Date.UTC(2026, 9, 4) - i * 86400000).toISOString(),

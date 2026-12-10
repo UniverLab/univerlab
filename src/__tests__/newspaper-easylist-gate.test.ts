@@ -51,7 +51,7 @@ const RULE_QUOTED = new Set(RULES.flatMap(quotedOf));
 const entries: Entry[] = [
   { id: 'n1', date: '2026-11-10T12:00:00.000Z', title: 'FacetMedia launches', body: 'The launch. Second sentence.', type: 'launch', topic: 'facetmedia', link: null },
   { id: 'n2', date: '2026-11-09T12:00:00.000Z', title: 'Canopy notes', body: 'Body two.', type: 'note', topic: 'canopy', link: null },
-  { id: 'n3', date: '2026-11-08T12:00:00.000Z', title: 'Deployed fix', body: 'Body three.', type: 'deploy', topic: 'texforge', link: null },
+  { id: 'n3', date: '2026-11-08T12:00:00.000Z', title: 'Deployed fix', body: 'Body three.', type: 'deploy', topic: 'letria', link: null },
   { id: 'n4', date: '2026-11-07T12:00:00.000Z', title: 'General note', body: 'Body four.', type: 'note', topic: null, link: null },
   { id: 'n5', date: '2026-11-06T12:00:00.000Z', title: 'Bugfix', body: 'Body five.', type: 'bugfix', topic: 'gitkit', link: null },
   { id: 'n6', date: '2026-11-05T12:00:00.000Z', title: 'Old launch', body: 'Body six.', type: 'launch', topic: 'quorum', link: null },

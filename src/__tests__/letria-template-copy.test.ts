@@ -1,7 +1,7 @@
 /**
- * The TeXForge page's registry table copies the command a visitor actually
+ * The Letria page's registry table copies the command a visitor actually
  * runs: one `copy-btn` per template row, `data-cmd` =
- * `texforge new my-doc -t <name>`.
+ * `letria new my-doc -t <name>`.
  *
  * Astro views are not renderable in Jest, so the contract is read over the
  * built HTML (CI builds before it tests, so dist/ is present) — the same
@@ -16,14 +16,14 @@ import { readTemplates } from '../lib/catalogs';
 
 const ROOT = resolve(__dirname, '..', '..');
 const DIST = join(ROOT, 'dist');
-const VIEW = resolve(__dirname, '..', 'views', 'experiments', 'Texforge.astro');
+const VIEW = resolve(__dirname, '..', 'views', 'experiments', 'Letria.astro');
 
 const names = readTemplates().map((t) => t.name);
-const expected = names.map((n) => `texforge new my-doc -t ${n}`);
+const expected = names.map((n) => `letria new my-doc -t ${n}`);
 
 const PAGES = [
-  { file: 'texforge/index.html', dict: en },
-  { file: 'es/texforge/index.html', dict: es },
+  { file: 'letria/index.html', dict: en },
+  { file: 'es/letria/index.html', dict: es },
 ] as const;
 
 function pageHtml(file: string): string {
@@ -38,23 +38,23 @@ function templateRows(html: string): string[] {
   return (html.match(/<tr[^>]*>[\s\S]*?<\/tr>/g) ?? []).filter((r) => r.includes('<td class="name"'));
 }
 
-describe('TeXForge template rows copy the start command', () => {
+describe('Letria template rows copy the start command', () => {
   it('should carry the copy keys in both dictionaries', () => {
     for (const dict of [en, es]) {
-      const t = dict.experiments.texforge.templates;
+      const t = dict.experiments.letria.templates;
       expect(t.copy).toBeTruthy();
       expect(t.copied).toBeTruthy();
       expect(t.copyLabel).toContain('{name}');
     }
-    expect(en.experiments.texforge.templates.copy).toBe('Copy');
-    expect(es.experiments.texforge.templates.copy).toBe('Copiar');
-    expect(en.experiments.texforge.templates.copied).toBe('Copied');
-    expect(es.experiments.texforge.templates.copied).toBe('Copiado');
+    expect(en.experiments.letria.templates.copy).toBe('Copy');
+    expect(es.experiments.letria.templates.copy).toBe('Copiar');
+    expect(en.experiments.letria.templates.copied).toBe('Copied');
+    expect(es.experiments.letria.templates.copied).toBe('Copiado');
     // The line under the table now says every row copies the command.
-    expect(en.experiments.texforge.templates.use).toBe(
+    expect(en.experiments.letria.templates.use).toBe(
       'Every row copies the command; my-doc is your project name:',
     );
-    expect(es.experiments.texforge.templates.use).toBe(
+    expect(es.experiments.letria.templates.use).toBe(
       'Cada fila copia el comando; my-doc es el nombre de tu proyecto:',
     );
   });
@@ -90,16 +90,16 @@ describe('TeXForge template rows copy the start command', () => {
       const copied = row.match(/data-copied="([^"]*)"/)?.[1];
 
       expect(cmd).toBe(expected[i]);
-      expect(cmd).toBe(`texforge new my-doc -t ${name}`);
-      expect(label).toBe(dict.experiments.texforge.templates.copyLabel.replace('{name}', name));
-      expect(title).toBe(dict.experiments.texforge.templates.copy);
-      expect(copy).toBe(dict.experiments.texforge.templates.copy);
-      expect(copied).toBe(dict.experiments.texforge.templates.copied);
+      expect(cmd).toBe(`letria new my-doc -t ${name}`);
+      expect(label).toBe(dict.experiments.letria.templates.copyLabel.replace('{name}', name));
+      expect(title).toBe(dict.experiments.letria.templates.copy);
+      expect(copy).toBe(dict.experiments.letria.templates.copy);
+      expect(copied).toBe(dict.experiments.letria.templates.copied);
       // Icon-only since the Lucide pass: a fixed copy-icon slot with the
       // static copy svg, no text to swap — the morph handles the feedback.
       expect(btn![1]).toContain('copy-icon');
       expect(btn![1]).toContain('<svg');
-      expect(btn![1]).not.toContain(dict.experiments.texforge.templates.copy);
+      expect(btn![1]).not.toContain(dict.experiments.letria.templates.copy);
     });
   });
 
@@ -119,7 +119,7 @@ describe('TeXForge template rows copy the start command', () => {
   it('should copy on click, morph the icon for 1.5s, and leave the button alone on failure', () => {
     const src = readFileSync(VIEW, 'utf8');
     expect(src).toContain('navigator.clipboard.writeText');
-    expect(src).toMatch(/data-cmd=\{`texforge new my-doc -t \$\{tpl\.name\}`\}/);
+    expect(src).toMatch(/data-cmd=\{`letria new my-doc -t \$\{tpl\.name\}`\}/);
     expect(src).toMatch(/setCopyState\(btn, true\)/);
     expect(src).toMatch(/setCopyState\(btn, false\)/);
     expect(src).toContain('COPY_DONE_MS');

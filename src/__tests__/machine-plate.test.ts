@@ -36,7 +36,7 @@ describe('machine plates: manifest helpers', () => {
 describe('machine plates: ink map', () => {
   it('inks each experiment for its surface', () => {
     const byId = Object.fromEntries(experiments.map((e) => [e.id, e]));
-    expect(machineInk(byId.texforge)).toBe('day');
+    expect(machineInk(byId.letria)).toBe('day');
     expect(machineInk(byId.gitkit)).toBe('day');
     expect(machineInk(byId.canopy)).toBe('night');
     expect(machineInk(byId.ghscaff)).toBe('night');

@@ -98,14 +98,14 @@ describe('deposit refusal', () => {
 });
 
 describe('deposit file set', () => {
-  it('uploads the TeXForge PDF plus the public annexes only', () => {
+  it('uploads the Letria PDF plus the public annexes only', () => {
     const ids = depositAssetIds(asAudit(depositableDoc()));
     expect(ids).not.toBeNull();
     expect(ids!.report).toBe('report-pdf');
     expect(ids!.files).toEqual(['report-pdf', 'chart-data', 'snippet-py']);
   });
 
-  it('returns null without a TeXForge PDF report', () => {
+  it('returns null without a Letria PDF report', () => {
     const doc = depositableDoc();
     delete (doc['deliverables'] as Doc)['report'];
     expect(depositAssetIds(asAudit(doc))).toBeNull();

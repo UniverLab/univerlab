@@ -127,8 +127,8 @@ describe('copy consumers — every button ships the icon slot and morphs', () =>
     layout: readFileSync(LAYOUT, 'utf8'),
     docs: readFileSync(DOCS, 'utf8'),
     encyclopedia: readFileSync(resolve(__dirname, '..', 'components', 'Encyclopedia.astro'), 'utf8'),
-    texforge: readFileSync(
-      resolve(__dirname, '..', 'views', 'experiments', 'Texforge.astro'),
+    letria: readFileSync(
+      resolve(__dirname, '..', 'views', 'experiments', 'Letria.astro'),
       'utf8',
     ),
     feedEn: readFileSync(resolve(__dirname, '..', 'pages', 'feed.astro'), 'utf8'),
@@ -149,7 +149,7 @@ describe('copy consumers — every button ships the icon slot and morphs', () =>
       files.layout,
       files.docs,
       files.encyclopedia,
-      files.texforge,
+      files.letria,
       files.feedEn,
       files.feedEs,
       files.canopy,
@@ -165,7 +165,7 @@ describe('copy consumers — every button ships the icon slot and morphs', () =>
   });
 
   it('no hand-drawn copy or check glyph survives in a button', () => {
-    for (const src of [files.layout, files.docs, files.encyclopedia, files.texforge, files.canopy]) {
+    for (const src of [files.layout, files.docs, files.encyclopedia, files.letria, files.canopy]) {
       expect(src).not.toContain('copy-idle');
       expect(src).not.toContain('copy-done');
       expect(src).not.toContain('⧉');
@@ -179,7 +179,7 @@ describe('copy consumers — every button ships the icon slot and morphs', () =>
       files.layout,
       files.docs,
       files.encyclopedia,
-      files.texforge,
+      files.letria,
       files.feedEn,
       files.feedEs,
       files.auditClient,
@@ -204,6 +204,6 @@ describe('copy consumers — every button ships the icon slot and morphs', () =>
   it('the header burger and the experiment arrows come from the same lib', () => {
     expect(files.header).toMatch(/iconSvg\(menu, \{ size: 20 \}\)/);
     expect(files.header).toMatch(/iconSvg\(xIcon, \{ size: 20 \}\)/);
-    expect(files.texforge).toMatch(/iconSvg\(arrowUpRight, \{ size: 12 \}\)/);
+    expect(files.letria).toMatch(/iconSvg\(arrowUpRight, \{ size: 12 \}\)/);
   });
 });

@@ -49,7 +49,7 @@ function esc(s: string): string {
 
 /** Retired addresses the announcements still link: their redirect targets,
  *  byte-for-byte scripts/build-redirects.ts STATIC_RULES. */
-const RETIRED: Record<string, string> = { '/status/': '/newspaper/#lab' };
+const RETIRED: Record<string, string> = { '/status/': '/newspaper/#lab', '/texforge/': '/letria/' };
 
 /** Advertise the final URL: a same-site page link takes its trailing slash
  *  and a retired address resolves to its redirect target, so an indexable
@@ -113,7 +113,7 @@ function slotAttrs(e: Entry): string {
  *  when the entry belongs to an experiment, otherwise a postcard crop.
  *  Whole or cropped by the frame's CSS; nothing generated. */
 export function displayArt(topic: unknown): string {
-  const id = typeof topic === 'string' ? topic.trim().toLowerCase() : '';
+  const id = normalizeTopic(topic);
   if (id && PLATE_IDS.has(id)) return `/bench/machines/${id}-day-900.webp`;
   return '/bench/postcards/status-day-800.webp';
 }
@@ -122,7 +122,7 @@ export function displayArt(topic: unknown): string {
  *  crop is 800x450. The lead's engraving reserves these, like the cuts. */
 const PLATE_WIDTHS: Record<string, number> = {
   canopy: 611,
-  texforge: 842,
+  letria: 842,
   gitkit: 906,
   ghscaff: 706,
   quorum: 785,
@@ -133,7 +133,7 @@ const PLATE_WIDTHS: Record<string, number> = {
 };
 
 export function displayArtSize(topic: unknown): { width: number; height: number } {
-  const id = typeof topic === 'string' ? topic.trim().toLowerCase() : '';
+  const id = normalizeTopic(topic);
   if (id && PLATE_IDS.has(id)) return { width: PLATE_WIDTHS[id] ?? 900, height: 900 };
   return { width: 800, height: 450 };
 }
@@ -176,7 +176,7 @@ function figureFor(e: Entry): string {
  *  period soap notices repeated their brand: the experiment's name, else the
  *  lab's. The title follows it in full. */
 function repWordFor(e: Entry): string {
-  const id = typeof e.topic === 'string' ? e.topic.trim().toLowerCase() : '';
+  const id = normalizeTopic(e.topic);
   const exp = liveExperiments.find((x) => x.id === id);
   return exp ? exp.name : 'UniverLab';
 }

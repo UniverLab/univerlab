@@ -80,7 +80,7 @@ describe('cutFor', () => {
   it('gives an experiment announcement its experiment cut', () => {
     const pairs: Array<[string, string]> = [
       ['canopy', 'tree'],
-      ['texforge', 'press'],
+      ['letria', 'press'],
       ['gitkit', 'keys'],
       ['ghscaff', 'scaffold'],
       ['quorum', 'cards'],
@@ -121,7 +121,7 @@ describe('cutFor', () => {
     expect(hashSeed(`${DAY}|1|tex-9`) % 3).not.toBe(0);
     expect(cutFor(entry({ id: 'tex-9', topic: 'canopy' }), 1, used)).toBeNull();
     // Another experiment's cut is still available on that page.
-    expect(cutFor(entry({ id: 'tex-9', topic: 'texforge' }), 1, used)?.name).toBe('press');
+    expect(cutFor(entry({ id: 'tex-9', topic: 'letria' }), 1, used)?.name).toBe('press');
   });
 
   it('is deterministic for a given page and sizes cuts in three sizes', () => {

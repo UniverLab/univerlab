@@ -1,10 +1,10 @@
 /**
- * Tests for the texforge fondo (src/scripts/fondos/texforge.ts) — the type
+ * Tests for the letria fondo (src/scripts/fondos/letria.ts) — the type
  * case faint at rest behind a radial mask, inked garnet by the cursor roller.
  * Covers: constants, rest layer opacity/tile/mask, narrow-viewport retile on
  * resize, reduced-motion behaviour and teardown, roller trail and ink alpha.
  */
-import { mount, TILE_W, TILE_W_NARROW, REST_OPACITY, INK_ALPHA, TRAIL_ALPHA, DRY, ROLLER, MASK } from '../scripts/fondos/texforge';
+import { mount, TILE_W, TILE_W_NARROW, REST_OPACITY, INK_ALPHA, TRAIL_ALPHA, DRY, ROLLER, MASK } from '../scripts/fondos/letria';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -49,7 +49,7 @@ const fakeContext = () => {
   return ctx;
 };
 
-describe('texforge fondo', () => {
+describe('letria fondo', () => {
   let ctx: ReturnType<typeof fakeContext>;
 
   beforeEach(() => {
@@ -90,7 +90,7 @@ describe('texforge fondo', () => {
     it('mounts a faint masked case frame at the desktop tile size', () => {
       const host = document.createElement('div');
       document.body.appendChild(host);
-      mount(host, { night: false, reduced: true, base: '/bench/fondos/texforge/' });
+      mount(host, { night: false, reduced: true, base: '/bench/fondos/letria/' });
       const caseEl = host.firstElementChild as HTMLElement;
       expect(caseEl.style.opacity).toBe('0.05');
       expect(caseEl.style.backgroundSize).toBe('1180px auto');
@@ -98,7 +98,7 @@ describe('texforge fondo', () => {
     });
 
     it('sets the -webkit- mask prefix in source (jsdom drops prefixed properties)', () => {
-      const src = readFileSync(resolve(__dirname, '..', 'scripts', 'fondos', 'texforge.ts'), 'utf8');
+      const src = readFileSync(resolve(__dirname, '..', 'scripts', 'fondos', 'letria.ts'), 'utf8');
       expect(src).toContain('-webkit-mask-image');
     });
 
@@ -109,7 +109,7 @@ describe('texforge fondo', () => {
         value: jest.fn(() => ({ matches: true })),
         configurable: true,
       });
-      const fondo = mount(host, { night: false, reduced: true, base: '/bench/fondos/texforge/' });
+      const fondo = mount(host, { night: false, reduced: true, base: '/bench/fondos/letria/' });
       window.dispatchEvent(new Event('resize'));
       expect((host.firstElementChild as HTMLElement).style.backgroundSize).toBe('760px auto');
       fondo.destroy();
@@ -119,7 +119,7 @@ describe('texforge fondo', () => {
 
   describe('reduced motion', () => {
     it('attaches no pointer handler and no frame loop', () => {
-      mount(document.createElement('div'), { night: false, reduced: true, base: '/bench/fondos/texforge/' });
+      mount(document.createElement('div'), { night: false, reduced: true, base: '/bench/fondos/letria/' });
       expect(pointerIn).not.toHaveBeenCalled();
       expect(loop).not.toHaveBeenCalled();
     });
@@ -128,7 +128,7 @@ describe('texforge fondo', () => {
       const removeSpy = jest.spyOn(window, 'removeEventListener');
       const host = document.createElement('div');
       document.body.appendChild(host);
-      const fondo = mount(host, { night: false, reduced: true, base: '/bench/fondos/texforge/' });
+      const fondo = mount(host, { night: false, reduced: true, base: '/bench/fondos/letria/' });
       expect(host.childElementCount).toBe(1);
       fondo.destroy();
       expect(host.childElementCount).toBe(0);
@@ -147,7 +147,7 @@ describe('texforge fondo', () => {
       (ctx.drawImage as jest.Mock).mockImplementation(() => {
         seenAlphas.push((ctx as any).globalAlpha);
       });
-      mount(document.createElement('div'), { night: false, reduced: false, base: '/bench/fondos/texforge/' });
+      mount(document.createElement('div'), { night: false, reduced: false, base: '/bench/fondos/letria/' });
       await flush();
       const onMove = (pointerIn as jest.Mock).mock.calls[0][1];
       const frame = (loop as jest.Mock).mock.calls[0][1];
@@ -165,7 +165,7 @@ describe('texforge fondo', () => {
       const removeSpy = jest.spyOn(window, 'removeEventListener');
       const host = document.createElement('div');
       document.body.appendChild(host);
-      const fondo = mount(host, { night: false, reduced: false, base: '/bench/fondos/texforge/' });
+      const fondo = mount(host, { night: false, reduced: false, base: '/bench/fondos/letria/' });
       fondo.destroy();
       expect(removeSpy).toHaveBeenCalledWith('resize', expect.any(Function));
       expect(host.querySelector('div')).toBeNull();

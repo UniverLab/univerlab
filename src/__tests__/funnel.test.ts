@@ -169,7 +169,7 @@ describe('POST /api/event', () => {
     const { env, points } = funnel();
     const req = post({
       event: 'page_view',
-      path: '/Texforge/?ref=home#top',
+      path: '/Letria/?ref=home#top',
       utm_source: 'x',
       utm_campaign: 'launch',
       gclid: 'abc',
@@ -180,7 +180,7 @@ describe('POST /api/event', () => {
     // Path normalized (query/hash stripped, lowercased); the ad id dropped.
     expect(points[0]).toEqual({
       indexes: ['page_view'],
-      blobs: ['page_view', '', '/texforge', 'x', '', 'launch', '', ''],
+      blobs: ['page_view', '', '/letria', 'x', '', 'launch', '', ''],
       doubles: [1],
     });
   });

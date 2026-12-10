@@ -176,7 +176,7 @@ export const es: Dict = {
       open: ' · haz clic en la pantalla para abrirlo',
       worldHint: {
         canopy: 'siembra el autómata del panal',
-        texforge: 'el cursor es el rodillo de tinta',
+        letria: 'el cursor es el rodillo de tinta',
         gitkit: 'detente sobre la caña y espiga en rosa',
         ghscaff: 'la linterna dibuja el andamio',
         'astro-denoise': 'el cielo gira; el cursor lo desplaza',
@@ -950,7 +950,7 @@ export const es: Dict = {
     ] },
     money: { kicker: 'A dónde va el dinero', text: 'Lo que entra al Banco de trabajo paga el laboratorio: modelos de inteligencia artificial, cómputo e infraestructura. Las herramientas, los experimentos y lo que aprendemos siguen abiertos.' },
     principles: { kicker: 'Cómo trabajamos', items: ['Todo es un script y vive en control de versiones: nada de magia cerrada.', 'El código es tuyo: termina en tu repositorio.', 'Un trabajo pesado a la vez: trabajamos en foco, no en paralelo.'] },
-    proof: { kicker: 'Lo que ya salió de este Banco de trabajo', items: ['canopy', 'facetmedia', 'gitkit', 'texforge'] },
+    proof: { kicker: 'Lo que ya salió de este Banco de trabajo', items: ['canopy', 'facetmedia', 'gitkit', 'letria'] },
     close: { head: 'Lo que contratas en el Banco de trabajo ayuda a financiar el laboratorio. Sus herramientas y experimentos permanecen abiertos.', cta: 'Escribir al Banco de trabajo por WhatsApp →', phone: 'WhatsApp +57 305 389 2323' },
     audits: {
       machineAlt: 'Mesa de ensayador grabada: un instrumento de ensayo de latón bajo campana de vidrio, una fila de pesas de latón, un libro mayor abierto con una lupa y un sello de mango granate',
@@ -980,7 +980,7 @@ export const es: Dict = {
       ] as [string, string][] },
       deliver: { kicker: 'Qué recibes', items: [
         ['Página dedicada', 'Una página dedicada en univerlab.org, abierta solo a las direcciones que indiques: un resumen para quienes deciden, los hallazgos por severidad, la matriz de riesgo, la tabla de áreas cubiertas, la hoja de ruta en orden de prioridad y un glosario para seguir sin ser especialista.'],
-        ['Informe en PDF', 'Un informe en PDF compuesto con TeXForge: cada hallazgo completo, con cómo reproducirlo, su causa, su impacto y la recomendación, más los límites de la auditoría dichos con claridad.'],
+        ['Informe en PDF', 'Un informe en PDF compuesto con Letria: cada hallazgo completo, con cómo reproducirlo, su causa, su impacto y la recomendación, más los límites de la auditoría dichos con claridad.'],
         ['Repositorio de la auditoría', 'El repositorio de la auditoría, privado y compartido con quien indiques: el entorno aislado, cada archivo de evidencia con su checksum y el detalle completo, para revisar y reproducir cada hallazgo. El repositorio pertenece al laboratorio y nunca se transfiere: damos acceso a las cuentas que indiques y guardas tu propia copia antes de la fecha de eliminación.'],
         ['Verificación', 'Una verificación, dentro de los 6 meses siguientes a la entrega, de las correcciones a hallazgos críticos y altos: el estado de cada hallazgo actualizado en la página de la auditoría y en el repositorio, con la versión que cerró cada corrección, más el documento de auditoría actualizado. Cualquier revisión adicional se cobra como horas de consulta.'],
         ['Opcional: registro público con DOI', 'Opcional: un registro público, permanente, verificable y citable con DOI y la insignia, si decides publicar la auditoría.'],

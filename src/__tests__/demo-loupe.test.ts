@@ -145,7 +145,7 @@ describe('demo loading: poster first, clip on approach', () => {
 
   it('shows the recorded poster frame at the real mp4 pixels', () => {
     // Posters are the first frame at 720 wide (ffmpeg -ss 0, scale=720:-2).
-    for (const id of ['canopy', 'demostage', 'ghscaff', 'gitkit', 'texforge']) {
+    for (const id of ['canopy', 'demostage', 'ghscaff', 'gitkit', 'letria']) {
       const file = resolve(__dirname, `../../public/demos/${id}-poster.webp`);
       expect(existsSync(file)).toBe(true);
       expect(statSync(file).size).toBeGreaterThan(0);
@@ -153,7 +153,7 @@ describe('demo loading: poster first, clip on approach', () => {
     expect(DEMO).toContain("src.replace(/\\.mp4$/, '-poster.webp')");
     expect(DEMO).toContain('poster={posterUrl}');
     // Real pixels (ffprobe) reserve the exact box: canopy 1440x1026,
-    // demostage 1200x720, ghscaff 1440x1080, gitkit 1440x1026, texforge 1440x1080.
+    // demostage 1200x720, ghscaff 1440x1080, gitkit 1440x1026, letria 1440x1080.
     expect(DEMO).toContain('canopy: { w: 1440, h: 1026 }');
     expect(DEMO).toContain('demostage: { w: 1200, h: 720 }');
     expect(DEMO).toContain('width={dims?.w}');

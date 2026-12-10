@@ -57,6 +57,6 @@ describe('buildSiteAbout', () => {
   it('composes the about text from the shipped sources', () => {
     const text = buildSiteAbout(new URL('https://univerlab.org'));
     expect(text).toContain('UniverLab');
-    for (const name of ['Canopy', 'TeXForge']) expect(text).toContain(name);
+    for (const name of ['Canopy', 'Letria']) expect(text).toContain(name);
   });
 });

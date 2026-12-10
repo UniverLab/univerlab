@@ -49,10 +49,13 @@ export const KNOWN_TOPICS: ReadonlySet<string> = new Set([
   ...liveExperiments.map((e) => e.id),
 ]);
 
-/** Unknown / null / non-string → 'general' (mirrors the worker + status page). */
+/** Unknown / null / non-string → 'general' (mirrors the worker + status page).
+ *  The `texforge` topic retired with the rename: old entries still display,
+ *  under the Letria label. */
 export function normalizeTopic(raw: unknown): string {
   if (typeof raw !== 'string') return 'general';
   const t = raw.trim().toLowerCase();
+  if (t === 'texforge') return 'letria';
   return KNOWN_TOPICS.has(t) ? t : 'general';
 }
 

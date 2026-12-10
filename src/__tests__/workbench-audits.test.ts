@@ -77,7 +77,7 @@ describe('workbench-audits', () => {
       expect(page).toMatch(/hoja de ruta|roadmap/);
       expect(page).toMatch(/glosario|glossary/);
       expect(page).toMatch(/resumen|summary/);
-      expect(pdf).toMatch(/TeXForge/);
+      expect(pdf).toMatch(/Letria/);
       expect(pdf).toMatch(/reproducir|reproduce/);
       expect(pdf).toMatch(/límites|limits/);
       expect(repo).toMatch(/sandbox|aislado|isolated/i);

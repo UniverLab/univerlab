@@ -190,7 +190,7 @@ describe('trackCampaignNavigation', () => {
   it('does NOT emit page_view on a URL that carries utm_* (edge already wrote landing)', () => {
     const fetchMock = mockFetchOnly();
     saveUtm({ utm_source: 'x', utm_medium: 'social' });
-    go('/texforge?utm_source=x&utm_medium=social');
+    go('/letria?utm_source=x&utm_medium=social');
     trackCampaignNavigation();
     expect(fetchMock).not.toHaveBeenCalled();
     expect(window.localStorage.length).toBe(0);
@@ -200,7 +200,7 @@ describe('trackCampaignNavigation', () => {
   it('does NOT emit page_view when sessionStorage has no UTM', () => {
     const fetchMock = mockFetchOnly();
     expect(loadUtm()).toEqual({});
-    go('/texforge');
+    go('/letria');
     trackCampaignNavigation();
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -208,12 +208,12 @@ describe('trackCampaignNavigation', () => {
   it('emits page_view with the current pathname when storage has UTM and the URL is clean', () => {
     const fetchMock = mockFetchOnly();
     saveUtm({ utm_source: 'x', utm_campaign: 'launch' });
-    go('/texforge');
+    go('/letria');
     trackCampaignNavigation();
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const body = lastBody(fetchMock);
     expect(body['event']).toBe('page_view');
-    expect(body['path']).toBe('/texforge');
+    expect(body['path']).toBe('/letria');
     expect(body['utm_source']).toBe('x');
     expect(body['utm_campaign']).toBe('launch');
     expect(body).not.toHaveProperty('tool');

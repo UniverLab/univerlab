@@ -263,7 +263,7 @@ describe('middleware — the Logbook page', () => {
     },
     {
       id: 'l2', date: '2026-10-05T10:00:00.000Z', title: 'Second', body: 'Second body.',
-      type: 'note', topic: 'texforge', link: 'https://example.com/o',
+      type: 'note', topic: 'letria', link: 'https://example.com/o',
     },
   ];
   const stubFetchLogbook = jest.fn(async (input: string | URL | Request) => {

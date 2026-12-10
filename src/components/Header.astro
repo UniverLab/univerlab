@@ -208,7 +208,7 @@ const signals = [
         window.univerlabTheme.set(target);
         if (window.applyTheme) window.applyTheme(target);
         // Pages without the circadian script (no window.applyTheme — e.g.
-        // /texforge) still honour the click at once: window.calc is the site's
+        // /letria) still honour the click at once: window.calc is the site's
         // own clock calc, exposed on every page, and it re-reads the key.
         else if (window.calc) window.calc();
       }
@@ -454,7 +454,7 @@ const signals = [
     --flap-c: color-mix(in srgb, var(--line) 80%, var(--ink) 20%);
     /* The corner rides the page, never the hour: bench-tokens swaps
        --bench-line for chalk in the night phase even on a fixed surface,
-       which put chalk on texforge's paper at midnight and ink on canopy's
+       which put chalk on letria's paper at midnight and ink on canopy's
        abyss by day. Inside this box the bench line resolves to the page's
        own ink — the text colour of this ground in both phases — so .label
        and the focus ring keep reading var(--bench-line). */

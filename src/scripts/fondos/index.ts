@@ -4,7 +4,7 @@
  *  lantern world mode: the module downloads only on the first hover that
  *  needs it, never with the page. */
 export const fondoLoaders: Record<string, () => Promise<unknown>> = {
-  texforge: () => import('./texforge'),
+  letria: () => import('./letria'),
   canopy: () => import('./canopy'),
   gitkit: () => import('./gitkit'),
   ghscaff: () => import('./ghscaff'),

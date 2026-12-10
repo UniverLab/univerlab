@@ -231,7 +231,7 @@ describe('get_roadmap', () => {
   it('answers an unknown topic with the valid ones', async () => {
     const md = await roadmap().execute({ topic: 'nope' });
     expect(md).toContain('Unknown topic "nope"');
-    expect(md).toContain('general, canopy, texforge');
+    expect(md).toContain('general, canopy, letria');
     expect(md).not.toContain('###');
   });
 
@@ -301,7 +301,7 @@ describe('list_announcements', () => {
   it('answers an unknown topic with the valid ones', async () => {
     const md = await tool().execute({ topic: 'nope' });
     expect(md).toContain('Unknown topic "nope"');
-    expect(md).toContain('general, canopy, texforge');
+    expect(md).toContain('general, canopy, letria');
   });
 
   it('names the failure and the feed when the API is down', async () => {

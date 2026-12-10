@@ -26,7 +26,7 @@ const threeLaunches: Entry = {
   id: 'three-launches',
   date: '2026-08-01T10:00:00Z',
   title: 'Three launches, one shared route',
-  body: 'TeXForge, GitKit and ghScaff ship together on the same installer route.',
+  body: 'Letria, GitKit and ghScaff ship together on the same installer route.',
   topic: 'general',
 };
 
@@ -40,7 +40,7 @@ describe('matching rule', () => {
   it('topic === id matches regardless of text', () => {
     const e: Entry = { id: 'x', date: '2026-08-01T10:00:00Z', title: 'Unrelated', body: 'nothing', topic: 'canopy' };
     expect(matchesExperiment(e, { id: 'canopy', name: 'Canopy' })).toBe(true);
-    expect(matchesExperiment(e, { id: 'texforge', name: 'TeXForge' })).toBe(false);
+    expect(matchesExperiment(e, { id: 'letria', name: 'Letria' })).toBe(false);
   });
 
   it('is word-bounded and case-insensitive', () => {
@@ -138,7 +138,7 @@ describe('topics', () => {
   it('normalizes unknown/null to general and covers every registry id', () => {
     expect(normalizeTopic(null)).toBe('general');
     expect(normalizeTopic('nonsense')).toBe('general');
-    for (const e of ['canopy', 'texforge', 'gitkit', 'ghscaff', 'astro-denoise', 'demostage', 'quorum']) {
+    for (const e of ['canopy', 'letria', 'gitkit', 'ghscaff', 'astro-denoise', 'demostage', 'quorum']) {
       expect(KNOWN_TOPICS.has(e)).toBe(true);
     }
     expect(KNOWN_TOPICS.has('cadspec')).toBe(false);
