@@ -43,6 +43,11 @@ export interface AdminClientStrings {
   bookingOk: string;
   bookingDown: string;
   bookingLine: string;
+  bookingDigestSent?: string;
+  bookingDigestPending?: string;
+  bookingDigestFailed?: string;
+  bookingDigestReason?: Record<string, string>;
+  bookingNoteFailed?: string;
   loadError: string;
   auditsEmpty: string;
   actionMissing: string;
@@ -169,6 +174,33 @@ async function readJson(res: Response): Promise<Record<string, unknown> | null> 
   } catch {
     return null;
   }
+}
+
+function recordOf(value: unknown): Record<string, unknown> | null {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+/** One operator failure code as the page's language says it: the five codes
+ *  the booking worker reports, with the unknown fallback for anything else. */
+function operatorReason(reason: unknown, s: Pick<AdminClientStrings, 'bookingDigestReason'>): string {
+  const code = typeof reason === 'string' ? reason : '';
+  return s.bookingDigestReason?.[code] ?? s.bookingDigestReason?.['unknown'] ?? 'unknown cause';
+}
+
+/** The digest half of the booking line: sent, still pending, or failed with
+ *  the cause the worker stored. A missing status reads as pending, never as
+ *  sent. */
+function digestText(entry: unknown, s: AdminClientStrings): string {
+  const record = recordOf(entry);
+  if (record?.['state'] === 'sent') return s.bookingDigestSent ?? 'Morning digest sent.';
+  if (record?.['state'] === 'failed') {
+    return fill(s.bookingDigestFailed ?? 'Morning digest failed: {reason}.', {
+      reason: operatorReason(record['reason'], s),
+    });
+  }
+  return s.bookingDigestPending ?? 'Morning digest not sent yet.';
 }
 
 /** One edition's own address: the stable system page shows the latest, and
@@ -462,13 +494,25 @@ export function initAdminPage(
   const loadBooking = async (): Promise<void> => {
     if (!booking) return;
     let status = s.bookingDown;
+    let digest = s.bookingDigestPending ?? 'Morning digest not sent yet.';
+    let noteFailure = '';
     try {
-      const res = await fetch(`${opts.bookingApi}/health`);
-      if (res.ok && (await res.text()).trim() === 'ok') status = s.bookingOk;
+      const res = await fetch('/api/admin-booking');
+      const data = await readJson(res);
+      if (res.ok && data?.['ok'] === true) {
+        status = s.bookingOk;
+        digest = digestText(data['digest'], s);
+        const note = recordOf(data['note']);
+        if (note?.['state'] === 'failed') {
+          noteFailure = fill(s.bookingNoteFailed ?? 'A same-day booking line could not be delivered: {reason}.', {
+            reason: operatorReason(note['reason'], s),
+          });
+        }
+      }
     } catch {
       // Offline stays offline: the line below names it.
     }
-    booking.textContent = fill(s.bookingLine, { status });
+    booking.textContent = [fill(s.bookingLine, { status, digest }), noteFailure].filter(Boolean).join(' ');
   };
 
   void loadAudits();

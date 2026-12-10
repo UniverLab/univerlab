@@ -2,6 +2,12 @@ import type { Env } from './env';
 import { HOLD_PREFIX, type CalEvent } from './google';
 import { SERVICE_LABEL } from './booking-common';
 import { calendarCall } from './calendar-client';
+import {
+  digestSentLocally,
+  operatorCall,
+  readOperatorStatus,
+  reportOperatorResult,
+} from './operator-client';
 import { bogotaDateKey, bogotaParts } from './schedule';
 
 /**
@@ -147,27 +153,16 @@ export function changeLine(event: string, service: string, slotIso: string, name
   return event + ' · ' + bogotaHHMM(slotIso) + ' · ' + label + ' · ' + name + ' · ' + paymentLabel(label, paid);
 }
 
-/** Whether the digest run for this Bogota day already happened. The
- *  sent marker lives in the WhatsApp worker's operator registry: this
- *  worker asks it through the OPERATOR service binding, and a missing
- *  binding or a failed ask reads as "not sent", like a quiet day.
+/** Whether the digest run for this Bogota day already happened. The local
+ *  marker is the fastest and always right after a send; the WhatsApp
+ *  worker's registry still answers for a day this worker marked elsewhere.
+ *  A missing binding or a failed ask reads as "not sent" here — the run
+ *  itself reports the cause before it skips.
  */
 export async function bookingDigestSent(env: Env, dateKey: string): Promise<boolean> {
-  try {
-    const operator = env.OPERATOR;
-    if (!operator) return false;
-    const res = await operator.fetch(
-      new Request('https://operator/internal/booking-notify', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ type: 'digestSent', dateKey }),
-      })
-    );
-    const data = (await res.json()) as { sent?: unknown };
-    return data.sent === true;
-  } catch {
-    return false;
-  }
+  if (digestSentLocally(await readOperatorStatus(env), dateKey)) return true;
+  const res = await operatorCall(env, { type: 'digestSent', dateKey });
+  return res.ok && res.data?.['sent'] === true;
 }
 
 export interface OperatorNoteInput {
@@ -179,23 +174,13 @@ export interface OperatorNoteInput {
 
 /** Post one operator note through the WhatsApp worker; never throws. The
  *  digest-day change lines for web bookings travel this way: best effort,
- *  like every other operator-bound send.
+ *  but a failure is named and stored for the control room instead of
+ *  vanishing.
  */
 export async function postOperatorNote(env: Env, input: OperatorNoteInput): Promise<void> {
   if (!input.name) return;
-  try {
-    const operator = env.OPERATOR;
-    if (!operator) return;
-    await operator.fetch(
-      new Request('https://operator/internal/booking-notify', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ type: 'note', ...input }),
-      })
-    );
-  } catch {
-    /* the note is best effort */
-  }
+  const res = await operatorCall(env, { type: 'note', ...input });
+  await reportOperatorResult(env, 'note', res);
 }
 
 /**
@@ -220,27 +205,41 @@ export async function sameDayAfterBookingDigest(
  * go to the operator as one message. A day with nothing booked sends nothing
  * but still marks the day, so a booking that lands later that day still gets
  * its immediate line. A retried run on the same day sends nothing twice.
+ *
+ * A run that cannot reach the operator names the cause and leaves the day
+ * unmarked, so the next wake retries: a missing binding, an unreachable
+ * worker, a non-2xx answer, an unreadable body and a calendar failure are
+ * all reported instead of being mistaken for a quiet day.
  */
 export async function runBookingDigest(env: Env, nowMs: number): Promise<void> {
   if (!isBookingDigestSlot(nowMs, bookingDigestConfig(env))) return;
   const dateKey = bogotaDateKey(nowMs);
-  if (await bookingDigestSent(env, dateKey)) return;
-  const day = await calendarCall(env, { action: 'day', now: nowMs });
-  if (!day.ok || !Array.isArray(day.events)) return;
-  const text = formatBookingDigest(bookingDigestItems(day.events as CalEvent[]));
-  // The WhatsApp worker marks the day when its operator takes the note, so
-  // a retry never sends twice; without a binding the digest is skipped.
-  try {
-    const operator = env.OPERATOR;
-    if (!operator) return;
-    await operator.fetch(
-      new Request('https://operator/internal/booking-notify', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ type: 'digest', dateKey, text }),
-      })
-    );
-  } catch {
-    /* the next wake retries: the day stays unmarked until the operator takes it */
+  if (digestSentLocally(await readOperatorStatus(env), dateKey)) return;
+  if (!env.OPERATOR) {
+    await reportOperatorResult(env, 'digest', 'operator-binding-missing', dateKey);
+    return;
   }
+  const asked = await operatorCall(env, { type: 'digestSent', dateKey });
+  if (!asked.ok) {
+    await reportOperatorResult(env, 'digest', asked, dateKey);
+    return;
+  }
+  if (asked.data?.['sent'] === true) {
+    await reportOperatorResult(env, 'digest', { ok: true }, dateKey);
+    return;
+  }
+  const day = await calendarCall(env, { action: 'day', now: nowMs });
+  if (!day.ok || !Array.isArray(day.events)) {
+    await reportOperatorResult(env, 'digest', 'calendar-down', dateKey);
+    return;
+  }
+  const text = formatBookingDigest(bookingDigestItems(day.events as CalEvent[]));
+  const res = await operatorCall(env, { type: 'digest', dateKey, text });
+  if (!res.ok) {
+    await reportOperatorResult(env, 'digest', res, dateKey);
+    return;
+  }
+  // The WhatsApp worker marks the day when its operator takes the note, so
+  // a retry never sends twice; the local marker keeps the same promise.
+  await reportOperatorResult(env, 'digest', res, dateKey);
 }

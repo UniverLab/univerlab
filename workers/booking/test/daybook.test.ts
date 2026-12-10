@@ -24,6 +24,7 @@ import {
   DEFAULT_BOOKING_DIGEST_CONFIG,
   formatBookingDigest,
   isBookingDigestSlot,
+  postOperatorNote,
   runBookingDigest,
   sameDayAfterBookingDigest,
 } from '../src/daybook';
@@ -135,6 +136,7 @@ function operatorNs() {
 
 afterEach(() => {
   (calendarCall as jest.Mock).mockReset();
+  jest.restoreAllMocks();
 });
 
 test('the morning run sends the day in time order once and never twice', async () => {
@@ -207,4 +209,154 @@ test('the switch off means the run does nothing at all', async () => {
   await runBookingDigest(env as never, SLOT);
   expect(calendarCall).not.toHaveBeenCalled();
   expect(op.calls).toHaveLength(0);
+});
+
+/** A GATE stub with its own key/value store, as the Durable Object keeps it. */
+function gateNs() {
+  const kv = new Map<string, string>();
+  const ns = {
+    idFromName: (name: string) => name,
+    get: (_id: string) => ({
+      fetch: async (req: Request) => {
+        const body = (await req.json()) as { action: string; key?: string; value?: string };
+        if (body.action === 'notifyGet') return Response.json({ ok: true, value: kv.get(body.key ?? '') ?? null });
+        if (body.action === 'notifySet') {
+          kv.set(body.key ?? '', body.value ?? '');
+          return Response.json({ ok: true });
+        }
+        return Response.json({ ok: false });
+      },
+    }),
+  };
+  return { kv, ns };
+}
+
+/** The stored status document as the control room would read it back. */
+function statusOf(kv: Map<string, string>): Record<string, unknown> {
+  const raw = kv.get('operator-notify');
+  return raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
+}
+
+test('a run without the operator binding reports it and never reads the calendar', async () => {
+  const gate = gateNs();
+  const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+
+  await runBookingDigest({ GATE: gate.ns } as never, SLOT);
+
+  expect(calendarCall).not.toHaveBeenCalled();
+  expect(error).toHaveBeenCalledWith('booking operator digest failed: operator-binding-missing');
+  expect(statusOf(gate.kv)['digest']).toMatchObject({
+    state: 'failed',
+    dateKey: '2026-11-09',
+    reason: 'operator-binding-missing',
+    attempts: 1,
+  });
+  error.mockRestore();
+});
+
+const FAILURE_REASON = { throw: 'unreachable', refused: 'refused', invalid: 'invalid' } as const;
+const FAILURE_LOG = {
+  throw: 'booking operator digest failed: unreachable',
+  refused: 'booking operator digest failed: refused (500)',
+  invalid: 'booking operator digest failed: invalid (200)',
+} as const;
+
+for (const mode of ['throw', 'refused', 'invalid'] as const) {
+  test(`a digest call that fails (${mode}) stays unmarked and the next wake sends`, async () => {
+    const gate = gateNs();
+    const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+    let digestCalls = 0;
+    const operator = {
+      fetch: async (req: Request) => {
+        const body = (await req.json()) as { type: string };
+        if (body.type === 'digestSent') return Response.json({ sent: false });
+        digestCalls += 1;
+        if (digestCalls === 1) {
+          if (mode === 'throw') throw new Error('down');
+          if (mode === 'refused') return new Response('no', { status: 500 });
+          return new Response('not json', { status: 200 });
+        }
+        return Response.json({ sent: true });
+      },
+    } as unknown as Fetcher;
+    (calendarCall as jest.Mock).mockResolvedValue({
+      ok: true,
+      events: [{ id: 'a', summary: 'Consultoría · Ana', start: '2026-11-09T20:00:00.000Z', end: '2026-11-09T21:00:00.000Z' }],
+    });
+    const env = { OPERATOR: operator, GATE: gate.ns };
+
+    await runBookingDigest(env as never, SLOT);
+
+    expect(statusOf(gate.kv)['digest']).toMatchObject({
+      state: 'failed',
+      dateKey: '2026-11-09',
+      reason: FAILURE_REASON[mode],
+    });
+    expect(error).toHaveBeenCalledWith(FAILURE_LOG[mode]);
+
+    // The day stays unmarked, so the next wake tries again and sends.
+    await runBookingDigest(env as never, LATER);
+    expect(digestCalls).toBe(2);
+    expect(statusOf(gate.kv)['digest']).toMatchObject({ state: 'sent', dateKey: '2026-11-09' });
+    error.mockRestore();
+  });
+}
+
+test('a sent day stays marked after the operator binding disappears', async () => {
+  const gate = gateNs();
+  const op = operatorNs();
+  (calendarCall as jest.Mock).mockResolvedValue({
+    ok: true,
+    events: [{ id: 'a', summary: 'Consultoría · Ana', start: '2026-11-09T20:00:00.000Z', end: '2026-11-09T21:00:00.000Z' }],
+  });
+  await runBookingDigest({ OPERATOR: op.binding, GATE: gate.ns } as never, SLOT);
+  expect(op.calls).toHaveLength(1);
+  expect(statusOf(gate.kv)['digest']).toMatchObject({ state: 'sent', dateKey: '2026-11-09' });
+
+  const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+  await runBookingDigest({ GATE: gate.ns } as never, LATER);
+  expect(calendarCall).toHaveBeenCalledTimes(1);
+  expect(error).not.toHaveBeenCalled();
+  error.mockRestore();
+});
+
+test('a note without the operator binding is reported instead of vanishing', async () => {
+  const gate = gateNs();
+  const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+
+  await postOperatorNote({ GATE: gate.ns } as never, {
+    name: 'ana',
+    text: 'Cita agendada · 07:00 · Consultoría · Ana · pagada',
+    tag: 'CITA',
+    priority: 'normal',
+  });
+
+  expect(error).toHaveBeenCalledWith('booking operator note failed: operator-binding-missing');
+  expect(statusOf(gate.kv)['note']).toMatchObject({
+    state: 'failed',
+    reason: 'operator-binding-missing',
+    attempts: 1,
+  });
+  error.mockRestore();
+});
+
+test('a same-day booking line the operator refuses is reported and stored', async () => {
+  const gate = gateNs();
+  const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+  const operator = { fetch: async () => new Response('no', { status: 503 }) } as unknown as Fetcher;
+
+  await postOperatorNote({ OPERATOR: operator, GATE: gate.ns } as never, {
+    name: 'ana',
+    text: 'Cita cancelada · 07:00 · Consultoría · Ana · sin pagar',
+    tag: 'CITA',
+    priority: 'normal',
+  });
+
+  expect(error).toHaveBeenCalledWith('booking operator note failed: refused (503)');
+  expect(statusOf(gate.kv)['note']).toMatchObject({
+    state: 'failed',
+    reason: 'refused',
+    attempts: 1,
+  });
+  error.mockRestore();
 });
