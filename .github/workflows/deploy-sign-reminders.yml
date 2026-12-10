@@ -23,7 +23,14 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-          cache-dependency-path: workers/sign-reminders/package-lock.json
+          cache-dependency-path: |
+            package-lock.json
+            workers/sign-reminders/package-lock.json
+
+      # The worker reuses the site's signing code (src/lib/sign), which imports
+      # the site's own dependencies (pdf-lib): install both trees.
+      - name: Install site dependencies
+        run: npm ci
 
       - name: Install dependencies
         working-directory: workers/sign-reminders
