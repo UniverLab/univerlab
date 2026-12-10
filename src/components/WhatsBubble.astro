@@ -48,15 +48,16 @@ const href = `https://wa.me/573053892323?text=${encodeURIComponent(message)}`;
       </svg>
     </a>
     <style is:inline>
-      /* Rests in the bottom-right corner, just below where the GhostHint
-         slip sits (slip bottom edge: 70px), so the two never overlap; the
-         notch-aware insets keep it off the phone's home bar. z-index sits
+      /* Rests in the bottom-LEFT corner: the bottom-right corner belongs to
+         the language page-corner (.peel in Header.astro) and the GhostHint
+         slip, and the bubble covered the corner there. The notch-aware
+         insets keep it off the phone's home bar and side bars. z-index sits
          below #cmd-palette (300) and the slips (320), so every overlay
          paints over the bubble. Colors come from the theme tokens, so day,
          night, parchment and slate all follow. */
       .wa-bubble {
         position: fixed;
-        right: max(16px, env(safe-area-inset-right, 0px));
+        left: max(16px, env(safe-area-inset-left, 0px));
         bottom: max(14px, env(safe-area-inset-bottom, 0px));
         z-index: 290;
         width: 52px;

@@ -90,8 +90,10 @@ describe('whatsapp bubble component', () => {
     expect(BUBBLE).toContain('<svg');
   });
 
-  it('floats bottom-right clear of the slip, below the palette, on theme tokens', () => {
+  it('floats bottom-left, clear of the language corner and the slip, below the palette, on theme tokens', () => {
     expect(BUBBLE).toContain('position: fixed');
+    expect(BUBBLE).toMatch(/\.wa-bubble\s*\{[^}]*left: max\(16px, env\(safe-area-inset-left/);
+    expect(BUBBLE).not.toMatch(/\.wa-bubble\s*\{[^}]*right:/);
     expect(BUBBLE).toContain('env(safe-area-inset-');
     const z = BUBBLE.match(/z-index:\s*(\d+)/);
     expect(z).not.toBeNull();
