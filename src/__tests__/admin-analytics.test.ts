@@ -182,7 +182,7 @@ describe('admin analytics queries', () => {
     });
     expect(res.status).toBe(200);
     expect(parseAnalyticsWindow('banana')).toBe(30);
-    expect(seen.length).toBe(2);
+    expect(seen.length).toBe(3);
     for (const body of seen) expect(body).toContain("INTERVAL '30' DAY");
   });
 

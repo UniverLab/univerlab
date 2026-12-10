@@ -6,6 +6,7 @@
 import { validateAuditDocument } from '../audit/validate-document';
 import { formatBytes } from '../audit/util';
 import { coarseClientClass } from './analytics';
+import { renderWaTable, type WaPayloadRow } from './wa-funnel';
 import {
   forcePrivate,
   formatEdition,
@@ -73,6 +74,11 @@ export interface AdminAnalyticsStrings {
   analyticsClientInstaller: string;
   analyticsClientBrowser: string;
   analyticsClientOther: string;
+  analyticsWaTitle?: string;
+  analyticsWaHandoff?: string;
+  thDay?: string;
+  thStage?: string;
+  thOrigin?: string;
 }
 
 /** The "New audit" intake strings: a partial because older pages only
@@ -540,7 +546,13 @@ export async function renderAnalytics(s: Pick<AdminClientStrings, 'loadError'> &
   const showTables = (show: boolean): void => {
     if (funnelTable) funnelTable.hidden = !show;
     if (installsTable) installsTable.hidden = !show;
-    if (!show && glance) glance.textContent = '';
+    if (!show) {
+      const waTable = document.getElementById('admin-analytics-wa-table');
+      if (waTable) waTable.hidden = true;
+      const waBody = document.getElementById('admin-analytics-wa');
+      if (waBody) waBody.textContent = '';
+      if (glance) glance.textContent = '';
+    }
   };
   let res: Response;
   try {
@@ -572,7 +584,10 @@ export async function renderAnalytics(s: Pick<AdminClientStrings, 'loadError'> &
   const installs = Array.isArray((data as Record<string, unknown>)['installs'])
     ? ((data as Record<string, unknown>)['installs'] as InstallPayloadRow[])
     : [];
-  if (funnel.length === 0 && installs.length === 0) {
+  const wa = Array.isArray((data as Record<string, unknown>)['wa'])
+    ? ((data as Record<string, unknown>)['wa'] as WaPayloadRow[])
+    : [];
+  if (funnel.length === 0 && installs.length === 0 && wa.length === 0) {
     say(s.analyticsEmpty ?? 'No analytics yet.');
     showTables(false);
     return;
@@ -665,6 +680,7 @@ export async function renderAnalytics(s: Pick<AdminClientStrings, 'loadError'> &
       renderInstalls();
     };
   }
+  renderWaTable(s, wa);
   showTables(true);
   if (glance) {
     glance.textContent = fill(s.analyticsSummary ?? '{funnel} funnel · {installs} installs', {

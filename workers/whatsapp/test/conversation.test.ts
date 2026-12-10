@@ -3038,3 +3038,146 @@ test('a classifier model failure logs classifier-fallback-human after the captur
     spy.mockRestore();
   }
 });
+
+// The cookieless funnel: every milestone and every handoff to a person
+// counts exactly one aggregate point, with the bubble page code (or direct)
+// as origin. If the conversation wiring is removed these tests go red.
+describe('whatsapp funnel wiring', () => {
+  interface FunnelPoint {
+    indexes: string[];
+    blobs: string[];
+    doubles: number[];
+  }
+  function funnelEnv(base: Record<string, unknown>): { env: Record<string, unknown>; points: FunnelPoint[] } {
+    const points: FunnelPoint[] = [];
+    return {
+      env: {
+        ...base,
+        WA_FUNNEL: {
+          writeDataPoint: (p: FunnelPoint): void => {
+            points.push(p);
+          },
+        },
+      },
+      points,
+    };
+  }
+  function funnelEvents(points: FunnelPoint[]): string[] {
+    return points.map((p) => p.indexes[0]);
+  }
+  function handoffBlobs(points: FunnelPoint[]): string[][] {
+    return points.filter((p) => p.indexes[0] === 'wa_handoff').map((p) => p.blobs);
+  }
+
+  test('first contact counts once with the bubble page code as origin', async () => {
+    const { ctx } = makeCtx();
+    const { env: fenv, points } = funnelEnv(env);
+    const c = new Conversation(ctx as never, fenv as never);
+    (answer as jest.Mock).mockResolvedValue({ reply: 'Hola', booking: false, handoff: false });
+
+    await say(c, inbound({ id: 'wamid.w1', text: 'Hola, vengo de la página canopy' }));
+
+    expect(points.filter((p) => p.indexes[0] === 'wa_first_contact')).toEqual([
+      {
+        indexes: ['wa_first_contact'],
+        blobs: ['wa_first_contact', 'first_contact', 'canopy', '', '', '', '', ''],
+        doubles: [1],
+      },
+    ]);
+    // A second message from the same chat is not a new first contact.
+    await say(c, inbound({ id: 'wamid.w2', text: 'otra cosa', timestamp: AT + 60 }));
+    expect(points.filter((p) => p.indexes[0] === 'wa_first_contact')).toHaveLength(1);
+  });
+
+  test('a model handoff counts separately with the route as stage', async () => {
+    const fetchMock = jest.fn(async () => new Response(JSON.stringify({ name: 'ana' }), { status: 200 }));
+    const { ctx } = makeCtx();
+    const { env: fenv, points } = funnelEnv(REGISTRY_ENV(fetchMock));
+    const c = new Conversation(ctx as never, fenv as never);
+    (answer as jest.Mock).mockResolvedValue({
+      reply: 'Te paso con una persona',
+      booking: false,
+      handoff: true,
+    });
+
+    await say(c, inbound({ id: 'wamid.w3', text: 'quiero hablar con una persona' }));
+
+    expect(funnelEvents(points)).toContain('wa_first_contact');
+    expect(handoffBlobs(points)).toEqual([['wa_handoff', 'question', 'direct', '', '', '', '', '']]);
+  });
+
+  test('a capture handoff counts with the capture route as stage', async () => {
+    const fetchMock = jest.fn(async () => new Response(JSON.stringify({ name: 'ana' }), { status: 200 }));
+    const { ctx } = makeCtx();
+    const { env: fenv, points } = funnelEnv(REGISTRY_ENV(fetchMock));
+    const c = new Conversation(ctx as never, fenv as never);
+    (classify as jest.Mock).mockImplementation(async (...args: unknown[]) => {
+      (args[5] as () => void)();
+      return 'human';
+    });
+
+    await say(c, inbound({ id: 'wamid.w4', text: 'necesito ayuda' }));
+    await say(c, inbound({ id: 'wamid.w5', text: 'sí', timestamp: AT + 60 }));
+
+    expect(handoffBlobs(points)).toEqual([['wa_handoff', 'capture', 'direct', '', '', '', '', '']]);
+  });
+
+  test('a no-slot booking handoff counts with the booking stage', async () => {
+    const fetchMock = jest.fn(async () => new Response(JSON.stringify({ name: 'ana' }), { status: 200 }));
+    const bookingRegistryEnv = {
+      ...BOOKING_ENV,
+      REGISTRY: {
+        idFromName: (name: string) => name,
+        get: jest.fn(() => ({ fetch: fetchMock })),
+      },
+    };
+    const { ctx } = makeCtx();
+    const { env: fenv, points } = funnelEnv(bookingRegistryEnv);
+    const c = new Conversation(ctx as never, fenv as never);
+    (answer as jest.Mock).mockResolvedValue({ reply: 'x', booking: true, handoff: false, service: 'first-call' });
+    (intake as jest.Mock).mockResolvedValue({ status: 'ready', reply: '' });
+    (calendarCall as jest.Mock).mockResolvedValue({ ok: true, active: null, slots: [] });
+
+    await say(c, inbound({ id: 'wamid.w6', text: 'quiero agendar una llamada' }));
+    await say(c, inbound({ id: 'wamid.w7', text: 'quiero lograr X, uso Y', timestamp: AT + 60 }));
+
+    expect(handoffBlobs(points)).toEqual([['wa_handoff', 'booking', 'direct', '', '', '', '', '']]);
+  });
+
+  test('an auto-confirmed hold counts payment verified before booking confirmed', async () => {
+    const fetchMock = jest.fn(async () => new Response(JSON.stringify({ name: 'ana' }), { status: 200 }));
+    const { ctx, storage } = makeCtx();
+    const { env: fenv, points } = funnelEnv({
+      ...BOOKING_ENV,
+      REGISTRY: {
+        idFromName: (name: string) => name,
+        get: jest.fn(() => ({ fetch: fetchMock })),
+      },
+    });
+    const c = new Conversation(ctx as never, fenv as never);
+    storage.sql.exec(
+      'INSERT INTO state (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+      'booking',
+      JSON.stringify({
+        lang: 'es',
+        service: 'first-call',
+        phase: 'held',
+        eventId: 'ev1',
+        start: SLOT_A,
+        createdAt: Date.now() - 2 * 3600 * 1000,
+        reminded: true,
+        phone: CLIENT,
+        name: '',
+        brief: [],
+        offered: [SLOT_A],
+      })
+    );
+    (calendarCall as jest.Mock).mockResolvedValue({ ok: true, confirmed: true });
+
+    await c.alarm();
+
+    expect(funnelEvents(points)).toEqual(['wa_payment_verified', 'wa_booking_confirmed']);
+    expect(points[0].blobs).toEqual(['wa_payment_verified', 'payment_verified', 'direct', '', '', '', '', '']);
+    expect(points[1].blobs).toEqual(['wa_booking_confirmed', 'booking_confirmed', 'direct', '', '', '', '', '']);
+  });
+});

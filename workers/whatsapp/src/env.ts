@@ -5,6 +5,11 @@ export interface Env {
   REGISTRY?: DurableObjectNamespace<import('./operator').Operator>;
   /** Service binding to the standalone booking worker (booking.univerlab.org). */
   BOOKING?: Fetcher;
+  /** Aggregate-only WhatsApp funnel counting in `univerlab_funnel`. Optional
+   *  in dev: the writer degrades silently when the binding is absent. */
+  WA_FUNNEL?: {
+    writeDataPoint(point: { indexes: string[]; blobs: string[]; doubles: number[] }): void;
+  };
   /** Shared secret for the booking worker's POST /internal/call (agent door). */
   INTERNAL_CALL_SECRET?: string;
   /** Shared secret for the site's POST /internal/signed (signing notices). */

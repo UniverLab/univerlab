@@ -37,6 +37,7 @@ import {
   type PausedNotice,
 } from './guard';
 import { logHandoff, type HandoffCause } from './handoff-log';
+import { parseOrigin, recordWa } from './funnel';
 import { chainRunner } from './provider';
 import { awayNotice, isQuietHour, nextBusinessMorning, quietStartBefore } from './quiet';
 import {
@@ -678,8 +679,10 @@ export class Conversation extends DurableObject<Env> {
         summary: serviceLabel(st.lang, st.service) + ' · ' + (st.name || '+' + st.phone),
       });
       if (!res.ok) return { ok: false };
+      recordWa(this.env, 'wa_payment_verified', this.state('waOrigin'));
       st.phase = 'booked';
       this.state('booking', JSON.stringify(st));
+      recordWa(this.env, 'wa_booking_confirmed', this.state('waOrigin'));
       const at = Date.now();
       const text = renderBooking(CONFIRMED[st.lang], {
         slot: formatSlot(st.start ?? '', st.lang),
@@ -825,6 +828,7 @@ export class Conversation extends DurableObject<Env> {
       brief: [],
     };
     this.state('booking', JSON.stringify(booking));
+    recordWa(this.env, 'wa_booking_started', this.state('waOrigin'));
     const text = offerText(lang, slots.map((s) => formatSlot(s, lang)));
     await this.sendClient(phone, text, Math.floor(now / 1000), 'a-op-delivery-offer', lang, true);
     // No alarm: the next client message sets the retention deadline, and an
@@ -997,8 +1001,12 @@ export class Conversation extends DurableObject<Env> {
           });
           await this.deregister(st.phone);
         } else if (res.ok && res.confirmed === true) {
+          // The calendar confirmed the hold, so the payment stands verified
+          // like an operator confirm: both stages count, in funnel order.
+          recordWa(this.env, 'wa_payment_verified', this.state('waOrigin'));
           st.phase = 'booked';
           this.state('booking', JSON.stringify(st));
+          recordWa(this.env, 'wa_booking_confirmed', this.state('waOrigin'));
           const text = renderBooking(CONFIRMED[st.lang], {
             slot: formatSlot(st.start ?? '', st.lang),
           });
@@ -1022,6 +1030,7 @@ export class Conversation extends DurableObject<Env> {
   private async finishBooking(m: Inbound, st: IntakeState): Promise<void> {
     logHandoff(st.lang, 'booking', m.from, 'booking-confirm');
     this.state('handoff', '1');
+    recordWa(this.env, 'wa_handoff', this.state('waOrigin'), this.waHandoffStage('booking'));
     const b = await brief(this.ai(), st, modelConfig(this.env));
     this.briefs(1, m.timestamp, m.from, m.name ?? '', st.lang, st.service, JSON.stringify(b.bullets));
     const name = await register(this.env, {
@@ -1068,6 +1077,7 @@ export class Conversation extends DurableObject<Env> {
     logHandoff(lang, route, m.from, 'calendar-down');
     this.state('booking', null);
     this.state('handoff', '1');
+    recordWa(this.env, 'wa_handoff', this.state('waOrigin'), this.waHandoffStage(route));
     const registered = await register(this.env, {
       phone: m.from,
       name,
@@ -1099,6 +1109,7 @@ export class Conversation extends DurableObject<Env> {
     logHandoff(lang, 'booking', phone, `booking-limit:${reason}`);
     this.state('booking', null);
     this.state('handoff', '1');
+    recordWa(this.env, 'wa_handoff', this.state('waOrigin'), this.waHandoffStage('booking'));
     const registered = await refuseAndHandOff(this.env, { lang, phone, name, service, brief, reason });
     this.state('name', registered);
     const text = LIMIT_TEXT[reason][lang];
@@ -1173,6 +1184,7 @@ export class Conversation extends DurableObject<Env> {
     this.state('booking', JSON.stringify(booking));
     this.state('intake', null);
     this.state('intakeReason', null);
+    recordWa(this.env, 'wa_booking_started', this.state('waOrigin'));
     const text = offerText(st.lang, slots.map((s) => formatSlot(s, st.lang)));
     await this.sendClient(m.from, text, m.timestamp, 'a-' + m.id + '-offer', st.lang);
   }
@@ -1353,6 +1365,8 @@ export class Conversation extends DurableObject<Env> {
     // One authorisation books once: the delivery consumes it here.
     if (st.service === 'delivery') this.state('deliveryAuth', null);
     this.state('booking', JSON.stringify(st));
+    if (kind === 'hold') recordWa(this.env, 'wa_slot_held', this.state('waOrigin'));
+    else recordWa(this.env, 'wa_booking_confirmed', this.state('waOrigin'));
     if (kind === 'hold') {
       const held = await register(this.env, {
         phone: st.phone,
@@ -1432,8 +1446,10 @@ export class Conversation extends DurableObject<Env> {
       await this.calendarDown(m, st.lang, st.service, st.brief, st.name);
       return;
     }
+    const handoffStage = st.phase || 'booking';
     this.state('booking', null);
     this.state('handoff', '1');
+    recordWa(this.env, 'wa_handoff', this.state('waOrigin'), handoffStage);
     const cancelled = await register(this.env, {
       phone: st.phone,
       name: st.name,
@@ -1626,6 +1642,12 @@ export class Conversation extends DurableObject<Env> {
     this.state('retention', String(retention));
     await markRead(this.env, m.id);
     const operator = this.env.OPERATOR_PHONE.replace(/\D/g, '');
+    if (firstContact && m.from !== operator) {
+      // The origin is parsed once from the first message and kept in state
+      // for every later funnel point; the operator's own messages never count.
+      this.state('waOrigin', parseOrigin(m.text ?? ''));
+      recordWa(this.env, 'wa_first_contact', this.state('waOrigin'));
+    }
     if (m.from === operator) {
       // The operator's own messages are stored and read, never answered.
       let alarm = retention;
@@ -2084,6 +2106,7 @@ export class Conversation extends DurableObject<Env> {
           classifierFallback = true;
         }
       );
+      recordWa(this.env, 'wa_reason_classified', this.state('waOrigin'));
       const startIntake = async (service: IntakeState['service']): Promise<void> => {
         const ask = INTAKE_ASK[lang];
         await this.sendClient(m.from, ask, m.timestamp, 'a-' + m.id, lang);
@@ -2368,6 +2391,7 @@ export class Conversation extends DurableObject<Env> {
   ): Promise<void> {
     logHandoff(lang, route, m.from, cause);
     this.state('handoff', '1');
+    recordWa(this.env, 'wa_handoff', this.state('waOrigin'), this.waHandoffStage(route));
     this.state('capture', null);
     const registered = await register(this.env, {
       phone: m.from,
@@ -2458,9 +2482,25 @@ export class Conversation extends DurableObject<Env> {
     await this.armNext(Date.now());
   }
 
+  /** The stage a handoff counts under: the live booking phase when there
+   *  is one, otherwise the route that handed off. Never throws. */
+  private waHandoffStage(route: string): string {
+    try {
+      const raw = this.state('booking');
+      if (raw) {
+        const phase = (JSON.parse(raw) as { phase?: unknown }).phase;
+        if (typeof phase === 'string' && phase !== '') return phase.slice(0, 64);
+      }
+    } catch {
+      // A corrupt booking state still hands off under the route.
+    }
+    return route.slice(0, 64);
+  }
+
   private async notify(m: Inbound, cause: HandoffCause, route: string): Promise<void> {
     logHandoff(detectLang(m.text ?? ''), route, m.from, cause);
     this.state('handoff', '1');
+    recordWa(this.env, 'wa_handoff', this.state('waOrigin'), this.waHandoffStage(route));
     const lang = detectLang(m.text ?? '');
     const registered = await register(this.env, {
       phone: m.from,
