@@ -80,6 +80,11 @@ const bookingApi = import.meta.env.PUBLIC_BOOKING_API || 'https://booking.univer
           data-booking-ok={a.bookingOk}
           data-booking-down={a.bookingDown}
           data-booking-line={a.bookingLine}
+          data-booking-digest-sent={a.bookingDigestSent}
+          data-booking-digest-pending={a.bookingDigestPending}
+          data-booking-digest-failed={a.bookingDigestFailed}
+          data-booking-digest-reason={JSON.stringify(a.bookingDigestReason)}
+          data-booking-note-failed={a.bookingNoteFailed}
           data-load-error={a.loadError}
           data-audits-empty={a.auditsEmpty}
           data-action-missing={a.actionMissing}
@@ -224,6 +229,18 @@ const bookingApi = import.meta.env.PUBLIC_BOOKING_API || 'https://booking.univer
     const el = document.getElementById('admin-audits');
     const up = document.getElementById('admin-upload');
     const an = document.getElementById('admin-analytics');
+    // The operator failure codes ride as one JSON attribute; an unreadable
+    // value leaves the client's own fallback in place.
+    const readReasons = (raw: string | undefined): Record<string, string> => {
+      try {
+        const parsed = JSON.parse(raw ?? '{}') as unknown;
+        return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
+          ? (parsed as Record<string, string>)
+          : {};
+      } catch {
+        return {};
+      }
+    };
     initAdminPage(
       {
         visibilityPublic: el?.dataset['visibilityPublic'] ?? '',
@@ -250,6 +267,11 @@ const bookingApi = import.meta.env.PUBLIC_BOOKING_API || 'https://booking.univer
         bookingOk: el?.dataset['bookingOk'] ?? '',
         bookingDown: el?.dataset['bookingDown'] ?? '',
         bookingLine: el?.dataset['bookingLine'] ?? '',
+        bookingDigestSent: el?.dataset['bookingDigestSent'] ?? '',
+        bookingDigestPending: el?.dataset['bookingDigestPending'] ?? '',
+        bookingDigestFailed: el?.dataset['bookingDigestFailed'] ?? '',
+        bookingDigestReason: readReasons(el?.dataset['bookingDigestReason']),
+        bookingNoteFailed: el?.dataset['bookingNoteFailed'] ?? '',
         loadError: el?.dataset['loadError'] ?? '',
         auditsEmpty: el?.dataset['auditsEmpty'] ?? '',
         actionMissing: el?.dataset['actionMissing'] ?? '',

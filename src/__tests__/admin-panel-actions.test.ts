@@ -253,6 +253,12 @@ async function waitFor(predicate: () => boolean, timeoutMs = 2000): Promise<void
   }
 }
 
+/** The intake hashes each asset with crypto.subtle (real async work) before it
+ *  renders, so wait on the render, not on a count of timer ticks. */
+async function previewRendered(): Promise<void> {
+  await waitFor(() => !(document.getElementById('admin-upload-preview') as HTMLElement).hidden);
+}
+
 /** The panel's fetch wired to the real handlers over the bucket. Rejections
  *  stand in for a dropped network on the named actions. */
 function bridgeFetch(bucket: Bucket, fail?: { visibility?: boolean; remove?: boolean }): jest.Mock {
@@ -544,7 +550,7 @@ describe('admin panel actions over both layouts', () => {
     initAdminPage(strings(), { bookingApi: 'https://booking.univerlab.org' });
     await flush();
     selectFiles(uploadSelection().files);
-    await flush();
+    await previewRendered();
 
     const preview = document.getElementById('admin-upload-preview') as HTMLElement;
     expect(preview.hidden).toBe(false);
@@ -584,7 +590,7 @@ describe('admin panel actions over both layouts', () => {
     initAdminPage(strings(), { bookingApi: 'https://booking.univerlab.org' });
     await flush();
     selectFiles(uploadSelection().files);
-    await flush();
+    await previewRendered();
     expect(editionInput().value).toBe('sys-2026-03');
 
     systemInput().value = 'sys2';
@@ -604,7 +610,7 @@ describe('admin panel actions over both layouts', () => {
     initAdminPage(strings(), { bookingApi: 'https://booking.univerlab.org' });
     await flush();
     selectFiles(uploadSelection().files);
-    await flush();
+    await previewRendered();
 
     sendButton().click();
     await flush(2);
@@ -634,7 +640,7 @@ describe('admin panel actions over both layouts', () => {
     initAdminPage(strings(), { bookingApi: 'https://booking.univerlab.org' });
     await flush();
     selectFiles(uploadSelection().files);
-    await flush();
+    await previewRendered();
 
     sendButton().click();
     await flush();
@@ -655,7 +661,7 @@ describe('admin panel actions over both layouts', () => {
     const drop = new Event('drop', { bubbles: true });
     Object.defineProperty(drop, 'dataTransfer', { value: { files: uploadSelection().files } });
     section.dispatchEvent(drop);
-    await flush();
+    await previewRendered();
 
     expect((document.getElementById('admin-upload-preview') as HTMLElement).hidden).toBe(false);
     expect((document.getElementById('admin-upload-target') as HTMLElement).hidden).toBe(false);

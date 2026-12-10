@@ -2418,6 +2418,58 @@ test('a tool-less open-source question hands off with the fallback and the hando
   expect(operatorBodies()).toHaveLength(0);
 });
 
+test('an off-topic classification still answers a message naming a lab tool', async () => {
+  const { ctx } = makeCtx();
+  const c = new Conversation(ctx as never, env as never);
+  (classify as jest.Mock).mockResolvedValue('off-topic');
+  (answer as jest.Mock).mockResolvedValue({ reply: 'respuesta del modelo', booking: false, handoff: false });
+
+  await say(c, inbound({ id: 'wamid.r14f1', text: 'Estoy probando la herramienta de facet' }));
+  await say(c, inbound({ id: 'wamid.r14f2', text: 'FacetMedia', timestamp: AT + 60 }));
+
+  expect(clientTexts()).toEqual([
+    OPENING.es,
+    expect.stringContaining('uv tool install facetmedia'),
+    expect.stringContaining('uv tool install facetmedia'),
+  ]);
+  expect(answer).toHaveBeenCalledTimes(2);
+  expect(operatorBodies()).toHaveLength(0);
+});
+
+test('an off-topic classification still starts the bug capture for a named tool', async () => {
+  const { ctx } = makeCtx();
+  const c = new Conversation(ctx as never, env as never);
+  (classify as jest.Mock).mockResolvedValue('off-topic');
+  (answer as jest.Mock).mockResolvedValue({ reply: 'respuesta del modelo', booking: false, handoff: false });
+  const ask = (es as unknown as { wa: { ask: Record<string, string[]> } }).wa.ask;
+
+  await say(c, inbound({ id: 'wamid.r14f3', text: 'facetmedia se crashea al abrir' }));
+
+  expect(clientTexts()).toEqual([OPENING.es, ask['open-source-bug'][0]]);
+  expect(operatorBodies()).toHaveLength(0);
+});
+
+test('an off-topic message without a tool name stays off-topic after a tool question', async () => {
+  const { ctx } = makeCtx();
+  const c = new Conversation(ctx as never, env as never);
+  (classify as jest.Mock).mockResolvedValue('off-topic');
+  (answer as jest.Mock).mockResolvedValue({ reply: 'respuesta del modelo', booking: false, handoff: false });
+  const wa = (es as unknown as { wa: { fixed: Record<string, string> } }).wa;
+
+  await say(c, inbound({ id: 'wamid.r14f4', text: '¿quién ganó el partido?' }));
+  await say(c, inbound({ id: 'wamid.r14f5', text: 'Estoy probando la herramienta de facet', timestamp: AT + 60 }));
+  await say(c, inbound({ id: 'wamid.r14f6', text: '¿quién ganó el partido?', timestamp: AT + 120 }));
+
+  expect(clientTexts()).toEqual([
+    OPENING.es,
+    wa.fixed.offTopic,
+    expect.stringContaining('uv tool install facetmedia'),
+    wa.fixed.offTopic,
+  ]);
+  expect(answer).toHaveBeenCalledTimes(1);
+  expect(operatorBodies()).toHaveLength(0);
+});
+
 test('the exact deletion phrase wins over an open capture', async () => {
   const { ctx } = makeCtx();
   const c = new Conversation(ctx as never, env as never);

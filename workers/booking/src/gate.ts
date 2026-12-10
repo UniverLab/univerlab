@@ -41,6 +41,13 @@ export class Gate extends DurableObject<Env> {
       )
     `);
     sql.exec(`CREATE INDEX IF NOT EXISTS hits_addr_bucket_at ON hits (addr, bucket, at)`);
+    sql.exec(`
+      CREATE TABLE IF NOT EXISTS kv (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL,
+        at INTEGER NOT NULL
+      )
+    `);
   }
 
   private serial<T>(fn: () => Promise<T>): Promise<T> {
@@ -65,10 +72,16 @@ export class Gate extends DurableObject<Env> {
         return Response.json({ ok: false, reason: 'unavailable' }, { status: 400 });
       }
       const args = body as Record<string, unknown>;
-      if (args.action !== 'check') {
-        return Response.json({ ok: false, reason: 'unavailable' }, { status: 400 });
+      if (args.action === 'check') {
+        return Response.json(await this.serial(() => this.opCheck(args)));
       }
-      return Response.json(await this.serial(() => this.opCheck(args)));
+      if (args.action === 'notifyGet') {
+        return Response.json(await this.serial(() => this.opNotifyGet(args)));
+      }
+      if (args.action === 'notifySet') {
+        return Response.json(await this.serial(() => this.opNotifySet(args)));
+      }
+      return Response.json({ ok: false, reason: 'unavailable' }, { status: 400 });
     } catch {
       return Response.json({ ok: false, reason: 'unavailable' });
     }
@@ -90,6 +103,28 @@ export class Gate extends DurableObject<Env> {
       .toArray() as Array<{ at: number }>;
     if (rows.length >= limit) return { ok: false };
     sql.exec('INSERT INTO hits (addr, bucket, at) VALUES (?, ?, ?)', addr, bucket, now);
+    return { ok: true };
+  }
+
+  /** One small string kept beside the rate limits: the operator notification
+   *  status the control room reads. Missing keys read as null. */
+  private async opNotifyGet(args: Record<string, unknown>): Promise<Record<string, unknown>> {
+    const key = typeof args.key === 'string' ? args.key : '';
+    if (!key) return { ok: false, reason: 'unavailable' };
+    const sql = this.ctx.storage.sql as unknown as Sql;
+    const rows = sql.exec('SELECT value FROM kv WHERE key = ?', key).toArray() as Array<{ value: string }>;
+    return { ok: true, value: rows.length > 0 ? rows[0].value : null };
+  }
+
+  /** Store one status document; the 4 000-character cap keeps abuse from
+   *  growing the store. An oversized value is refused, never truncated. */
+  private async opNotifySet(args: Record<string, unknown>): Promise<Record<string, unknown>> {
+    const key = typeof args.key === 'string' ? args.key : '';
+    const value = typeof args.value === 'string' ? args.value : '';
+    const now = typeof args.now === 'number' ? args.now : Date.now();
+    if (!key || value.length > 4000) return { ok: false, reason: 'unavailable' };
+    const sql = this.ctx.storage.sql as unknown as Sql;
+    sql.exec('INSERT OR REPLACE INTO kv (key, value, at) VALUES (?, ?, ?)', key, value, now);
     return { ok: true };
   }
 }

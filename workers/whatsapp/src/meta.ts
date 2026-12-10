@@ -55,30 +55,80 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+/** Key names only, filtered to safe lowercase identifiers so a phone number
+ *  or user id can never reach the log line. */
+function keysOf(value: Record<string, unknown>): string[] {
+  return Object.keys(value)
+    .filter((k) => /^[a-z_]{1,40}$/.test(k))
+    .sort();
+}
+
+function skip(at: string, keys: string[] = []): void {
+  console.warn(JSON.stringify({ event: 'wa_inbound_skip', at, keys }));
+}
+
 const MEDIA_KEYS = ['image', 'audio', 'video', 'document', 'sticker'];
 
 export function parseInbound(payload: unknown): Inbound[] {
   try {
-    if (!isPlainObject(payload)) return [];
+    if (!isPlainObject(payload)) {
+      skip('payload');
+      return [];
+    }
     const entries = payload['entry'];
-    if (!Array.isArray(entries)) return [];
+    if (!Array.isArray(entries)) {
+      skip('entries');
+      return [];
+    }
     const out: Inbound[] = [];
     for (const entry of entries) {
-      if (!isPlainObject(entry)) continue;
+      if (!isPlainObject(entry)) {
+        skip('entry');
+        continue;
+      }
       const changes = entry['changes'];
-      if (!Array.isArray(changes)) continue;
+      if (!Array.isArray(changes)) {
+        skip('changes');
+        continue;
+      }
       for (const change of changes) {
-        if (!isPlainObject(change)) continue;
+        if (!isPlainObject(change)) {
+          skip('change');
+          continue;
+        }
         const value = change['value'];
-        if (!isPlainObject(value)) continue;
+        if (!isPlainObject(value)) {
+          skip('value');
+          continue;
+        }
         const messages = value['messages'];
-        if (!Array.isArray(messages)) continue;
+        if (!Array.isArray(messages)) {
+          // Absent or null messages next to a statuses array is a delivery
+          // status callback, not an inbound message: silent as before.
+          if (!(messages == null && Array.isArray(value['statuses']))) {
+            skip('messages', keysOf(value));
+          }
+          continue;
+        }
         const contacts = Array.isArray(value['contacts']) ? value['contacts'] : [];
         for (const msg of messages) {
-          if (!isPlainObject(msg)) continue;
+          if (!isPlainObject(msg)) {
+            skip('message');
+            continue;
+          }
           const { id, from, type } = msg as Record<string, unknown>;
-          if (typeof id !== 'string' || !id || typeof from !== 'string' || !from) continue;
-          if (typeof type !== 'string' || !type) continue;
+          if (typeof id !== 'string' || !id) {
+            skip('no-id', keysOf(msg));
+            continue;
+          }
+          if (typeof from !== 'string' || !from) {
+            skip('no-from', keysOf(msg));
+            continue;
+          }
+          if (typeof type !== 'string' || !type) {
+            skip('no-type', keysOf(msg));
+            continue;
+          }
           const inbound: Inbound = {
             id,
             from,
@@ -119,6 +169,7 @@ export function parseInbound(payload: unknown): Inbound[] {
     }
     return out;
   } catch {
+    skip('exception');
     return [];
   }
 }

@@ -18,6 +18,7 @@ jest.mock('../src/daybook', () => ({ runBookingDigest: jest.fn(async () => undef
 
 import worker from '../src/index';
 import { runBookingDigest } from '../src/daybook';
+import { bogotaDateKey } from '../src/schedule';
 
 function calendarNs(handler: (body: Record<string, unknown>) => Record<string, unknown>) {
   const seen: Record<string, unknown>[] = [];
@@ -209,4 +210,67 @@ test('the Cron Trigger hands every scheduled wake to the digest run', async () =
 
   expect(runBookingDigest).toHaveBeenCalledTimes(1);
   expect(runBookingDigest).toHaveBeenCalledWith(env, at);
+});
+
+/** A GATE stub with its own key/value store. */
+function statusGate(kv: Map<string, string>) {
+  return {
+    idFromName: (name: string) => name,
+    get: (_id: string) => ({
+      fetch: async (req: Request) => {
+        const body = (await req.json()) as { action: string; key?: string; value?: string };
+        if (body.action === 'notifyGet') return Response.json({ ok: true, value: kv.get(body.key ?? '') ?? null });
+        if (body.action === 'notifySet') {
+          kv.set(body.key ?? '', body.value ?? '');
+          return Response.json({ ok: true });
+        }
+        return Response.json({ ok: false });
+      },
+    }),
+  };
+}
+
+function statusRequest(secret: string | null): Request {
+  const headers: Record<string, string> = {};
+  if (secret !== null) headers.authorization = `Bearer ${secret}`;
+  return new Request('https://booking.univerlab.org/internal/operator-status', { headers });
+}
+
+test('the operator status door is unavailable without its secret and refuses a wrong bearer', async () => {
+  const unconfigured = await worker.fetch(statusRequest(null), {} as never, {} as ExecutionContext);
+  expect(unconfigured.status).toBe(503);
+  expect(await unconfigured.json()).toEqual({ ok: false, reason: 'unavailable' });
+
+  const env = { SIGN_BOOKING_SECRET: SECRET } as never;
+  const missing = await worker.fetch(statusRequest(null), env, {} as ExecutionContext);
+  expect(missing.status).toBe(401);
+  const wrong = await worker.fetch(statusRequest('nope'), env, {} as ExecutionContext);
+  expect(wrong.status).toBe(401);
+  expect(await wrong.json()).toEqual({ ok: false, reason: 'unauthorized' });
+});
+
+test('the operator status door reports today\'s digest and the last note', async () => {
+  const today = bogotaDateKey(Date.now());
+  const digest = { state: 'sent', dateKey: today, at: 1000, attempts: 1 };
+  const note = { state: 'failed', reason: 'unreachable', at: 2000, attempts: 2 };
+  const kv = new Map([['operator-notify', JSON.stringify({ digest, note })]]);
+  const env = { SIGN_BOOKING_SECRET: SECRET, GATE: statusGate(kv) } as never;
+
+  const res = await worker.fetch(statusRequest(SECRET), env, {} as ExecutionContext);
+
+  expect(res.status).toBe(200);
+  expect(await res.json()).toEqual({ ok: true, dateKey: today, digest, note, store: true });
+});
+
+test('a digest marker from another day reads as not sent yet', async () => {
+  const today = bogotaDateKey(Date.now());
+  const kv = new Map([
+    ['operator-notify', JSON.stringify({ digest: { state: 'sent', dateKey: '2000-01-01', at: 1, attempts: 1 } })],
+  ]);
+  const env = { SIGN_BOOKING_SECRET: SECRET, GATE: statusGate(kv) } as never;
+
+  const res = await worker.fetch(statusRequest(SECRET), env, {} as ExecutionContext);
+
+  expect(res.status).toBe(200);
+  expect(await res.json()).toEqual({ ok: true, dateKey: today, digest: null, note: null, store: true });
 });

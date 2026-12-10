@@ -372,6 +372,14 @@ test('a follow-up that is only understandable with context resolves to question'
   ).resolves.toBe('question');
 });
 
+test('classify prompt names every open tool id, display name and command', () => {
+  for (const lang of ['es', 'en'] as const) {
+    const prompt = classifyPrompt(lang).toLowerCase();
+    expect(prompt).toContain('facetmedia');
+    expect(prompt).toContain('command facet');
+  }
+});
+
 test('a what-can-you-do question is routed as question', async () => {
   expect(classifyPrompt('es')).toContain('what this agent can do');
   const ai = aiFor('{"reason": "question"}');

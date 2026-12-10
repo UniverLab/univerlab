@@ -59,6 +59,29 @@ function esc(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+/** Commands whose name differs from the tool id; every other tool's
+ *  command is its id. */
+export const TOOL_COMMAND: Record<string, string> = { facetmedia: 'facet' };
+
+export function commandName(id: string): string {
+  return TOOL_COMMAND[id] ?? id;
+}
+
+/** First open tool whose id, display name or command appears in the text
+ *  as a whole word, ignoring case and accents; never docs-page words. */
+export function namedTool(text: string, lang: Lang): ToolFact | undefined {
+  const norm = text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+  const hits = (key: string) =>
+    key !== '' &&
+    new RegExp('(^|[^a-z0-9])' + esc(key.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()) + '([^a-z0-9]|$)').test(
+      norm
+    );
+  return toolFacts(lang).find((f) => [f.id, f.name, commandName(f.id)].some(hits));
+}
+
 /** Whole-word stopwords in both languages: never distinctive docs keys, so a
  *  sentence containing only them (e.g. "what is the price?") stays tool-less
  *  instead of matching whichever tool uses one in a page title. */

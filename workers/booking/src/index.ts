@@ -1,6 +1,8 @@
 import { handlePublicBooking } from './public-booking';
 import { runBookingDigest } from './daybook';
 import type { Env } from './env';
+import { readOperatorStatus } from './operator-client';
+import { bogotaDateKey } from './schedule';
 
 export { Calendar } from './calendar';
 export { Gate } from './gate';
@@ -43,6 +45,27 @@ export default {
       } catch {
         return Response.json({ ok: false, reason: 'calendar-down' }, { status: 503 });
       }
+    }
+    if (url.pathname === '/internal/operator-status') {
+      // The control room asks whether today's digest went out, through the
+      // Pages Function that holds the same shared secret. No Access JWT
+      // here: the bearer is the only key, and without it nothing answers.
+      if (req.method !== 'GET') return new Response('method not allowed', { status: 405 });
+      const secret = env.SIGN_BOOKING_SECRET;
+      if (!secret) return Response.json({ ok: false, reason: 'unavailable' }, { status: 503 });
+      if (req.headers.get('Authorization') !== `Bearer ${secret}`) {
+        return Response.json({ ok: false, reason: 'unauthorized' }, { status: 401 });
+      }
+      const dateKey = bogotaDateKey(Date.now());
+      const status = await readOperatorStatus(env);
+      const digest = status?.digest && status.digest.dateKey === dateKey ? status.digest : null;
+      return Response.json({
+        ok: true,
+        dateKey,
+        digest,
+        note: status?.note ?? null,
+        store: status !== null,
+      });
     }
     if (url.pathname === '/health') {
       // The admin room reads this cross-origin in the browser: echo the

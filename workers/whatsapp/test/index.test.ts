@@ -35,6 +35,109 @@ function registryNs(handler: (body: Record<string, unknown>) => unknown) {
 
 const CTX = {} as ExecutionContext;
 
+async function sign(body: string, secret: string): Promise<string> {
+  const key = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign']
+  );
+  const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(body));
+  return 'sha256=' + [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function webhook(body: string, signature: string | null, env: unknown) {
+  const pending: Promise<unknown>[] = [];
+  const ctx = {
+    waitUntil: (p: Promise<unknown>) => {
+      pending.push(p);
+    },
+  } as unknown as ExecutionContext;
+  return worker
+    .fetch(
+      new Request('https://agent/webhook', {
+        method: 'POST',
+        headers: signature === null ? {} : { 'x-hub-signature-256': signature },
+        body,
+      }),
+      env as never,
+      ctx
+    )
+    .then(async (res) => {
+      await Promise.all(pending);
+      return res;
+    });
+}
+
+function doNs(method: 'command' | 'receive') {
+  return {
+    idFromName: (name: string) => name,
+    get: (_id: string) => ({
+      [method]: async () => {},
+    }),
+  };
+}
+
+test('POST /webhook logs a warning before the 401 and the 400', async () => {
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  try {
+    const env = { WA_APP_SECRET: 's3cr3t', REGISTRY: doNs('command'), CONVERSATION: doNs('receive') };
+    const badSig = await webhook('{"a":1}', await sign('{"a":2}', 's3cr3t'), env);
+    expect(badSig.status).toBe(401);
+    expect(warn).toHaveBeenCalledWith('{"event":"wa_webhook_bad_signature"}');
+
+    warn.mockClear();
+    const body = '{not json';
+    const badJson = await webhook(body, await sign(body, 's3cr3t'), env);
+    expect(badJson.status).toBe(400);
+    expect(warn).toHaveBeenCalledWith('{"event":"wa_webhook_bad_json"}');
+  } finally {
+    warn.mockRestore();
+  }
+});
+
+test('POST /webhook logs the route of each inbound message', async () => {
+  const log = jest.spyOn(console, 'log').mockImplementation(() => {});
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  try {
+    const env = {
+      WA_APP_SECRET: 's3cr3t',
+      OPERATOR_PHONE: '+57 300 111 2233',
+      REGISTRY: doNs('command'),
+      CONVERSATION: doNs('receive'),
+    };
+    const payload = {
+      object: 'whatsapp_business_account',
+      entry: [
+        {
+          changes: [
+            {
+              value: {
+                messages: [
+                  { id: 'w1', from: '573001112233', timestamp: '1', type: 'text', text: { body: 'hi' } },
+                  { id: 'w2', from: '15551234567', timestamp: '2', type: 'text', text: { body: 'hola' } },
+                ],
+              },
+            },
+          ],
+        },
+      ],
+    };
+    const body = JSON.stringify(payload);
+    const res = await webhook(body, await sign(body, 's3cr3t'), env);
+    expect(res.status).toBe(200);
+    expect(log.mock.calls.map((c) => c[0])).toEqual([
+      '{"event":"wa_inbound","route":"operator"}',
+      '{"event":"wa_inbound","route":"client"}',
+    ]);
+    expect(warn).not.toHaveBeenCalled();
+  } finally {
+    log.mockRestore();
+    warn.mockRestore();
+  }
+});
+
 function notify(body: unknown, env: unknown) {
   return worker.fetch(
     new Request('https://agent/internal/booking-notify', {
