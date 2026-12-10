@@ -8,7 +8,7 @@ workers_dev = true
 # match it.
 [[r2_buckets]]
 binding = "SIGN_DOCS"
-bucket_name = "sign-docs"
+bucket_name = "univerlab-sign"
 
 # The Resend key arrives as a secret (see deploy-sign-reminders.yml), never
 # as a var.
