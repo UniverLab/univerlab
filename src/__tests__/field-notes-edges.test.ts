@@ -30,7 +30,7 @@ describe('matchesExperiment', () => {
     expect(matchesExperiment(entry({ title: 'A quiet note', body: 'nothing here' }), exp)).toBe(false);
   });
   it('a foreign topic never matches', () => {
-    expect(matchesExperiment(entry({ topic: 'texforge', title: 'GitKit' }), exp)).toBe(false);
+    expect(matchesExperiment(entry({ topic: 'letria', title: 'GitKit' }), exp)).toBe(false);
   });
   it('word edges count: gitkitting is not gitkit', () => {
     expect(matchesExperiment(entry({ title: 'gitkitting ahead', body: '' }), exp)).toBe(false);
@@ -42,6 +42,11 @@ describe('normalizeTopic', () => {
     expect(normalizeTopic('  GitKit ')).toBe('gitkit');
     expect(normalizeTopic(42)).toBe('general');
     expect(normalizeTopic('nope')).toBe('general');
+  });
+
+  it('normalizeTopic: the retired texforge topic still displays as letria', () => {
+    expect(normalizeTopic('texforge')).toBe('letria');
+    expect(normalizeTopic('  TexForge ')).toBe('letria');
   });
 });
 

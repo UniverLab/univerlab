@@ -19,6 +19,14 @@
 /es/demo-stage /es/demostage/ 301
 /research /astro-denoise/ 301
 /es/research /es/astro-denoise/ 301
+/texforge /letria/ 301
+/texforge/ /letria/ 301
+/texforge/index.md /letria/index.md 301
+/es/texforge /es/letria/ 301
+/es/texforge/ /es/letria/ 301
+/es/texforge/index.md /es/letria/index.md 301
+/texforge/docs /letria/docs/ 301
+/texforge/docs/* /letria/docs/:splat 301
 /today /newspaper/ 301
 /today/ /newspaper/ 301
 /es/today /es/newspaper/ 301

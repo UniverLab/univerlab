@@ -4,7 +4,7 @@
 // until the operator has tested the flow against it.
 //
 // Flow: create an empty deposition (or a new version of the earlier audit's
-// deposition for a re-audit) -> upload the TeXForge PDF plus the public
+// deposition for a re-audit) -> upload the Letria PDF plus the public
 // annex files into the draft bucket -> set the metadata -> publish -> verify
 // every uploaded file against the record's MD5 checksum. A Zenodo
 // publication cannot be undone, so the CLI confirms before publishing and
@@ -103,7 +103,7 @@ export function depositRefusal(doc: AuditDocument): string | null {
   return null;
 }
 
-/** The catalogue asset ids the deposit uploads: the TeXForge PDF report
+/** The catalogue asset ids the deposit uploads: the Letria PDF report
  *  plus every file of the public annexes, deduplicated. Private annexes
  *  stay out. Null when the PDF is missing — the caller refuses. */
 export function depositAssetIds(doc: AuditDocument): { report: string; files: string[] } | null {

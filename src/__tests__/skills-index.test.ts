@@ -21,7 +21,7 @@ const HEADERS = resolve(__dirname, '..', '..', 'public', '_headers');
 
 describe('front matter reader', () => {
   it('reads a plain scalar', () => {
-    expect(readFrontMatter('---\nname: texforge\n---\nbody').name).toBe('texforge');
+    expect(readFrontMatter('---\nname: letria\n---\nbody').name).toBe('letria');
   });
 
   it('reads a folded block scalar as one line', () => {

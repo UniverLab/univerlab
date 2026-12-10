@@ -219,7 +219,7 @@ function fetchRemoteAuditJson(prefix: string): AuditDocument | null {
   }
 }
 
-// The files a deposit (draft or publication) uploads: the TeXForge PDF
+// The files a deposit (draft or publication) uploads: the Letria PDF
 // plus the public annex files, read from disk and re-checked against the
 // catalogue. Exits on anything publication would keep out of Zenodo, so a
 // draft never holds files publication would refuse.
@@ -230,7 +230,7 @@ function loadDepositFiles(
 ): { filename: string; data: Uint8Array; contentType: string }[] {
   const ids = depositAssetIds(doc);
   if (ids === null) {
-    console.error(`cannot deposit audit '${slug}': no TeXForge PDF report in deliverables`);
+    console.error(`cannot deposit audit '${slug}': no Letria PDF report in deliverables`);
     process.exit(1);
   }
   const byId = new Map(doc.assets.map((a) => [a.id, a]));

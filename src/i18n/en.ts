@@ -178,7 +178,7 @@ export const en = {
       open: ' · click the screen to open it',
       worldHint: {
         canopy: 'seeds the hive automaton',
-        texforge: 'the cursor is the ink roller',
+        letria: 'the cursor is the ink roller',
         gitkit: 'linger on the reed and it ears in pink',
         ghscaff: 'the lantern draws the scaffold',
         'astro-denoise': 'the sky turns; the cursor shifts it',
@@ -956,7 +956,7 @@ export const en = {
     ] },
     money: { kicker: 'Where the money goes', text: 'What comes in at the bench pays for the lab: artificial intelligence models, compute and infrastructure. The tools, the experiments and what we learn stay open.' },
     principles: { kicker: 'How we work', items: ['Everything is a script and lives in version control: no closed magic.', 'The code is yours: it ends up in your repository.', 'One heavy job at a time: we work in focus, not in parallel.'] },
-    proof: { kicker: 'What already came out of this Workbench', items: ['canopy', 'facetmedia', 'gitkit', 'texforge'] },
+    proof: { kicker: 'What already came out of this Workbench', items: ['canopy', 'facetmedia', 'gitkit', 'letria'] },
     close: { head: 'What you commission through the Workbench helps fund the lab: UniverLab’s tools and experiments remain open.', cta: 'Write to the Workbench on WhatsApp →', phone: 'WhatsApp +57 305 389 2323' },
     audits: {
       machineAlt: 'An engraved assayer’s desk: a brass assay instrument under a glass case, a row of brass weights, an open ruled ledger with a loupe, and a seal with a garnet handle',
@@ -986,7 +986,7 @@ export const en = {
       ] as [string, string][] },
       deliver: { kicker: 'What you receive', items: [
         ['Dedicated page', 'A dedicated page on univerlab.org, open only to the addresses you name: a summary for decision makers, the findings by severity, the risk matrix, the table of areas covered, the fix roadmap in priority order and a glossary so a non-specialist can follow.'],
-        ['PDF report', 'A PDF report typeset with TeXForge: every finding in full, with how to reproduce it, its cause, its impact and the recommendation, plus the limits of the audit stated plainly.'],
+        ['PDF report', 'A PDF report typeset with Letria: every finding in full, with how to reproduce it, its cause, its impact and the recommendation, plus the limits of the audit stated plainly.'],
         ['Audit repository', 'The audit repository, private and shared with whoever you name: the isolated environment, every evidence file with its checksum, and the full detail, so each finding can be checked and reproduced. The repository belongs to the lab and is never transferred: we give access to the accounts you name, and you keep your own copy before the deletion date.'],
         ['Verification pass', 'One verification, within 6 months of delivery, of the fixes to critical and high findings: the status of each finding updated on the audit page and in the audit repository, with the version that closed each fix, plus the updated audit document. Any further review is billed as consultation hours.'],
         ['Optional: public record with DOI', 'Optional: a permanent, verifiable and citable public record with a DOI and the badge, if you decide to publish the audit.'],

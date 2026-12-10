@@ -1,5 +1,5 @@
 /**
- * Tests for the TeXForge hero galley-proof figure — the original editorial
+ * Tests for the Letria hero galley-proof figure — the original editorial
  * figure that replaced the network-mark SVG.
  *
  * Astro components aren't directly renderable in Jest, so we verify
@@ -8,19 +8,19 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-const TEXFORGE = resolve(__dirname, '..', 'views', 'experiments', 'Texforge.astro');
+const LETRIA = resolve(__dirname, '..', 'views', 'experiments', 'Letria.astro');
 const GALLEY = resolve(__dirname, '..', 'components', 'GalleyProof.astro');
 const SURFACES = resolve(__dirname, '..', 'styles', 'surfaces.css');
 
-const texforgeSrc = readFileSync(TEXFORGE, 'utf8');
+const letriaSrc = readFileSync(LETRIA, 'utf8');
 const galleySrc = readFileSync(GALLEY, 'utf8');
 const surfacesSrc = readFileSync(SURFACES, 'utf8');
 
 describe('GalleyProof hero figure', () => {
   it('should render GalleyProof in the press section, clear of the hero plate', () => {
-    expect(texforgeSrc).toContain('<div class="press-plate"><GalleyProof /></div>');
-    expect(texforgeSrc).not.toMatch(/slot="hero-visual"/);
-    expect(texforgeSrc).toContain('.press-plate');
+    expect(letriaSrc).toContain('<div class="press-plate"><GalleyProof /></div>');
+    expect(letriaSrc).not.toMatch(/slot="hero-visual"/);
+    expect(letriaSrc).toContain('.press-plate');
   });
 
   it('should be an inline SVG with viewBox 420x340 and aria-hidden', () => {
@@ -86,16 +86,16 @@ describe('GalleyProof hero figure', () => {
 
 describe('Network mark removal', () => {
   it('should contain no element of the old network mark', () => {
-    expect(texforgeSrc).not.toMatch(/network-mark|network-lines|network-nodes|tf-node-breathe|tf-dash-drift|#e2e67d/);
+    expect(letriaSrc).not.toMatch(/network-mark|network-lines|network-nodes|tf-node-breathe|tf-dash-drift|#e2e67d/);
     expect(surfacesSrc).not.toMatch(/\.network-mark/);
     expect(galleySrc).not.toMatch(/e2e67d/);
   });
 
   it('should keep the ASCII motif, drop cap, pull quote, plate and colophon', () => {
-    expect(texforgeSrc).toContain('ascii-motif');
-    expect(texforgeSrc).toContain('::first-letter');
-    expect(texforgeSrc).toContain('pull');
-    expect(texforgeSrc).toContain('plate-fig');
-    expect(texforgeSrc).toContain('colophon');
+    expect(letriaSrc).toContain('ascii-motif');
+    expect(letriaSrc).toContain('::first-letter');
+    expect(letriaSrc).toContain('pull');
+    expect(letriaSrc).toContain('plate-fig');
+    expect(letriaSrc).toContain('colophon');
   });
 });

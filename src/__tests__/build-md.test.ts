@@ -134,7 +134,7 @@ describe('injectLatestRelease', () => {
   });
 
   it('omits the line when attributes are absent (incl. astro scope attr)', () => {
-    const md = htmlToMarkdown(page('data-exp-id="texforge" data-astro-cid-abc="x"'));
+    const md = htmlToMarkdown(page('data-exp-id="letria" data-astro-cid-abc="x"'));
     expect(md).not.toContain('Latest release');
     expect(md).toContain('plate');
   });

@@ -150,7 +150,7 @@ describe('experiments.ts', () => {
     const EXPECTED_LICENSE: Record<string, 'MIT' | 'Apache-2.0' | 'MIT OR Apache-2.0'> = {
       canopy: 'MIT OR Apache-2.0',
       demostage: 'MIT OR Apache-2.0',
-      texforge: 'MIT',
+      letria: 'MIT',
       gitkit: 'MIT',
       ghscaff: 'MIT',
       cadspec: 'MIT',

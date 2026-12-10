@@ -84,7 +84,7 @@ describe('layoutClassifieds', () => {
   it('is deterministic: shuffling the input never changes the layout', () => {
     const rows: Entry[] = [
       at('e1', '2026-10-06T01:09:26.735Z', 'launch', 'canopy'),
-      at('e2', '2026-10-05T10:00:00.000Z', 'note', 'texforge'),
+      at('e2', '2026-10-05T10:00:00.000Z', 'note', 'letria'),
       at('e3', '2026-10-04T10:00:00.000Z', 'deploy', 'general'),
       at('e4', '2026-10-03T10:00:00.000Z', 'note', null as unknown as string),
       at('e5', '2026-10-02T10:00:00.000Z', 'bugfix', 'canopy'),

@@ -16,7 +16,7 @@ import '../styles/bench-tokens.css';
 interface Props {
   title: string;
   description?: string;
-  /** Per-page Open Graph image URL (e.g. '/og/texforge.png').  Falls back to
+  /** Per-page Open Graph image URL (e.g. '/og/letria.png').  Falls back to
    *  '/og.png' when omitted — the site-wide default for home, docs, and
    *  experiment pages that don't supply their own card. */
   ogImage?: string;
@@ -659,7 +659,7 @@ function calc(){var n=nat(),h=n.h,sr=n.sr,ss=n.ss,day=n.day,pal;if(day){var w=0,
           { cmd: '/manifesto', label: 'Manifesto', href: base + '/manifesto/' },
           { cmd: '/contributors', label: 'Contributors', href: base + '/contributors/' },
           { cmd: '/random', label: 'Surprise me', action: function () {
-            var ids = ['canopy', 'texforge', 'gitkit', 'ghscaff', 'astro-denoise', 'demostage', 'quorum', 'facetmedia'];
+            var ids = ['canopy', 'letria', 'gitkit', 'ghscaff', 'astro-denoise', 'demostage', 'quorum', 'facetmedia'];
             var pages = ['/', '/manifesto/', '/contributors/', '/archive/'];
             var all = ids.map(function (id) { return base + '/' + id; }).concat(pages.map(function (p) { return base + p; }));
             var history = [];
@@ -761,10 +761,10 @@ function calc(){var n=nat(),h=n.h,sr=n.sr,ss=n.ss,day=n.day,pal;if(day){var w=0,
 
         // Experiment IDs — auto-generated from the registry.
         // Keep this list in sync with experiments.ts (add new IDs here).
-        var experimentIds = ['canopy', 'texforge', 'gitkit', 'ghscaff', 'astro-denoise', 'demostage', 'quorum', 'facetmedia'];
+        var experimentIds = ['canopy', 'letria', 'gitkit', 'ghscaff', 'astro-denoise', 'demostage', 'quorum', 'facetmedia'];
         var experimentGithub = {
           canopy: 'https://github.com/UniverLab/harness-canopy',
-          texforge: 'https://github.com/UniverLab/texforge',
+          letria: 'https://github.com/UniverLab/letria',
           gitkit: 'https://github.com/UniverLab/gitkit',
           ghscaff: 'https://github.com/UniverLab/ghscaff',
           'astro-denoise': 'https://github.com/UniverLab',

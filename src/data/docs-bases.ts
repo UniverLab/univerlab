@@ -15,7 +15,7 @@
  */
 export const DOCS_BASES: Readonly<Record<string, string>> = {
   canopy: '../harness-canopy/docs',
-  texforge: '../texforge/docs',
+  letria: '../letria/docs',
   gitkit: '../gitkit/docs',
   ghscaff: '../ghscaff/docs',
   demostage: '../demostage/docs',

@@ -112,11 +112,11 @@ export function validateAuditDocument(doc: unknown): { errors: SchemaIssue[]; wa
     errors.push({ path: '$.deposit.consent', message: 'a recorded deposit needs consent true' });
   }
 
-  // Delivered and final audits ship the TeXForge PDF report (a PDF asset).
+  // Delivered and final audits ship the Letria PDF report (a PDF asset).
   const status = isRecord(doc['meta']) ? doc['meta']['status'] : undefined;
   const deliverables = isRecord(doc['deliverables']) ? doc['deliverables'] : null;
   if ((status === 'delivered' || status === 'final') && (!deliverables || typeof deliverables['report'] !== 'string' || deliverables['report'] === '')) {
-    errors.push({ path: '$.deliverables.report', message: `audits with status '${String(status)}' need their TeXForge PDF report` });
+    errors.push({ path: '$.deliverables.report', message: `audits with status '${String(status)}' need their Letria PDF report` });
   }
   if (deliverables) {
     // A signed document pointer names the signing request whose signed PDF
@@ -131,7 +131,7 @@ export function validateAuditDocument(doc: unknown): { errors: SchemaIssue[]; wa
       requireAsset(deliverables['report'], '$.deliverables.report');
       const kind = assetKind(deliverables['report']);
       if (kind !== null && kind !== 'pdf') {
-        errors.push({ path: '$.deliverables.report', message: 'the TeXForge report must be a pdf asset' });
+        errors.push({ path: '$.deliverables.report', message: 'the Letria report must be a pdf asset' });
       }
     }
     if (typeof deliverables['bundle'] === 'string' && deliverables['bundle'] !== '') {

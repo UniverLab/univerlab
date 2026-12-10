@@ -71,6 +71,7 @@ const TOPICS = new Set([
   DEFAULT_TOPIC,
   'canopy',
   'astro-denoise',
+  'letria',
   'texforge',
   'gitkit',
   'ghscaff',

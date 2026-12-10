@@ -105,11 +105,11 @@ export const experiments = {
           'Those are individual harnesses. Canopy is the layer that connects them — shared memory, background scheduling, and multi-agent coordination. You keep your agents; Canopy adds the infrastructure.'],
       ] as [string, string][],
     },
-    texforge: {
+    letria: {
       need: 'Writing LaTeX should not require installing four gigabytes of toolchain.',
       tagline:
         'A unified LaTeX workspace — writing, diagrams, and PDFs in one self-contained tool.',
-      etymology: '(From <em>TeX</em> and <em>forge</em>.)',
+      etymology: '(From Sp. <em>letra</em>, ‘sort, type’.)',
       machineAlt: 'An engraved wooden printing press with a hand wheel, an ink roller and a pull lever',
       figure: 'A type press for the age of machines: the manuscript goes in, the printed sheet comes out. With it LaTeX stops being an installer\'s trade and becomes again what it always was, the art of setting a page well.',
       thread: {
@@ -118,18 +118,18 @@ export const experiments = {
         artifact: 'reproducible documents',
       },
       title:
-        'LaTeX with Mermaid, Graphviz and D2 diagrams — TeXForge',
+        'LaTeX with Mermaid, Graphviz and D2 diagrams — Letria',
       description:
         'One binary, no LaTeX distribution to install. Mermaid, Graphviz and D2 render straight from your .tex, and the errors are written to be read by agents.',
       koan: 'Movable type once took a workshop. Now it takes one binary.',
       figures: ['build pipeline', 'document graph', 'build map', 'code listing'],
       lede:
-        'A single Rust binary that scaffolds, lints, formats, proofreads and compiles your document, then lets you inspect what came out — the text a reader sees, the fonts, the metadata, and which section opens each page. The LaTeX engine arrives by itself on first build, and Mermaid, Graphviz or D2 diagrams render inside your <code>.tex</code> files with no browser and no Node.js. Code blocks come out highlighted the same way: the highlighter is compiled into the binary, so no Pygments and no shell-escape.',
+        'Letria was formerly TeXForge. A single Rust binary that scaffolds, lints, formats, proofreads and compiles your document, then lets you inspect what came out — the text a reader sees, the fonts, the metadata, and which section opens each page. The LaTeX engine arrives by itself on first build, and Mermaid, Graphviz or D2 diagrams render inside your <code>.tex</code> files with no browser and no Node.js. Code blocks come out highlighted the same way: the highlighter is compiled into the binary, so no Pygments and no shell-escape.',
       genesis: {
         kicker: 'Genesis',
         title: 'Born from a thesis.',
         body:
-          'A master’s thesis, written with AI in the loop. Overleaf charged, TeXstudio was too heavy, VSCode wanted an extension for everything. All I wanted was Mermaid diagrams in my LaTeX — which of course meant Node and a pile of <code>.mmd</code> files. I duct-taped a latexmake to render the missing ones. It held the way duct tape holds. And every error sent the model scrolling a thousand-line build log to find one bad line. TeXForge condenses all of that into a binary and a skill.',
+          'A master’s thesis, written with AI in the loop. Overleaf charged, TeXstudio was too heavy, VSCode wanted an extension for everything. All I wanted was Mermaid diagrams in my LaTeX — which of course meant Node and a pile of <code>.mmd</code> files. I duct-taped a latexmake to render the missing ones. It held the way duct tape holds. And every error sent the model scrolling a thousand-line build log to find one bad line. Letria condenses all of that into a binary and a skill.',
       },
       press: {
         kicker: 'The whole press',
@@ -144,11 +144,11 @@ export const experiments = {
           ['Print', 'Tectonic compiles deterministically; watch mode reprints as you write.'],
         ] as [string, string][],
       },
-      // The printed listing: a crop of the capabilities example as texforge
+      // The printed listing: a crop of the capabilities example as letria
       // compiled it, not a mock-up.
       listing: {
         caption: 'listing as printed · python',
-        alt: 'A Python code block typeset by texforge: a light frame, line numbers in the margin, keywords, strings and numbers in colour.',
+        alt: 'A Python code block typeset by letria: a light frame, line numbers in the margin, keywords, strings and numbers in colour.',
       },
       subproject: {
         kicker: 'Subproject',
@@ -167,14 +167,14 @@ export const experiments = {
         copyLabel: 'Copy the command that starts a document with {name}',
       },
       faq: [
-        ['What problem does TeXForge solve?',
-          'Compiling LaTeX normally requires installing TeX Live (4+ GB), then separate tools for Mermaid, Graphviz, and D2 diagrams — each with its own setup. TeXForge is a single ~15 MB binary that handles everything: scaffolding, linting, formatting, diagrams, and compilation.'],
-        ['Can AI agents use TeXForge to work with LaTeX?',
-          'Yes. An agent can run texforge build without installing anything — the LaTeX engine downloads on first use. Errors are concise (not 1000-line logs), and diagrams render inside .tex files without Node.js or external tools.'],
-        ['Does TeXForge support Mermaid and D2 diagrams in LaTeX?',
-          'Yes. Write a Mermaid, Graphviz, or D2 block directly in your .tex file. TeXForge renders it to a figure at build time, in pure Rust, with no browser or Node.js required.'],
+        ['What problem does Letria solve?',
+          'Compiling LaTeX normally requires installing TeX Live (4+ GB), then separate tools for Mermaid, Graphviz, and D2 diagrams — each with its own setup. Letria is a single ~15 MB binary that handles everything: scaffolding, linting, formatting, diagrams, and compilation.'],
+        ['Can AI agents use Letria to work with LaTeX?',
+          'Yes. An agent can run letria build without installing anything — the LaTeX engine downloads on first use. Errors are concise (not 1000-line logs), and diagrams render inside .tex files without Node.js or external tools.'],
+        ['Does Letria support Mermaid and D2 diagrams in LaTeX?',
+          'Yes. Write a Mermaid, Graphviz, or D2 block directly in your .tex file. Letria renders it to a figure at build time, in pure Rust, with no browser or Node.js required.'],
         ['How does spell-checking work in languages other than English?',
-          'The language comes from the document itself — \\usepackage[spanish]{babel} or polyglossia — and falls back to your configured default when nothing is declared. Spanish is checked against a Hunspell dictionary with affix rules, so soluciones is recognised from the stem solución without being stored as its own entry. Dictionaries download on first use into ~/.texforge/dicts/.'],
+          'The language comes from the document itself — \\usepackage[spanish]{babel} or polyglossia — and falls back to your configured default when nothing is declared. Spanish is checked against a Hunspell dictionary with affix rules, so soluciones is recognised from the stem solución without being stored as its own entry. Dictionaries download on first use into ~/.letria/dicts/.'],
       ] as [string, string][],
     },
     gitkit: {

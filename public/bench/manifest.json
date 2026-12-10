@@ -1921,10 +1921,10 @@
       "notes": "Celestial chart for /manifesto. Full-width 1600x1000 (an 800x500 version for mobile), transparent and already faint (ink at 20 %): use as a cover layer over the page ground (parchment tile by day, chalkboard tile by night) behind the text. No constellation names or numbers by construction. Drawn as SVG. "
     },
     {
-      "name": "machine-texforge-day-450-avif",
-      "file": "machines/texforge-day-450.avif",
+      "name": "machine-letria-day-450-avif",
+      "file": "machines/letria-day-450.avif",
       "kind": "machine",
-      "experiment": "texforge",
+      "experiment": "letria",
       "variant": "day",
       "width": 421,
       "height": 450,
@@ -1933,10 +1933,10 @@
       "notes": "Machine plate, retaken 2026-10-21 (Intelligence aa2f0a5e). Transparent background; every plate has the same height and the bench shows them all at the SAME size (user). Day = sepia on parchment; night = ivory line engraving (img2img), used on the slate ground. Regenerate the web files with tools/lamina_web.py."
     },
     {
-      "name": "machine-texforge-day-450-webp",
-      "file": "machines/texforge-day-450.webp",
+      "name": "machine-letria-day-450-webp",
+      "file": "machines/letria-day-450.webp",
       "kind": "machine",
-      "experiment": "texforge",
+      "experiment": "letria",
       "variant": "day",
       "width": 421,
       "height": 450,
@@ -1945,10 +1945,10 @@
       "notes": "Machine plate, retaken 2026-10-21 (Intelligence aa2f0a5e). Transparent background; every plate has the same height and the bench shows them all at the SAME size (user). Day = sepia on parchment; night = ivory line engraving (img2img), used on the slate ground. Regenerate the web files with tools/lamina_web.py."
     },
     {
-      "name": "machine-texforge-day-900-avif",
-      "file": "machines/texforge-day-900.avif",
+      "name": "machine-letria-day-900-avif",
+      "file": "machines/letria-day-900.avif",
       "kind": "machine",
-      "experiment": "texforge",
+      "experiment": "letria",
       "variant": "day",
       "width": 842,
       "height": 900,
@@ -1957,10 +1957,10 @@
       "notes": "Machine plate, retaken 2026-10-21 (Intelligence aa2f0a5e). Transparent background; every plate has the same height and the bench shows them all at the SAME size (user). Day = sepia on parchment; night = ivory line engraving (img2img), used on the slate ground. Regenerate the web files with tools/lamina_web.py."
     },
     {
-      "name": "machine-texforge-day-900-webp",
-      "file": "machines/texforge-day-900.webp",
+      "name": "machine-letria-day-900-webp",
+      "file": "machines/letria-day-900.webp",
       "kind": "machine",
-      "experiment": "texforge",
+      "experiment": "letria",
       "variant": "day",
       "width": 842,
       "height": 900,
@@ -1969,10 +1969,10 @@
       "notes": "Machine plate, retaken 2026-10-21 (Intelligence aa2f0a5e). Transparent background; every plate has the same height and the bench shows them all at the SAME size (user). Day = sepia on parchment; night = ivory line engraving (img2img), used on the slate ground. Regenerate the web files with tools/lamina_web.py."
     },
     {
-      "name": "machine-texforge-night-450-avif",
-      "file": "machines/texforge-night-450.avif",
+      "name": "machine-letria-night-450-avif",
+      "file": "machines/letria-night-450.avif",
       "kind": "machine",
-      "experiment": "texforge",
+      "experiment": "letria",
       "variant": "night",
       "width": 420,
       "height": 450,
@@ -1981,10 +1981,10 @@
       "notes": "Machine plate, retaken 2026-10-21 (Intelligence aa2f0a5e). Transparent background; every plate has the same height and the bench shows them all at the SAME size (user). Day = sepia on parchment; night = ivory line engraving (img2img), used on the slate ground. Regenerate the web files with tools/lamina_web.py."
     },
     {
-      "name": "machine-texforge-night-450-webp",
-      "file": "machines/texforge-night-450.webp",
+      "name": "machine-letria-night-450-webp",
+      "file": "machines/letria-night-450.webp",
       "kind": "machine",
-      "experiment": "texforge",
+      "experiment": "letria",
       "variant": "night",
       "width": 420,
       "height": 450,
@@ -1993,10 +1993,10 @@
       "notes": "Machine plate, retaken 2026-10-21 (Intelligence aa2f0a5e). Transparent background; every plate has the same height and the bench shows them all at the SAME size (user). Day = sepia on parchment; night = ivory line engraving (img2img), used on the slate ground. Regenerate the web files with tools/lamina_web.py."
     },
     {
-      "name": "machine-texforge-night-900-avif",
-      "file": "machines/texforge-night-900.avif",
+      "name": "machine-letria-night-900-avif",
+      "file": "machines/letria-night-900.avif",
       "kind": "machine",
-      "experiment": "texforge",
+      "experiment": "letria",
       "variant": "night",
       "width": 839,
       "height": 900,
@@ -2005,10 +2005,10 @@
       "notes": "Machine plate, retaken 2026-10-21 (Intelligence aa2f0a5e). Transparent background; every plate has the same height and the bench shows them all at the SAME size (user). Day = sepia on parchment; night = ivory line engraving (img2img), used on the slate ground. Regenerate the web files with tools/lamina_web.py."
     },
     {
-      "name": "machine-texforge-night-900-webp",
-      "file": "machines/texforge-night-900.webp",
+      "name": "machine-letria-night-900-webp",
+      "file": "machines/letria-night-900.webp",
       "kind": "machine",
-      "experiment": "texforge",
+      "experiment": "letria",
       "variant": "night",
       "width": 839,
       "height": 900,
@@ -2522,28 +2522,28 @@
       "notes": "Poster and reduced-motion still of the clip."
     },
     {
-      "name": "clip-texforge-mp4",
-      "file": "clips/texforge.mp4",
+      "name": "clip-letria-mp4",
+      "file": "clips/letria.mp4",
       "kind": "clip",
-      "experiment": "texforge",
+      "experiment": "letria",
       "variant": "day",
       "width": 960,
       "height": 552,
       "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/animaciones/texforge-anim.mp4",
-      "poster": "clips/texforge.webp",
-      "alt": "The texforge machine plate, animated.",
+      "poster": "clips/letria.webp",
+      "alt": "The letria machine plate, animated.",
       "notes": "Lantern slide and encyclopedia mini animation (Intelligence aa2f0a5e). Wan 2.2 i2v (siete.toml, seed 11): the treadle drives the flywheel. Seamless loop, muted, playsinline. The same clip serves day and night: at night apply filter: invert(1) hue-rotate(180deg) (keeps the accent hue). Over a light live world blend with multiply, over a dark one invert + screen."
     },
     {
-      "name": "clip-texforge-poster",
-      "file": "clips/texforge.webp",
+      "name": "clip-letria-poster",
+      "file": "clips/letria.webp",
       "kind": "clip-poster",
-      "experiment": "texforge",
+      "experiment": "letria",
       "variant": "day",
       "width": 640,
       "height": 368,
       "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/animaciones/texforge-anim.mp4",
-      "alt": "First frame of the texforge clip.",
+      "alt": "First frame of the letria clip.",
       "notes": "Poster and reduced-motion still of the clip."
     },
     {
@@ -2672,13 +2672,13 @@
       "notes": "Poster and reduced-motion still of the clip."
     },
     {
-      "name": "fondo-texforge-galera",
-      "file": "fondos/texforge/galera.webp",
+      "name": "fondo-letria-galera",
+      "file": "fondos/letria/galera.webp",
       "kind": "background",
-      "experiment": "texforge",
+      "experiment": "letria",
       "variant": null,
       "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/fondos/galera-b.png",
-      "notes": "Live background of the texforge page and of its lantern world (Intelligence 9f7024ed, aa2f0a5e): type case engraving, tiled at ~620-1100 px and inked garnet by the cursor. Reference code: the lantern mockup's vivo/ pages. Re-encoded (quality 80, scale 0.6) to fit the 400 KB budget.",
+      "notes": "Live background of the letria page and of its lantern world (Intelligence 9f7024ed, aa2f0a5e): type case engraving, tiled at ~620-1100 px and inked garnet by the cursor. Reference code: the lantern mockup's vivo/ pages. Re-encoded (quality 80, scale 0.6) to fit the 400 KB budget.",
       "width": 960,
       "height": 517
     },
@@ -3384,26 +3384,26 @@
       "notes": "Filled silhouette of the machine plate (alpha only, white): the hero paints the page ground through it so the live background never shows inside the machine. Built from the 900 px plate alpha: threshold, close 25/21 px, fill holes, blur 3 px."
     },
     {
-      "name": "machine-mask-texforge-day-450",
-      "file": "machines/texforge-day-mask-450.webp",
+      "name": "machine-mask-letria-day-450",
+      "file": "machines/letria-day-mask-450.webp",
       "kind": "machine-mask",
-      "experiment": "texforge",
+      "experiment": "letria",
       "variant": "day",
       "width": 421,
       "height": 450,
-      "source": "machines/texforge-day-900.webp",
+      "source": "machines/letria-day-900.webp",
       "alt": "",
       "notes": "Filled silhouette of the machine plate (alpha only, white): the hero paints the page ground through it so the live background never shows inside the machine. Built from the 900 px plate alpha: threshold, close 25/21 px, fill holes, blur 3 px."
     },
     {
-      "name": "machine-mask-texforge-night-450",
-      "file": "machines/texforge-night-mask-450.webp",
+      "name": "machine-mask-letria-night-450",
+      "file": "machines/letria-night-mask-450.webp",
       "kind": "machine-mask",
-      "experiment": "texforge",
+      "experiment": "letria",
       "variant": "night",
       "width": 420,
       "height": 450,
-      "source": "machines/texforge-night-900.webp",
+      "source": "machines/letria-night-900.webp",
       "alt": "",
       "notes": "Filled silhouette of the machine plate (alpha only, white): the hero paints the page ground through it so the live background never shows inside the machine. Built from the 900 px plate alpha: threshold, close 25/21 px, fill holes, blur 3 px."
     },

@@ -75,7 +75,7 @@ export interface Cut {
 /** An announcement about one experiment uses that experiment's cut. */
 const EXPERIMENT_CUT: Record<string, string> = {
   canopy: 'tree',
-  texforge: 'press',
+  letria: 'press',
   gitkit: 'keys',
   ghscaff: 'scaffold',
   quorum: 'cards',

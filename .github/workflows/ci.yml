@@ -31,8 +31,8 @@ jobs:
           sparse-checkout: docs
       - uses: actions/checkout@v4
         with:
-          repository: UniverLab/texforge
-          path: texforge
+          repository: UniverLab/letria
+          path: letria
           sparse-checkout: docs
       - uses: actions/checkout@v4
         with:

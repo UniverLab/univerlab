@@ -11,7 +11,7 @@ const ALLOWED = ['canopy', 'ghscaff', 'demostage', 'gitkit'] as const;
 
 const EXPECTED: Record<string, string[]> = {
   canopy: ['canopy', 'ghscaff', 'demostage', 'gitkit'],
-  texforge: ['canopy', 'ghscaff', 'demostage', 'gitkit'],
+  letria: ['canopy', 'ghscaff', 'demostage', 'gitkit'],
   gitkit: ['canopy', 'ghscaff', 'demostage', 'gitkit'],
   ghscaff: ['canopy', 'ghscaff', 'demostage', 'gitkit'],
   demostage: ['canopy', 'ghscaff', 'demostage', 'gitkit'],

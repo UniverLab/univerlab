@@ -474,7 +474,7 @@ describe('ExperimentLayout — the self-drawn license badge', () => {
     const pinned: Record<string, string> = {
       canopy: 'MIT OR Apache-2.0',
       demostage: 'MIT OR Apache-2.0',
-      texforge: 'MIT',
+      letria: 'MIT',
       gitkit: 'MIT',
       ghscaff: 'MIT',
       cadspec: 'MIT',

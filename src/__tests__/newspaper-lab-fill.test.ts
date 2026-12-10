@@ -12,7 +12,7 @@ const day = new Date(2026, 6, 22, 12);
 const all: Entry[] = [
   { id: 'c1', date: '2026-07-22T10:00:00.000Z', title: 'Canopy first', body: 'Body one.', type: 'launch', topic: 'canopy', link: null },
   { id: 'c2', date: '2026-07-20T10:00:00.000Z', title: 'Canopy second', body: 'Body two.', type: 'note', topic: 'canopy', link: null },
-  { id: 't1', date: '2026-07-19T10:00:00.000Z', title: 'TexForge note', body: 'Body three.', type: 'note', topic: 'texforge', link: null },
+  { id: 't1', date: '2026-07-19T10:00:00.000Z', title: 'TexForge note', body: 'Body three.', type: 'note', topic: 'letria', link: null },
   { id: 'g1', date: '2026-07-21T10:00:00.000Z', title: 'General note', body: 'Body four.', type: 'note', topic: null, link: null },
   { id: 'later', date: '2026-07-25T10:00:00.000Z', title: 'Later notice', body: 'Body five.', type: 'note', topic: 'canopy', link: null },
 ];

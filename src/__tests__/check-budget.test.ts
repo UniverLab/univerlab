@@ -162,7 +162,7 @@ describe('budgetedPages', () => {
   });
 
   it('gives the autoplay-demo pages 6,000 KB and the other experiments 1,200 KB, in both locales', () => {
-    for (const route of ['/canopy/', '/es/canopy/', '/texforge/', '/es/texforge/']) {
+    for (const route of ['/canopy/', '/es/canopy/', '/letria/', '/es/letria/']) {
       expect(byRoute.get(route)).toBe(6000 * KB);
     }
     for (const route of ['/quorum/', '/es/quorum/', '/ghscaff/', '/es/astro-denoise/']) {

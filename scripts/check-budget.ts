@@ -127,7 +127,7 @@ export function firstViewItems(html: string): string[] {
  *  guard keeps its teeth: a later change must not exceed the reviewed page):
  *  the two homes 1,100; each experiment landing page 1,200 — its live
  *  background loads after `load` and is not counted — except `/canopy/` and
- *  `/texforge/`, whose approved designs embed an autoplay demo mp4 the first
+ *  `/letria/`, whose approved designs embed an autoplay demo mp4 the first
  *  view really loads, at 6,000; `/experiments/` 1,210 for its eager
  *  encyclopedia postcard and machine plates (re-reviewed 2026-11-10: the
  *  ninth plate, facetmedia EXP-009, added ~44 KB); the remaining static
@@ -145,7 +145,7 @@ export function budgetedPages(): BudgetedPage[] {
     { route: '/es/', file: 'es/index.html', budgetBytes: 1100 * KB },
   ];
   for (const e of experiments) {
-    const budget = e.id === 'canopy' || e.id === 'texforge' ? 6000 * KB : 1200 * KB;
+    const budget = e.id === 'canopy' || e.id === 'letria' ? 6000 * KB : 1200 * KB;
     pages.push({ route: `/${e.id}/`, file: `${e.id}/index.html`, budgetBytes: budget });
     pages.push({ route: `/es/${e.id}/`, file: `es/${e.id}/index.html`, budgetBytes: budget });
   }

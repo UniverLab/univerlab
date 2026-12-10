@@ -21,7 +21,7 @@ const WORLD_TOUCH_MS = 12000;
 /** Worlds that sit on a light ground (the `paper` and `pastel` surfaces);
  *  every other experiment page is a dark surface, and Quorum follows the
  *  phase. The world host carries that ground (see Home.astro `.world-host`). */
-const LIGHT_WORLDS = new Set(['texforge', 'gitkit']);
+const LIGHT_WORLDS = new Set(['letria', 'gitkit']);
 
 export function startLantern(): void {
   const root = document.documentElement;
