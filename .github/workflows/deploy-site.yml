@@ -155,6 +155,27 @@ jobs:
             return 1
           }
 
+          # The index advertises the skill URL. Read it only from the live
+          # deployment and wait for it like every assertion in this step:
+          # wrangler returns before Pages promotes the deployment, so an early
+          # read can be an empty body. A blank URL must never reach curl.
+          skill=""
+          wait_for_skill_url() {
+            for attempt in $(seq 1 15); do
+              body=$(curl -sS "$index" || true)
+              url=$(printf '%s\n' "$body" | sed -n 's/.*"url": *"\([^"]*\)".*/\1/p' | head -1)
+              url=${url//https:\/\/univerlab.org/$BASE}
+              if [ -n "$url" ]; then
+                skill=$url
+                return 0
+              fi
+              echo "attempt $attempt: $index advertised no skill URL yet, waiting for the deployment to go live"
+              sleep 20
+            done
+            echo "::error::$index advertised no skill URL after 15 attempts"
+            return 1
+          }
+
           # Content negotiation: the middleware has to be bundled and running.
           # A missing Functions bundle is not a deploy error, which is how this
           # shipped broken and stayed green for a week.
@@ -171,7 +192,7 @@ jobs:
           # And a skill taken from the index itself, so the assertion follows
           # whatever the index actually advertises.
           # The index advertises univerlab.org URLs; fetch the same path here.
-          skill=$(curl -sS "$index" | grep -m1 '"url"' | sed 's/.*: "//; s/",*$//; s#^https://univerlab.org#'"$BASE"'#')
+          wait_for_skill_url || exit 1
           expect_content_type "$skill" 'text/markdown; charset=utf-8'
 
       # IndexNow notifies Bing (and through it Copilot) plus the other
