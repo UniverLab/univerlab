@@ -1066,6 +1066,9 @@ export const en = {
         'Which service is this payment for, and do you already have the receipt?',
         'Anything else the person checking it should know?',
       ],
+      'open-source-bug': [
+        'To pass it to a person, tell me in one message: which tool, its version, your system, and what happened.',
+      ],
     },
     closing: {
       support: 'Thanks, I passed your case to a person at the lab and they will reply to you here to follow it with you.',
@@ -1079,6 +1082,7 @@ export const en = {
       collab: 'Thanks, I passed your proposal to a person at the lab and they will reply to you here.',
       'audit-delivery': 'Thanks, I passed your delivery request to a person at the lab and they will reply to you here.',
       payment: 'Thanks, I passed your payment to a person at the lab and they will reply to you here.',
+      'open-source-bug': 'Thanks, I passed your report to a person at the lab and they will reply to you here.',
     },
     fixed: {
       complaintAck: 'What you tell me is read by a person at the lab, who replies to you here.',
@@ -1097,9 +1101,11 @@ export const en = {
       install: 'Install',
       docs: 'Docs',
       installPage: 'Install page',
+      app: 'Web app',
       issues: 'Issues',
       macLinux: 'macOS and Linux',
       allThree: 'macOS, Linux and Windows',
+      related: 'Related page',
       caseOffer: 'If your case is not covered, I can pass it to a person.',
     },
     quiet: {

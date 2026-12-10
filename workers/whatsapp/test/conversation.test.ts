@@ -2357,6 +2357,54 @@ test('a named open tool bypasses the model answer', async () => {
   expect(operatorBodies()).toHaveLength(0);
 });
 
+test('a named tool reported broken starts the bug capture, then hands off', async () => {
+  const { ctx } = makeCtx();
+  const c = new Conversation(ctx as never, env as never);
+  (classify as jest.Mock).mockResolvedValue('open-source');
+  const ask = (es as unknown as { wa: { ask: Record<string, string[]> } }).wa.ask;
+
+  (answer as jest.Mock).mockResolvedValue({ reply: 'mira https://evil.example/x', booking: false, handoff: true });
+  await say(c, inbound({ id: 'wamid.r14c', text: 'canopy crashes on startup every time' }));
+
+  expect(clientTexts()).toEqual([OPENING.es, ask['open-source-bug'][0]]);
+  expect(operatorBodies()).toHaveLength(0);
+
+  await say(c, inbound({ id: 'wamid.r14d', text: 'canopy 1.2 en linux, se cae al arrancar el grafo' }));
+
+  expect(clientTexts().some((t) => t.includes('reporte'))).toBe(true);
+  expect(operatorBodies()).toHaveLength(1);
+});
+
+test('a named-tool feature request starts the bug capture, then hands off', async () => {
+  const { ctx } = makeCtx();
+  const c = new Conversation(ctx as never, env as never);
+  (classify as jest.Mock).mockResolvedValue('open-source');
+  const ask = (es as unknown as { wa: { ask: Record<string, string[]> } }).wa.ask;
+
+  (answer as jest.Mock).mockResolvedValue({ reply: 'mira https://evil.example/x', booking: false, handoff: true });
+  await say(c, inbound({ id: 'wamid.r14fr1', text: 'una funcionalidad para canopy: exportar el grafo' }));
+
+  expect(clientTexts()).toEqual([OPENING.es, ask['open-source-bug'][0]]);
+  expect(operatorBodies()).toHaveLength(0);
+
+  await say(c, inbound({ id: 'wamid.r14fr2', text: 'canopy 1.2 en linux, quiero exportar el grafo a pdf' }));
+
+  expect(clientTexts().some((t) => t.includes('reporte'))).toBe(true);
+  expect(operatorBodies()).toHaveLength(1);
+});
+
+test('a what-is question about a tool keeps the fact dump', async () => {
+  const { ctx } = makeCtx();
+  const c = new Conversation(ctx as never, env as never);
+  (classify as jest.Mock).mockResolvedValue('open-source');
+
+  (answer as jest.Mock).mockResolvedValue({ reply: 'mira https://evil.example/x', booking: false, handoff: true });
+  await say(c, inbound({ id: 'wamid.r14e', text: 'dónde está la página de graphs de canopy' }));
+
+  expect(clientTexts()).toEqual([OPENING.es, expect.stringContaining('https://univerlab.org/canopy/docs/graphs/')]);
+  expect(operatorBodies()).toHaveLength(0);
+});
+
 test('a tool-less open-source question hands off with the fallback and the handoff offer', async () => {
   const { ctx } = makeCtx();
   const c = new Conversation(ctx as never, env as never);

@@ -1060,6 +1060,9 @@ export const es: Dict = {
         '¿De qué servicio es este pago y ya tienes el comprobante?',
         '¿Algo más que deba saber la persona que lo revisa?',
       ],
+      'open-source-bug': [
+        'Para pasarlo a una persona, cuéntame en un mensaje: qué herramienta, su versión, tu sistema y qué pasó.',
+      ],
     },
     closing: {
       support: 'Gracias, le pasé tu caso a una persona del laboratorio y te responde por aquí para seguirlo contigo.',
@@ -1073,6 +1076,7 @@ export const es: Dict = {
       collab: 'Gracias, le pasé tu propuesta a una persona del laboratorio y te responde por aquí.',
       'audit-delivery': 'Gracias, le pasé tu solicitud de entrega a una persona del laboratorio y te responde por aquí.',
       payment: 'Gracias, le pasé tu pago a una persona del laboratorio y te responde por aquí.',
+      'open-source-bug': 'Gracias, le pasé tu reporte a una persona del laboratorio y te responde por aquí.',
     },
     fixed: {
       complaintAck: 'Lo que me cuentas lo lee una persona del laboratorio y te responde por aquí.',
@@ -1091,9 +1095,11 @@ export const es: Dict = {
       install: 'Instalación',
       docs: 'Docs',
       installPage: 'Página de instalación',
+      app: 'App web',
       issues: 'Issues',
       macLinux: 'macOS y Linux',
       allThree: 'macOS, Linux y Windows',
+      related: 'Página relacionada',
       caseOffer: 'Si tu caso no está cubierto, te lo paso a una persona.',
     },
     quiet: {

@@ -19,7 +19,7 @@ import { cleanName, markRead, sendText, type Inbound } from './meta';
 import { forwardUnread, isProofMedia, proofConfig, readProof } from './proof';
 import { transcribe, voiceConfig, VOICE_HANDOFF } from './audio';
 import { answer, FALLBACK, modelConfig, type Turn } from './brain';
-import { findTool, toolAnswer } from './tools';
+import { findTool, isBugReport, isWhereQuestion, pageAnswer, toolAnswer } from './tools';
 import { readFoundingLeft } from '../../../src/lib/founding-spots.ts';
 import {
   burstLimit,
@@ -2185,7 +2185,17 @@ export class Conversation extends DurableObject<Env> {
               .map((t) => t.text)
               .join(' ');
           const f = findTool(said, lang);
-          const text = f ? toolAnswer(lang, f) : a.handoff ? toolAnswer(lang, undefined) : a.reply;
+          // A named tool reported broken or asked as a feature request goes
+          // past first-level support: one capture asks for tool, version,
+          // system and what happened, then hands the case to a person.
+          // How/install/where questions keep the fact dump, plus the
+          // single best page link when asked.
+          if (f && isBugReport(said)) {
+            await this.startCapture(m, 'open-source-bug', lang, said.slice(0, 500), classifierFallback);
+            return;
+          }
+          const page = f && isWhereQuestion(said) ? pageAnswer(said, lang) : undefined;
+          const text = f ? toolAnswer(lang, f, page) : a.handoff ? toolAnswer(lang, undefined) : a.reply;
           await this.sendClient(m.from, text, m.timestamp, 'a-' + m.id, lang);
           return;
         }
@@ -2367,7 +2377,9 @@ export class Conversation extends DurableObject<Env> {
       service: reason,
     });
     this.state('name', registered);
-    const tag = REASON_TAG[reason] ?? 'PERSONA';
+    // `open-source-bug` is capture-only (never a classifier reason), so it
+    // carries no REASON_TAG entry and falls back to the person tag.
+    const tag = (REASON_TAG as Partial<Record<CaptureReason, string | null>>)[reason] ?? 'PERSONA';
     const priority = priorityOf(reason);
     const note = formatReasonNote({
       name: cleanName(m.name ?? ''),
