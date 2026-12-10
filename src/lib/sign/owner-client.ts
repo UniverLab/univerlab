@@ -33,6 +33,8 @@ interface OwnerStrings {
   downloadOriginal: string;
   bookedSession: string;
   bookedGuests: string;
+  thReminders: string;
+  remindersNone: string;
 }
 
 interface OwnerRequest {
@@ -48,6 +50,9 @@ interface OwnerRequest {
   signedHash: string | null;
   bookedAt?: string | null;
   bookingGuests?: string[] | null;
+  lastManualResendAt?: string | null;
+  reminder1At?: string | null;
+  reminder2At?: string | null;
 }
 
 /** Milliseconds of signing time in the 30-day window. */
@@ -207,6 +212,18 @@ export function initOwnerPage(s: OwnerStrings): void {
       }
     }
 
+    const tdReminders = document.createElement('td');
+    const stamps = [r.reminder1At, r.reminder2At];
+    let shown = 0;
+    stamps.forEach((stamp, i) => {
+      if (typeof stamp !== 'string' || stamp === '') return;
+      const line = document.createElement('small');
+      line.textContent = `${i + 1}: ${isoDay(stamp)}`;
+      tdReminders.append(line);
+      shown += 1;
+    });
+    if (shown === 0) tdReminders.textContent = s.remindersNone;
+
     const tdActions = document.createElement('td');
     const wrap = document.createElement('div');
     wrap.className = 'sign-row-actions';
@@ -250,7 +267,7 @@ export function initOwnerPage(s: OwnerStrings): void {
     wrap.append(actionLink(s.openVerify, `${base}/sign/verify/${encodeURIComponent(r.id)}`));
     tdActions.append(wrap);
 
-    tr.append(tdTitle, tdSigner, tdState, tdActions);
+    tr.append(tdTitle, tdSigner, tdState, tdReminders, tdActions);
     return tr;
   };
 

@@ -12,6 +12,11 @@ export interface SignMailStrings {
   mailSignedBody: string;
   mailOwnerSignedSubject: string;
   mailOwnerSignedBody: string;
+  mailReminderSubject: string;
+  mailReminderBody: string;
+  /** Prefill for the Banco de trabajo WhatsApp link: it names the document
+   *  and says it came from a contract reminder. */
+  mailReminderWhatsapp: string;
 }
 
 export interface InviteMail {
@@ -48,6 +53,27 @@ export function inviteMail(
     to: opts.to,
     subject: fill(s.mailInviteSubject, { title: opts.title }),
     text: opts.bookingLink ? `${text}\n\n${fill(s.mailInviteBooking, { bookingLink: opts.bookingLink })}` : text,
+  };
+}
+
+/** The automatic reminder: the same invitation with its own wording, not a
+ *  new mail system. `nth` is 1 for the 7-day reminder, 2 for the 14-day one;
+ *  no request ever receives more than these two. */
+export function reminderMail(
+  s: SignMailStrings,
+  opts: { to: string; signerName: string; title: string; link: string; lang: 'en' | 'es'; whatsappLink: string; nth: 1 | 2 },
+): InviteMail {
+  void opts.lang;
+  return {
+    to: opts.to,
+    subject: fill(s.mailReminderSubject, { title: opts.title, nth: String(opts.nth) }),
+    text: fill(s.mailReminderBody, {
+      name: opts.signerName,
+      title: opts.title,
+      link: opts.link,
+      whatsappLink: opts.whatsappLink,
+      nth: String(opts.nth),
+    }),
   };
 }
 

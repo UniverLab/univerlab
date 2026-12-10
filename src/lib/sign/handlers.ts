@@ -20,7 +20,7 @@ import { sealPage } from './seal';
 import { verifyUrlFor } from './verify';
 import { BOOK_ANCHOR } from '../book-target';
 import { isRequestId, listRequests, loadRequest, originalKey, saveRequest, signedKey, type SignBucket } from './store';
-import { inviteMail, ownerSignedMail, sendMail, signedCopyMail } from './mail';
+import { inviteMail, ownerSignedMail, reminderMail, sendMail, signedCopyMail } from './mail';
 import { en } from '../../i18n/en';
 import { es } from '../../i18n/es';
 
@@ -157,6 +157,9 @@ export async function handleCreateRequest(request: Request, env: SignEnv, deps: 
     bookingTokenHash: bookingToken ? await sha256Hex(new TextEncoder().encode(bookingToken)) : null,
     bookedAt: null,
     bookingGuests: null,
+    lastManualResendAt: null,
+    reminder1At: null,
+    reminder2At: null,
     status: 'pending',
     signedAt: null,
     signedHash: null,
@@ -211,6 +214,9 @@ export async function handleListRequests(request: Request, env: SignEnv, deps: S
       signedHash: r.signedHash,
       bookedAt: r.bookedAt,
       bookingGuests: r.bookingGuests ?? null,
+      lastManualResendAt: r.lastManualResendAt ?? null,
+      reminder1At: r.reminder1At ?? null,
+      reminder2At: r.reminder2At ?? null,
     })),
   });
 }
@@ -270,15 +276,14 @@ export async function handleResendRequest(request: Request, env: SignEnv, deps: 
   // The booking option travels only while the session is still unbooked:
   // a fresh capability rotates the old mailed link out.
   let bookingLink: string | undefined;
+  let next = req;
   if (req.bookingTokenHash && !req.bookedAt) {
     const uuid = deps.uuid ?? newRequestId;
     const token = uuid();
     bookingLink = bookingUrlFor(origin, req.lang, req.id, token);
+    next = { ...req, bookingTokenHash: await sha256Hex(new TextEncoder().encode(token)) };
     try {
-      await saveRequest(env.SIGN_DOCS, {
-        ...req,
-        bookingTokenHash: await sha256Hex(new TextEncoder().encode(token)),
-      });
+      await saveRequest(env.SIGN_DOCS, next);
     } catch {
       return json({ ok: false, error: 'store' }, 500);
     }
@@ -295,7 +300,93 @@ export async function handleResendRequest(request: Request, env: SignEnv, deps: 
     }),
     deps.fetchImpl,
   );
+  // The owner's hand resend quiets the automatic reminders for 7 days.
+  try {
+    await saveRequest(env.SIGN_DOCS, { ...next, lastManualResendAt: new Date(now()).toISOString() });
+  } catch {
+    return json({ ok: false, error: 'store' }, 500);
+  }
   return json({ ok: true, id, link, ...(bookingLink ? { bookingLink } : {}) });
+}
+
+/** The agent's WhatsApp line, prefilled per language so the conversation
+ *  shows it came from a contract reminder. */
+const WA_NUMBER = 'https://wa.me/573053892323';
+
+const REMINDER_1_MS = 7 * 24 * 60 * 60 * 1000;
+const REMINDER_2_MS = 14 * 24 * 60 * 60 * 1000;
+/** A hand resend quiets the automatic reminders for this long. */
+const RESEND_QUIET_MS = 7 * 24 * 60 * 60 * 1000;
+
+export interface ReminderRun {
+  sent: string[];
+  failed: string[];
+}
+
+/** One scheduled pass over every signing request: a request still pending 7
+ *  days after it was sent gets its first reminder, at 14 days its second,
+ *  and no request ever receives more than these two. Signed, revoked and
+ *  expired requests are skipped, as is any request the owner re-sent by hand
+ *  within the last 7 days. A send that fails stamps nothing, so the next
+ *  run retries it instead of losing it. */
+export async function runSignReminders(
+  bucket: SignBucket | undefined,
+  env: SignEnv,
+  deps: SignDeps,
+  origin: string,
+): Promise<ReminderRun> {
+  const now = deps.now ?? Date.now;
+  const at = now();
+  const run: ReminderRun = { sent: [], failed: [] };
+  if (!bucket) return run;
+  const reqs = await listRequests(bucket);
+  for (const req of reqs) {
+    if (req.status !== 'pending' || !canSign(req, at)) continue;
+    if (req.reminder1At && req.reminder2At) continue;
+    const created = Date.parse(req.createdAt);
+    if (!Number.isFinite(created)) continue;
+    const age = at - created;
+    let nth: 1 | 2 | null = null;
+    if (!req.reminder1At && age >= REMINDER_1_MS) nth = 1;
+    else if (req.reminder1At && !req.reminder2At && age >= REMINDER_2_MS) nth = 2;
+    if (!nth) continue;
+    if (req.lastManualResendAt) {
+      const resent = Date.parse(req.lastManualResendAt);
+      if (Number.isFinite(resent) && at - resent < RESEND_QUIET_MS) continue;
+    }
+    const dict = req.lang === 'es' ? es.sign : en.sign;
+    const link = `${origin}${req.lang === 'es' ? '/es' : ''}/sign/${req.id}`;
+    const whatsappLink = `${WA_NUMBER}?text=${encodeURIComponent(dict.mailReminderWhatsapp.replace('{title}', req.title))}`;
+    const mailed = await sendMail(
+      env,
+      reminderMail(dict, {
+        to: req.signerEmail,
+        signerName: req.signerName,
+        title: req.title,
+        link,
+        lang: req.lang,
+        whatsappLink,
+        nth,
+      }),
+      deps.fetchImpl,
+    );
+    if (!mailed) {
+      run.failed.push(req.id);
+      continue;
+    }
+    try {
+      await saveRequest(bucket, {
+        ...req,
+        ...(nth === 1 ? { reminder1At: new Date(at).toISOString() } : { reminder2At: new Date(at).toISOString() }),
+      });
+      run.sent.push(req.id);
+    } catch {
+      // The mail went out but the slot is unstamped: the next run sends it
+      // again rather than losing track of it.
+      run.failed.push(req.id);
+    }
+  }
+  return run;
 }
 
 function clientIp(request: Request): string {

@@ -30,6 +30,8 @@ const STRINGS = {
   downloadOriginal: 'Original',
   bookedSession: 'Session: {date}',
   bookedGuests: 'Guests: {emails}',
+  thReminders: 'Reminders',
+  remindersNone: 'None',
 };
 
 const NOW_ISO = new Date().toISOString();
@@ -160,6 +162,26 @@ describe('initOwnerPage list', () => {
     expect(trs[0].textContent).toContain('Session: 2026-11-19 15:00');
     expect(trs[0].textContent).toContain('Pending');
     expect(trs[1].textContent).not.toContain('Session:');
+  });
+
+  it('shows the reminder stamps on the request, or none', async () => {
+    const w = mount();
+    const reminded = {
+      ...ROWS[0],
+      reminder1At: '2026-11-20T12:00:00.000Z',
+      reminder2At: '2026-11-27T12:00:00.000Z',
+    };
+    (globalThis as Record<string, unknown>)['fetch'] = jest.fn().mockResolvedValue(
+      okJson({ ok: true, requests: [reminded, ROWS[1]] }),
+    );
+    initOwnerPage(STRINGS);
+    await flush();
+    const trs = w.list.querySelectorAll('tr');
+    expect(trs).toHaveLength(2);
+    expect(trs[0].textContent).toContain('1: 2026-11-20');
+    expect(trs[0].textContent).toContain('2: 2026-11-27');
+    expect(trs[1].textContent).toContain('None');
+    expect(trs[1].textContent).not.toContain('1: 2026');
   });
 
   it('lists the invited guests under the booked session', async () => {

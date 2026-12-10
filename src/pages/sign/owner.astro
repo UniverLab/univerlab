@@ -73,7 +73,7 @@ const a = t.sign;
     <p id="sign-empty">{a.listEmpty}</p>
     <table class="sign-table">
       <thead>
-        <tr><th>{a.thTitle}</th><th>{a.thSigner}</th><th>{a.thState}</th><th>{a.thActions}</th></tr>
+        <tr><th>{a.thTitle}</th><th>{a.thSigner}</th><th>{a.thState}</th><th>{a.thReminders}</th><th>{a.thActions}</th></tr>
       </thead>
       <tbody
         id="sign-requests"
@@ -101,6 +101,8 @@ const a = t.sign;
         data-download-original={a.downloadOriginal}
         data-booked-session={a.bookedSession}
         data-booked-guests={a.bookedGuests}
+        data-th-reminders={a.thReminders}
+        data-reminders-none={a.remindersNone}
       >
       </tbody>
     </table>
@@ -136,6 +138,8 @@ const a = t.sign;
       downloadOriginal: el?.dataset['downloadOriginal'] ?? '',
       bookedSession: el?.dataset['bookedSession'] ?? '',
       bookedGuests: el?.dataset['bookedGuests'] ?? '',
+      thReminders: el?.dataset['thReminders'] ?? '',
+      remindersNone: el?.dataset['remindersNone'] ?? '',
     });
   </script>
 </BaseLayout>

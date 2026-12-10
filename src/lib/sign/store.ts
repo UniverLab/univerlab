@@ -62,6 +62,11 @@ export async function loadRequest(bucket: SignBucket | undefined, id: string): P
       bookingGuests: Array.isArray(r['bookingGuests'])
         ? (r['bookingGuests'] as unknown[]).filter((g): g is string => typeof g === 'string')
         : null,
+      // Old sidecars predate manual resends and automatic reminders: no
+      // resend was ever recorded and no reminder ever went out for them.
+      lastManualResendAt: typeof r['lastManualResendAt'] === 'string' ? r['lastManualResendAt'] : null,
+      reminder1At: typeof r['reminder1At'] === 'string' ? r['reminder1At'] : null,
+      reminder2At: typeof r['reminder2At'] === 'string' ? r['reminder2At'] : null,
     };
   } catch {
     return null;
