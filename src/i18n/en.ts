@@ -625,6 +625,11 @@ export const en = {
   sites: { nav: 'UniverLab sites' },
   plate: { roadmap: 'roadmap', lastLog: 'last log', none: '—', release: 'release' },
   hints: { palette: 'Press <kbd>/</kbd> for commands', themeMark: 'The sun and the moon at the top switch between day and night', branch: 'The branch label opens a small terminal trace' },
+  whatsappBubble: {
+    label: 'Chat with the Workbench on WhatsApp',
+    aria: 'Chat with the Workbench on WhatsApp',
+    prefix: 'Hi, I come from the page',
+  },
   // The plate-area "built with" segments — rendered as `<segment> <tool link>` per the
   // experiment's registry builtWith list, joined with dim ' · ' separators.
   builtWithSegments: {
