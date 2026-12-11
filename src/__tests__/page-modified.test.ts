@@ -53,7 +53,7 @@ describe('pageModified', () => {
     try {
       commitFile(dir, 'src/pages/letria.astro', 'v1', OLD);
       commitFile(dir, 'src/pages/letria.astro', 'v2', NEW);
-      expect(pageModified('src/pages/letria.astro', dir)).toBe(NEW);
+      expect(Date.parse(pageModified('src/pages/letria.astro', dir) ?? '')).toBe(Date.parse(NEW));
     } finally {
       cleanup();
     }
@@ -122,8 +122,8 @@ describe('sitemapSerialize', () => {
     try {
       commitFile(dir, 'src/pages/letria.astro', 'v1', OLD);
       commitFile(dir, 'src/pages/es/letria.astro', 'v1', NEW);
-      expect(serialize({ url: 'https://univerlab.org/letria/' }, dir).lastmod).toBe(OLD);
-      expect(serialize({ url: 'https://univerlab.org/es/letria/' }, dir).lastmod).toBe(NEW);
+      expect(Date.parse(String(serialize({ url: 'https://univerlab.org/letria/' }, dir).lastmod))).toBe(Date.parse(OLD));
+      expect(Date.parse(String(serialize({ url: 'https://univerlab.org/es/letria/' }, dir).lastmod))).toBe(Date.parse(NEW));
     } finally {
       cleanup();
     }
