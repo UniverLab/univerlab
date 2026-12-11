@@ -1138,11 +1138,18 @@ describe('deploy-site.yml checkout depth', () => {
     expect(workflow).toContain('uses: ./univerlab/.github/actions/build-site');
   });
 
-  it('leaves the landing checkout itself alone (it is never a date source)', () => {
+  it('gives the landing checkout full history and fails the deploy on a shallow clone', () => {
+    // The landing's own pages are now a date source too: the sitemap lastmod
+    // and the home/experiment dateModified read this repo's git log, so the
+    // checkout needs fetch-depth: 0 — and the deploy guards it, because a
+    // shallow clone would otherwise build green with every date silently
+    // omitted.
     const landing =
-      /- name: Checkout landing\s+uses: actions\/checkout@v4\s+with:\s+path: univerlab/.exec(workflow)?.[0] ?? '';
+      /- name: Checkout landing[\s\S]*?(?=\n\s+- name:)/.exec(workflow)?.[0] ?? '';
     expect(landing).toContain('path: univerlab');
-    expect(landing).not.toContain('fetch-depth');
+    expect(landing).toContain('fetch-depth: 0');
+    expect(workflow).toContain('git rev-parse --is-shallow-repository');
+    expect(workflow).toMatch(/is-shallow-repository\)" = "true"[\s\S]*?exit 1/);
   });
 
   it('points the demostage checkout at the path DOCS_BASES reads', () => {

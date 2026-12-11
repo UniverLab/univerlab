@@ -8,6 +8,7 @@ import { machineInk, plateTuning } from '../lib/machines';
 import FieldNotes from '../components/FieldNotes.astro';
 import { byId, licenseUrl, liveExperiments, type ExperimentId } from '../lib/experiments';
 import { experimentAppNode } from '../lib/structured-data';
+import { pageModified } from '../lib/doc-last-modified';
 import { citationTexts } from '../lib/citation';
 import { latestRelease } from '../lib/releases';
 import { getLang, useTranslations, localizePath } from '../i18n';
@@ -48,7 +49,11 @@ const pageUrl = new URL(Astro.url.pathname, site).href;
 // no second fetch); without one the APA line drops the Version part.
 const release = await latestRelease(exp.github);
 const cite = exp.citation ? citationTexts(exp.citation, release) : null;
-const baseSchema = experimentAppNode({ site, exp, tagline: e.tagline, pageUrl });
+// `dateModified` is this page file's own last commit — the es twin has its
+// own file, so it gets its own date. Omitted (never the build clock) when git
+// has no honest answer.
+const modified = pageModified(`src/pages/${lang === 'es' ? 'es/' : ''}${id}.astro`);
+const baseSchema = experimentAppNode({ site, exp, tagline: e.tagline, pageUrl, dateModified: modified });
 
 // A landing page is a place in the site, not just a document: UniverLab ›
 // <Experiment>, with the same trailing-slash URLs the canonical link uses.
