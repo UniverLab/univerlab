@@ -1,3 +1,5 @@
+import { BSUID_PREFIX, recipientField } from './address';
+
 export const GRAPH = 'https://graph.facebook.com/v25.0';
 
 function hexOf(bytes: ArrayBuffer): string {
@@ -116,12 +118,20 @@ export function parseInbound(payload: unknown): Inbound[] {
             skip('message');
             continue;
           }
-          const { id, from, type } = msg as Record<string, unknown>;
+          const { id, from, type, from_user_id: fromUserId } = msg as Record<string, unknown>;
           if (typeof id !== 'string' || !id) {
             skip('no-id', keysOf(msg));
             continue;
           }
-          if (typeof from !== 'string' || !from) {
+          const userId =
+            typeof fromUserId === 'string' && fromUserId.trim() !== '' ? fromUserId : '';
+          const address =
+            typeof from === 'string' && from !== ''
+              ? from
+              : userId !== ''
+                ? BSUID_PREFIX + userId
+                : '';
+          if (address === '') {
             skip('no-from', keysOf(msg));
             continue;
           }
@@ -131,7 +141,7 @@ export function parseInbound(payload: unknown): Inbound[] {
           }
           const inbound: Inbound = {
             id,
-            from,
+            from: address,
             type,
             timestamp: Number((msg as Record<string, unknown>)['timestamp']) || 0,
           };
@@ -154,9 +164,15 @@ export function parseInbound(payload: unknown): Inbound[] {
               break;
             }
           }
-          const contact = contacts.find(
-            (c): c is Record<string, unknown> => isPlainObject(c) && c['wa_id'] === from
-          );
+          const contact =
+            contacts.find(
+              (c): c is Record<string, unknown> => isPlainObject(c) && c['wa_id'] === address
+            ) ??
+            (userId !== ''
+              ? contacts.find(
+                  (c): c is Record<string, unknown> => isPlainObject(c) && c['user_id'] === userId
+                )
+              : undefined);
           if (contact) {
             const profile = contact['profile'];
             if (isPlainObject(profile) && typeof profile['name'] === 'string') {
@@ -178,14 +194,19 @@ interface SendEnv {
   WA_ACCESS_TOKEN: string;
   WA_PHONE_NUMBER_ID: string;
 }
-export async function sendText(env: SendEnv, to: string, body: string): Promise<boolean> {
+export async function sendText(env: SendEnv, address: string, body: string): Promise<boolean> {
   const res = await fetch(`${GRAPH}/${env.WA_PHONE_NUMBER_ID}/messages`, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${env.WA_ACCESS_TOKEN}`,
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ messaging_product: 'whatsapp', to, type: 'text', text: { body } }),
+    body: JSON.stringify({
+      messaging_product: 'whatsapp',
+      ...recipientField(address),
+      type: 'text',
+      text: { body },
+    }),
   });
   return res.ok;
 }
@@ -195,7 +216,7 @@ export async function sendText(env: SendEnv, to: string, body: string): Promise<
  *  id, or the send fails. */
 export async function sendMedia(
   env: SendEnv,
-  to: string,
+  address: string,
   kind: 'image' | 'document',
   bytes: Uint8Array,
   mime: string,
@@ -221,7 +242,12 @@ export async function sendMedia(
         Authorization: `Bearer ${env.WA_ACCESS_TOKEN}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ messaging_product: 'whatsapp', to, type: kind, [kind]: media }),
+      body: JSON.stringify({
+        messaging_product: 'whatsapp',
+        ...recipientField(address),
+        type: kind,
+        [kind]: media,
+      }),
     });
     return res.ok;
   } catch {

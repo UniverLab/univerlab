@@ -1,5 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import type { Env } from './env';
+import { clientRef } from './address';
 import { sendText, markRead, type Inbound } from './meta';
 import { bogotaDateKey, formatSlot } from './schedule';
 import { guardConfig, bogotaHourKey, OPERATOR_DAILY, operatorQueue, guardFallbackTake, type GuardConfig } from './guard';
@@ -897,20 +898,20 @@ export class Operator extends DurableObject<Env> {
     pending: OperatorProposal | null,
     now: number
   ): Promise<void> {
-    const clientRef = intent.client || (pending ? pending.name || pending.phone : '');
+    const clientQuery = intent.client || (pending ? pending.name || pending.phone : '');
     const service = intent.service || pending?.service || 'consultation';
     const minutes = intent.minutes ?? pending?.minutes ?? minutesFor(service);
     let name = '';
     let phone = '';
     let hasConversation = false;
-    if (clientRef) {
-      const row = this.lookup(normName(clientRef));
+    if (clientQuery) {
+      const row = this.lookup(normName(clientQuery));
       if (row) {
         name = row.name;
         phone = row.phone;
         hasConversation = true;
       } else {
-        const digits = phoneDigits(clientRef);
+        const digits = phoneDigits(clientQuery);
         if (digits) {
           const byPhone = this.lookupByPhone(digits);
           if (byPhone) {
@@ -924,7 +925,7 @@ export class Operator extends DurableObject<Env> {
       }
     }
     if (!phone) {
-      await sendText(this.env, operator, clientRef ? unknownClientText(clientRef) : HELP);
+      await sendText(this.env, operator, clientQuery ? unknownClientText(clientQuery) : HELP);
       return;
     }
     let startIso: string | null = null;
@@ -977,7 +978,7 @@ export class Operator extends DurableObject<Env> {
       );
       return;
     }
-    const who = pending.name || '+' + pending.phone;
+    const who = pending.name || clientRef(pending.phone);
     const res = await calendarCall(this.env, {
       action: 'reserve',
       contactKey: key,

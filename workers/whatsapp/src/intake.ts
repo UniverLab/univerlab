@@ -1,3 +1,4 @@
+import { clientWho } from './address';
 import { modelConfig, runModel, type ModelConfig } from './brain';
 import { checkReply } from './replycheck';
 import { DATA_LABEL, DATA_RULES } from './prompt';
@@ -228,7 +229,7 @@ export interface BriefHeader {
 export function formatBrief(h: BriefHeader): string {
   const langLabel = h.lang === 'es' ? 'español' : 'English';
   const serviceLabel = SERVICE_LABEL[h.lang][normalizeService(h.service)] ?? h.service;
-  const who = (h.name ? h.name + ' ' : '') + '+' + h.phone;
+  const who = clientWho(h.name, h.phone);
   const bullets = h.bullets
     .map((b) => b.trim())
     .filter((b) => b.length > 0)

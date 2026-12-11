@@ -1,3 +1,4 @@
+import { clientRef } from './address';
 import { bogotaToUtcMs } from './schedule';
 
 /**
@@ -137,12 +138,12 @@ export function phoneDigits(raw: string): string {
 
 /** One-line description of a pending proposal, for the model and the owner. */
 function describeProposal(p: OperatorProposal): string {
-  return (p.name || '+' + p.phone) + ' · ' + p.service + ' · ' + p.startIso + ' · ' + p.minutes + ' min';
+  return (p.name || clientRef(p.phone)) + ' · ' + p.service + ' · ' + p.startIso + ' · ' + p.minutes + ' min';
 }
 
 /** The owner reads the proposal and answers yes (sí) or no in one message. */
 export function proposalText(p: OperatorProposal, slot: string): string {
-  const who = p.name ? '[' + p.name + '] (+' + p.phone + ')' : '+' + p.phone;
+  const who = p.name ? '[' + p.name + '] (' + clientRef(p.phone) + ')' : clientRef(p.phone);
   return (
     '¿Agendo ' + p.service + ' para ' + who + ' el ' + slot + ' (' + p.minutes + ' min)?' +
     ' Responde sí para confirmar o no para cancelar.'

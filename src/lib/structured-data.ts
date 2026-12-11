@@ -93,8 +93,9 @@ export function experimentAppNode(o: {
   exp: Experiment;
   tagline: string;
   pageUrl: string;
+  dateModified?: string | null;
 }): Record<string, unknown> | undefined {
-  const { site, exp, tagline, pageUrl } = o;
+  const { site, exp, tagline, pageUrl, dateModified } = o;
   const author = { '@type': 'Organization', name: 'UniverLab', url: site.href };
 
   if (exp.install) {
@@ -111,6 +112,7 @@ export function experimentAppNode(o: {
       isAccessibleForFree: true,
       offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
       author,
+      ...(dateModified ? { dateModified } : {}),
       ...(exp.citation ? { identifier: { '@type': 'PropertyValue', propertyID: 'DOI', value: exp.citation.doi }, sameAs: [`https://doi.org/${exp.citation.doi}`] } : {}),
     };
   }
@@ -126,8 +128,31 @@ export function experimentAppNode(o: {
       isAccessibleForFree: true,
       offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
       author,
+      ...(dateModified ? { dateModified } : {}),
       ...(exp.citation ? { identifier: { '@type': 'PropertyValue', propertyID: 'DOI', value: exp.citation.doi }, sameAs: [`https://doi.org/${exp.citation.doi}`] } : {}),
     };
   }
   return undefined;
+}
+
+/**
+ * The site-wide WebSite node the home pages emit. `dateModified` is the home
+ * page file's own last commit — the same `%cI` the sitemap's `lastmod` reads
+ * — and is omitted entirely when git has no honest answer (shallow clone,
+ * untracked file), never filled with the build clock.
+ */
+export function webSiteNode(
+  site: URL,
+  o: { description: string; inLanguage: string; dateModified?: string | null },
+): Record<string, unknown> {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: 'UniverLab',
+    url: site.href,
+    description: o.description,
+    inLanguage: o.inLanguage,
+    ...(o.dateModified ? { dateModified: o.dateModified } : {}),
+    publisher: { '@type': 'Organization', name: 'UniverLab', url: site.href },
+  };
 }

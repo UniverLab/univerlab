@@ -3,6 +3,8 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import Encyclopedia from '../components/Encyclopedia.astro';
 import { getLang, useTranslations, localizePath } from '../i18n';
 import { formatSolLabel } from '../lib/mission-time';
+import { pageModified } from '../lib/doc-last-modified';
+import { webSiteNode } from '../lib/structured-data';
 // The engraved mark is inlined so it takes `currentColor` (and therefore the
 // ground's ink) instead of shipping a second request.
 import logo from '../../public/bench/identidad/logo-grabado.svg?raw';
@@ -10,15 +12,12 @@ import logo from '../../public/bench/identidad/logo-grabado.svg?raw';
 const lang = getLang(Astro.url);
 const t = useTranslations(lang);
 const site = Astro.site ?? new URL('https://univerlab.org');
-const webSite = {
-  '@context': 'https://schema.org',
-  '@type': 'WebSite',
-  name: 'UniverLab',
-  url: site.href,
+const webSite = webSiteNode(site, {
   description: t.meta.description,
   inLanguage: lang === 'es' ? 'es' : 'en',
-  publisher: { '@type': 'Organization', name: 'UniverLab', url: site.href },
-};
+  // Each locale's home is its own page file, so each gets its own date.
+  dateModified: pageModified(lang === 'es' ? 'src/pages/es/index.astro' : 'src/pages/index.astro'),
+});
 
 // The imprint is engraved at build time and refreshed on load by home-chrome.ts.
 const builtAt = new Date();

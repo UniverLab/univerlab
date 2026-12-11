@@ -1,3 +1,4 @@
+import { clientRef } from './address';
 import { runModel, type ModelConfig } from './brain';
 import { DATA_LABEL, DATA_RULES } from './prompt';
 import type { Lang } from './lang';
@@ -118,8 +119,8 @@ export async function fuzzyDeletionRequest(
 
 export function operatorErased(phone: string): string {
   return (
-    'UniverLab · +' +
-    phone +
+    'UniverLab · ' +
+    clientRef(phone) +
     ' borró sus datos: se eliminaron sus mensajes, el estado y las notas. Por favor elimina también su chat de este WhatsApp.'
   );
 }

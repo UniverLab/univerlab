@@ -137,3 +137,49 @@ export function docLastModified(absPath: string, exec?: GitExec): string | null 
   cache.set(key, value);
   return value;
 }
+
+/** Per-`(root, path)` memo: the sitemap serializer and each page frontmatter
+ *  ask about the same page file, and the answers must agree. */
+const pageCache = new Map<string, string | null>();
+/** `rev-parse --is-shallow-repository` is a property of the checkout, not the
+ *  file, so it runs once per root per build. */
+const shallowCache = new Map<string, boolean>();
+
+function gitIn(cwd: string, args: string[]): string {
+  return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+}
+
+/**
+ * The last commit date of a file inside *this* repository — the same `%cI`
+ * answer `docLastModified` gives for sibling docs, for the landing's own
+ * pages. `path` is relative to `root` (the repo root; defaults to the build
+ * cwd) and git runs with `cwd = root`, because `git log -- <path>` matches
+ * nothing on a repo-relative-looking path that is not one.
+ *
+ * Same honesty rules as the docs reader: a shallow clone's newest commit is
+ * its checkout time, so the date is omitted rather than reported as "today";
+ * an untracked file, an empty log, a missing git or a non-repo `root` all
+ * answer `null`.
+ */
+export function pageModified(path: string, root: string = ROOT): string | null {
+  const key = `${root}\n${path}`;
+  const hit = pageCache.get(key);
+  if (hit !== undefined) return hit;
+
+  let value: string | null = null;
+  try {
+    let shallow = shallowCache.get(root);
+    if (shallow === undefined) {
+      shallow = gitIn(root, ['rev-parse', '--is-shallow-repository']).trim() === 'true';
+      shallowCache.set(root, shallow);
+    }
+    if (!shallow) {
+      const iso = gitIn(root, ['log', '-1', '--format=%cI', '--', path]).trim();
+      value = iso || null;
+    }
+  } catch {
+    value = null; // no git, no repo, unreadable path — no date, never a fake one
+  }
+  pageCache.set(key, value);
+  return value;
+}

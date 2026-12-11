@@ -89,10 +89,22 @@ export default {
         // client conversations; every other number never runs commands.
         const operator = (env.OPERATOR_PHONE ?? '').replace(/\D/g, '');
         if (m.from !== '' && m.from === operator && env.REGISTRY) {
-          console.log(JSON.stringify({ event: 'wa_inbound', route: 'operator' }));
+          console.log(
+            JSON.stringify({
+              event: 'wa_inbound',
+              route: 'operator',
+              id_kind: m.from.startsWith('u:') ? 'bsuid' : 'phone',
+            })
+          );
           ctx.waitUntil(env.REGISTRY.get(env.REGISTRY.idFromName('operator')).command(m));
         } else {
-          console.log(JSON.stringify({ event: 'wa_inbound', route: 'client' }));
+          console.log(
+            JSON.stringify({
+              event: 'wa_inbound',
+              route: 'client',
+              id_kind: m.from.startsWith('u:') ? 'bsuid' : 'phone',
+            })
+          );
           ctx.waitUntil(env.CONVERSATION.get(env.CONVERSATION.idFromName(m.from)).receive(m));
         }
       }

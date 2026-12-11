@@ -1,5 +1,5 @@
 /** @jest-environment node */
-import { cleanName, markRead, parseInbound, sendMedia, verifySignature } from '../src/meta';
+import { cleanName, markRead, parseInbound, sendMedia, sendText, verifySignature } from '../src/meta';
 
 const SEND_ENV = { WA_ACCESS_TOKEN: 'token', WA_PHONE_NUMBER_ID: 'phone-id' };
 
@@ -68,6 +68,90 @@ test('parses text, media and contact names', () => {
   });
 });
 
+test('parses a BSUID-only message to a u: address named by contacts[].user_id', () => {
+  const payload = {
+    object: 'whatsapp_business_account',
+    entry: [
+      {
+        changes: [
+          {
+            value: {
+              contacts: [{ user_id: 'US.123456', profile: { name: 'Ada' } }],
+              messages: [
+                {
+                  id: 'wamid.bs1',
+                  from_user_id: 'US.123456',
+                  timestamp: '1700000010',
+                  type: 'text',
+                  text: { body: 'Hola' },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    ],
+  };
+  const inbound = parseInbound(payload);
+  expect(inbound).toHaveLength(1);
+  expect(inbound[0]).toMatchObject({
+    id: 'wamid.bs1',
+    from: 'u:US.123456',
+    type: 'text',
+    text: 'Hola',
+    name: 'Ada',
+  });
+});
+
+test('a message with both from and from_user_id keeps the phone address', () => {
+  const payload = {
+    object: 'whatsapp_business_account',
+    entry: [
+      {
+        changes: [
+          {
+            value: {
+              contacts: [
+                { wa_id: '15551234567', profile: { name: 'Ada' } },
+                { user_id: 'US.999', profile: { name: 'Other' } },
+              ],
+              messages: [
+                {
+                  id: 'wamid.both',
+                  from: '15551234567',
+                  from_user_id: 'US.999',
+                  timestamp: '1700000011',
+                  type: 'text',
+                  text: { body: 'Hola' },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    ],
+  };
+  const inbound = parseInbound(payload);
+  expect(inbound).toHaveLength(1);
+  expect(inbound[0]).toMatchObject({ id: 'wamid.both', from: '15551234567', name: 'Ada' });
+});
+
+test('sendText addresses a BSUID with recipient and a phone with to', async () => {
+  const bodies: Record<string, unknown>[] = [];
+  global.fetch = jest.fn(async (_url: unknown, init: unknown) => {
+    bodies.push(JSON.parse(String((init as { body: string }).body)));
+    return { ok: true };
+  }) as never;
+
+  await expect(sendText(SEND_ENV, 'u:US.123456', 'Hola')).resolves.toBe(true);
+  await expect(sendText(SEND_ENV, '15551234567', 'Hola')).resolves.toBe(true);
+  expect(bodies).toHaveLength(2);
+  expect(bodies[0]).toMatchObject({ recipient: 'US.123456', type: 'text' });
+  expect(bodies[0]).not.toHaveProperty('to');
+  expect(bodies[1]).toMatchObject({ to: '15551234567', type: 'text' });
+  expect(bodies[1]).not.toHaveProperty('recipient');
+});
+
 test('markRead rides the typing indicator on the read receipt', async () => {
   const bodies: unknown[] = [];
   global.fetch = jest.fn(async (_url: unknown, init: unknown) => {
@@ -82,6 +166,9 @@ test('markRead rides the typing indicator on the read receipt', async () => {
     message_id: 'wamid.1',
     typing_indicator: { type: 'text' },
   });
+  // A read receipt is addressed by message id only, never by a recipient.
+  expect(bodies[0]).not.toHaveProperty('to');
+  expect(bodies[0]).not.toHaveProperty('recipient');
 });
 
 test('markRead retries the plain receipt when the API rejects the typing field', async () => {
@@ -165,6 +252,22 @@ test('sendMedia uploads the bytes and sends the returned media id', async () => 
   });
 });
 
+test('sendMedia addresses a BSUID with recipient and no to', async () => {
+  const fetchFn = jest.fn(async (url: unknown) => {
+    if (String(url).endsWith('/media')) {
+      return { ok: true, json: async () => ({ id: 'mid-bs' }) };
+    }
+    return { ok: true, json: async () => ({}) };
+  });
+  const bytes = new TextEncoder().encode('receipt');
+  await expect(
+    sendMedia(SEND_ENV, 'u:US.123456', 'image', bytes, 'image/jpeg', 'f.jpg', fetchFn as never)
+  ).resolves.toBe(true);
+  const sent = JSON.parse(String((fetchFn.mock.calls[1][1] as { body: string }).body));
+  expect(sent).toMatchObject({ recipient: 'US.123456', type: 'image', image: { id: 'mid-bs' } });
+  expect(sent).not.toHaveProperty('to');
+});
+
 test('sendMedia sends documents with their filename', async () => {
   const fetchFn = jest.fn(async (url: unknown) => {
     if (String(url).endsWith('/media')) {
@@ -238,6 +341,12 @@ test('parseInbound logs every skip point with its reason and safe keys', () => {
     expect(at(wrap({ messages: [{ id: 'm1' }] }))).toEqual([skip('no-from', ['id'])]);
     expect(at(wrap({ messages: [{ id: 'm1', from: '' }] }))).toEqual([skip('no-from', ['from', 'id'])]);
     expect(at(wrap({ messages: [{ id: 'm1', from: 'f1' }] }))).toEqual([skip('no-type', ['from', 'id'])]);
+    expect(at(wrap({ messages: [{ id: 'm1', from_user_id: 'US.9' }] }))).toEqual([
+      skip('no-type', ['from_user_id', 'id']),
+    ]);
+    expect(at(wrap({ messages: [{ id: 'm1', from_user_id: '   ' }] }))).toEqual([
+      skip('no-from', ['from_user_id', 'id']),
+    ]);
     expect(
       at(wrap({ messages: [{ id: 'm1', from: 'f1', type: 123, '573001112233': 'x', snake_key: 1, Upper: 2 }] }))
     ).toEqual([skip('no-type', ['from', 'id', 'snake_key', 'type'])]);
