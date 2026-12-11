@@ -16,6 +16,7 @@ import {
 } from './session';
 import { burstDue, joinBurst, nextAlarm, type BurstState } from './burst';
 import { cleanName, markRead, sendText, type Inbound } from './meta';
+import { clientLabel, clientRef, clientWho } from './address';
 import { forwardUnread, isProofMedia, proofConfig, readProof } from './proof';
 import { transcribe, voiceConfig, VOICE_HANDOFF } from './audio';
 import { answer, FALLBACK, modelConfig, type Turn } from './brain';
@@ -676,7 +677,7 @@ export class Conversation extends DurableObject<Env> {
       const res = await calendarCall(this.env, {
         action: 'confirm',
         contactKey: contactKey('wa', st.phone),
-        summary: serviceLabel(st.lang, st.service) + ' · ' + (st.name || '+' + st.phone),
+        summary: serviceLabel(st.lang, st.service) + ' · ' + (st.name || clientRef(st.phone)),
       });
       if (!res.ok) return { ok: false };
       recordWa(this.env, 'wa_payment_verified', this.state('waOrigin'));
@@ -1265,8 +1266,8 @@ export class Conversation extends DurableObject<Env> {
     // it books straight away like a first call.
     const summary =
       st.service === 'delivery'
-        ? 'Entrega de auditoría · ' + (st.name || '+' + st.phone)
-        : serviceLabel(st.lang, st.service) + ' · ' + (st.name || '+' + st.phone);
+        ? 'Entrega de auditoría · ' + (st.name || clientRef(st.phone))
+        : serviceLabel(st.lang, st.service) + ' · ' + (st.name || clientRef(st.phone));
     let description = formatBrief({
       name: st.name,
       phone: st.phone,
@@ -1397,7 +1398,13 @@ export class Conversation extends DurableObject<Env> {
     if (await sameDayAfterBookingDigest(this.env, startIso, Date.now())) {
       await postNote(this.env, {
         name: this.state('name') || nameBase(st.name || st.phone),
-        text: changeLine(ev, st.service, startIso, st.name || st.phone, kind !== 'hold'),
+        text: changeLine(
+          ev,
+          st.service,
+          startIso,
+          st.name || clientLabel(st.phone),
+          kind !== 'hold'
+        ),
         tag: 'CITA',
         priority: 'normal',
       });
@@ -1470,7 +1477,7 @@ export class Conversation extends DurableObject<Env> {
           paid ? 'Cita cancelada · estaba pagada' : 'Cita cancelada',
           st.service,
           st.start ?? '',
-          st.name || st.phone,
+          st.name || clientLabel(st.phone),
           paid
         ),
         tag: 'CITA',
@@ -2516,7 +2523,7 @@ export class Conversation extends DurableObject<Env> {
     // The operator gets at most one handoff notice per client every 10
     // minutes: a later notice inside that window is dropped here.
     if (!(await guardHandoff(this.env, m.from))) return;
-    const who = (m.name ? m.name + ' ' : '') + '+' + m.from;
+    const who = clientWho(m.name, m.from);
     const text = (who + ': ' + (m.text ?? '[' + m.type + ']')).slice(0, 900);
     await this.note(text, 'MENSAJE', 'normal');
   }

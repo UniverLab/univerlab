@@ -1,3 +1,4 @@
+import { clientWho } from './address';
 import { serviceLabel, type BookingState, type PaymentProof } from './booking';
 import { DATA_RULES } from './prompt';
 import { guardOpMsg } from './guard';
@@ -257,7 +258,7 @@ function operatorText(
         ? 'monto no legible'
         : 'amount unreadable';
   const flag = proof.flag ? ' ⚠ ' + (FLAG_TEXT[lang][proof.flag] ?? proof.flag) + '.' : '';
-  const who = st.name ? st.name + ' +' + st.phone : '+' + st.phone;
+  const who = clientWho(st.name, st.phone);
   const head =
     lang === 'es'
       ? 'comprobante de ' + who

@@ -128,8 +128,72 @@ test('POST /webhook logs the route of each inbound message', async () => {
     const res = await webhook(body, await sign(body, 's3cr3t'), env);
     expect(res.status).toBe(200);
     expect(log.mock.calls.map((c) => c[0])).toEqual([
-      '{"event":"wa_inbound","route":"operator"}',
-      '{"event":"wa_inbound","route":"client"}',
+      '{"event":"wa_inbound","route":"operator","id_kind":"phone"}',
+      '{"event":"wa_inbound","route":"client","id_kind":"phone"}',
+    ]);
+    expect(warn).not.toHaveBeenCalled();
+  } finally {
+    log.mockRestore();
+    warn.mockRestore();
+  }
+});
+
+test('a BSUID-only message routes to its u: conversation and logs bsuid', async () => {
+  const log = jest.spyOn(console, 'log').mockImplementation(() => {});
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  try {
+    const names: string[] = [];
+    const received: Record<string, unknown>[] = [];
+    const conv = {
+      idFromName: (name: string) => {
+        names.push(name);
+        return name;
+      },
+      get: (_id: string) => ({
+        receive: async (m: Record<string, unknown>) => {
+          received.push(m);
+        },
+      }),
+    };
+    const env = {
+      WA_APP_SECRET: 's3cr3t',
+      OPERATOR_PHONE: '573001112233',
+      REGISTRY: doNs('command'),
+      CONVERSATION: conv,
+    };
+    const payload = {
+      object: 'whatsapp_business_account',
+      entry: [
+        {
+          changes: [
+            {
+              value: {
+                contacts: [{ user_id: 'US.123', profile: { name: 'Ada' } }],
+                messages: [
+                  { id: 'w1', from: '573001112233', timestamp: '1', type: 'text', text: { body: 'hi' } },
+                  {
+                    id: 'w2',
+                    from_user_id: 'US.123',
+                    timestamp: '2',
+                    type: 'text',
+                    text: { body: 'hola' },
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      ],
+    };
+    const body = JSON.stringify(payload);
+    const res = await webhook(body, await sign(body, 's3cr3t'), env);
+    expect(res.status).toBe(200);
+    expect(names).toEqual(['u:US.123']);
+    expect(received).toHaveLength(1);
+    expect(received[0]).toMatchObject({ id: 'w2', from: 'u:US.123', name: 'Ada' });
+    expect(log.mock.calls.map((c) => c[0])).toEqual([
+      '{"event":"wa_inbound","route":"operator","id_kind":"phone"}',
+      '{"event":"wa_inbound","route":"client","id_kind":"bsuid"}',
     ]);
     expect(warn).not.toHaveBeenCalled();
   } finally {

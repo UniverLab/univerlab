@@ -1,3 +1,4 @@
+import { clientWho } from './address';
 import { en } from '../../../src/i18n/en.ts';
 import { es } from '../../../src/i18n/es.ts';
 import { runModel, type ModelConfig, type Turn } from './brain';
@@ -375,7 +376,7 @@ export interface ReasonNote {
 
 /** The operator note keeps who and adds the tag and priority. */
 export function formatReasonNote(n: ReasonNote): string {
-  const who = (n.name ? n.name + ' ' : '') + '+' + n.phone;
+  const who = clientWho(n.name, n.phone);
   const pri =
     n.lang === 'es'
       ? n.priority === 'high'
