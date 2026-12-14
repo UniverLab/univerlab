@@ -67,8 +67,20 @@ interface Row {
 function makeCtx() {
   const guard = new Map<string, string>();
   const rows: Row[] = [];
+  const promo: Array<{ phone: string; slot: number; at: number }> = [];
   const sql = {
     exec: jest.fn((query: string, ...params: unknown[]) => {
+      if (query.startsWith('SELECT slot FROM promo WHERE phone = ?')) {
+        const row = promo.find((r) => r.phone === params[0]);
+        return { toArray: () => (row ? [{ slot: row.slot }] : []) };
+      }
+      if (query.startsWith('SELECT COUNT(*) AS n FROM promo')) {
+        return { toArray: () => [{ n: promo.length }] };
+      }
+      if (query.startsWith('INSERT INTO promo')) {
+        promo.push({ phone: String(params[0]), slot: Number(params[1]), at: Number(params[2]) });
+        return { toArray: () => [] };
+      }
       if (query.startsWith('SELECT value FROM guard WHERE key = ?')) {
         const value = guard.get(String(params[0]));
         return { toArray: () => (value === undefined ? [] : [{ value }]) };
@@ -1928,4 +1940,50 @@ test('a note held for quiet hours mails nothing', async () => {
   expect(sendTemplate as jest.Mock).not.toHaveBeenCalled();
   expect(mock).not.toHaveBeenCalled();
   expect(toOperator()).toEqual([]);
+});
+
+async function promo(op: Operator, phone: string): Promise<{ res: Response; data: unknown }> {
+  const res = await op.fetch(
+    new Request('https://registry/call', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'promo', phone }),
+    })
+  );
+  return { res, data: await res.json() };
+}
+
+test('promo claims take slots 1 to 3 in one serialized counter', async () => {
+  const { ctx } = makeCtx();
+  const op = new Operator(ctx as never, makeEnv() as never);
+
+  expect((await promo(op, '573001112222')).data).toEqual({ slot: 1, already: false });
+  expect((await promo(op, '573003334444')).data).toEqual({ slot: 2, already: false });
+  expect((await promo(op, '573005556666')).data).toEqual({ slot: 3, already: false });
+});
+
+test('a repeat claim keeps its slot and a fourth phone is full', async () => {
+  const { ctx } = makeCtx();
+  const op = new Operator(ctx as never, makeEnv() as never);
+
+  await promo(op, '573001112222');
+  await promo(op, '573003334444');
+  await promo(op, '573005556666');
+  expect((await promo(op, '573001112222')).data).toEqual({ slot: 1, already: true });
+  expect((await promo(op, '573003334444')).data).toEqual({ slot: 2, already: true });
+  expect((await promo(op, '573007778888')).data).toEqual({ full: true });
+  // The repeat claims took no new slot: a new phone is still full, not 4.
+  expect((await promo(op, '573009990000')).data).toEqual({ full: true });
+});
+
+test('a promo claim without a phone is refused', async () => {
+  const { ctx } = makeCtx();
+  const op = new Operator(ctx as never, makeEnv() as never);
+
+  const res = await op.fetch(
+    new Request('https://registry/call', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'promo' }),
+    })
+  );
+  expect(res.status).toBe(400);
 });

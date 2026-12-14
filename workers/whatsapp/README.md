@@ -316,3 +316,28 @@ operator is told to delete that chat too. Every incoming
 message also sets an alarm for six months later, so silence
 erases the object on its own, and writing again after any
 erasure starts a fresh conversation.
+
+Promotion NOVENA24 (Novena UniverLab, Dec 2026): the first three
+clients who send the code `NOVENA24` to the lab's WhatsApp agent win
+a free Workbench audit each, published as a public case on
+univerlab.org. A client message whose text, uppercased with spaces
+removed, contains `NOVENA24` is a claim: it is answered with fixed
+texts before the model and never reaches it.
+
+- Window (America/Bogota): 24 Dec 2026 00:00 through 31 Jan 2027
+  23:59. A claim before it answers that the code opens on 24
+  December; a claim after it answers that the promotion has ended and
+  offers the regular audit.
+- Inside the window the first three different phones get slots 1-3.
+  The counter lives in the single `REGISTRY` (Operator) Durable
+  Object, table `promo` (`phone` primary key, `slot`, `at`): the claim
+  and the count run in one serialized fetch, so two simultaneous
+  claims cannot take the last slot. Claiming twice keeps the same
+  slot; once the three are taken, claims answer that they are gone
+  and offer the regular audit.
+- Each granted slot notifies `OPERATOR_PHONE` with the slot number
+  and the conversation's short name (tag `NOVENA`), like the other
+  operator notices, and the funnel records `wa_promo_claimed` (with
+  the slot number), `wa_promo_full`, `wa_promo_early` and
+  `wa_promo_ended` as aggregate points with no message text and no
+  phone number.
