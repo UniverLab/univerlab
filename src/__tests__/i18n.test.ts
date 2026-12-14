@@ -272,5 +272,56 @@ describe('i18n system', () => {
         expect(meta.description.length).toBeLessThanOrEqual(160);
       }
     });
+
+    it('home speaks in solo-lab first person, not institutional plural', () => {
+      // Given: Every home string plus the meta description in both languages
+      const strings: string[] = [];
+      const collect = (v: unknown): void => {
+        if (typeof v === 'string') strings.push(v);
+        else if (Array.isArray(v)) v.forEach(collect);
+        else if (v && typeof v === 'object') Object.values(v).forEach(collect);
+      };
+      collect(en.home);
+      collect(es.home);
+      collect(en.meta.description);
+      collect(es.meta.description);
+
+      // When: We scan for the old institutional-plural voice
+      // Then: None of it remains on the home page
+      expect(strings.length).toBeGreaterThan(0);
+      for (const s of strings) {
+        expect(s).not.toMatch(/\bWe build\b/);
+        expect(s).not.toContain('Construimos sobre');
+        expect(s).not.toContain('The laboratory is guided');
+        expect(s).not.toContain('El laboratorio se guía');
+      }
+    });
+
+    it('home hero and lab overview name the solo workshop', () => {
+      // Given: The rewritten home copy in both languages
+      // When: We check the solo first-person voice
+      // Then: Hero, workbench, lineage, philosophy, directions and closing
+      // speak as a one-person lab
+      expect(en.home.hero.subtitle).toMatch(/^I build/);
+      expect(es.home.hero.subtitle).toMatch(/^Construyo/);
+      expect(en.home.hero.title).toContain('built solo');
+      expect(es.home.hero.title).toContain('hecho solo');
+      expect(en.home.hero.lede).toContain('my solo one-person lab');
+      expect(es.home.hero.lede).toContain('mi taller unipersonal de oficio');
+      expect(en.home.hero.ctaExperiments).toContain('the tools I build');
+      expect(es.home.hero.ctaExperiments).toContain('lo que construyo');
+      expect(en.home.workbench.text).toContain('I run this lab solo');
+      expect(es.home.workbench.text).toContain('opero este taller solo');
+      expect(en.home.lineage.body).toContain('because I needed them');
+      expect(es.home.lineage.body).toContain('porque las necesité');
+      expect(en.home.philosophy.body).toContain('I guide this solo lab by');
+      expect(es.home.philosophy.body).toContain('Guío este taller por');
+      expect(en.home.directions.title).toBe('Where I take the lab.');
+      expect(es.home.directions.title).toBe('Hacia dónde llevo el taller.');
+      expect(en.home.directions.axis).toContain('where I test it');
+      expect(es.home.directions.axis).toContain('donde lo pongo a prueba');
+      expect(en.home.closing.body).toContain('I build UniverLab');
+      expect(es.home.closing.body).toContain('Mantengo UniverLab');
+    });
   });
 });

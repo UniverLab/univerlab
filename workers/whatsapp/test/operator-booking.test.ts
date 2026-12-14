@@ -77,6 +77,12 @@ test('yes and no parse with no pending fields', () => {
   expect(parseOperatorBooking('sí, dale {"intent": "yes"}')).toEqual({ intent: 'yes' });
 });
 
+test('ask parses: questions and status checks take the conversational path', () => {
+  expect(parseOperatorBooking('{"intent": "ask"}')).toEqual({ intent: 'ask' });
+  expect(parseOperatorBooking('¿qué quiere ana? {"intent": "ask"}')).toEqual({ intent: 'ask' });
+  expect(parseOperatorBooking('<think>hmm</think>{"intent": "ask"}')).toEqual({ intent: 'ask' });
+});
+
 test('anything else is none: chatter, bad JSON, bad shapes', () => {
   expect(parseOperatorBooking('hola, ¿sigues ahí?')).toEqual({ intent: 'none' });
   expect(parseOperatorBooking('')).toEqual({ intent: 'none' });
@@ -111,7 +117,8 @@ test('the prompt tells the model the date, the pending proposal and the JSON sha
   const fresh = operatorBookingPrompt('2026-01-05', null);
   expect(fresh).toContain('2026-01-05');
   expect(fresh).toContain('NO pending proposal');
-  expect(fresh).toContain('"intent": "book"|"yes"|"no"|"none"');
+  expect(fresh).toContain('"intent": "book"|"yes"|"no"|"ask"|"none"');
+  expect(fresh).toContain('"ask"');
   const awaiting = operatorBookingPrompt('2026-01-05', PENDING);
   expect(awaiting).toContain('pending proposal');
   expect(awaiting).toContain('ana');

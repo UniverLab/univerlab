@@ -13,7 +13,7 @@ export const en = {
     // agree instead of describing two different things.
     title: 'Open-source tools for AI agents, LaTeX and git — UniverLab',
     description:
-      'We build on what was built: open-source CLI tools for AI coding agents, LaTeX and git — installable today, reproducible, documented.',
+      'Independent one-person lab by an AI engineer: open local-first CLI tools in Rust and Python for agents, LaTeX and git — today.',
   },
   nav: {
     experiments: 'Experiments',
@@ -37,6 +37,8 @@ export const en = {
     // The page-turn language switch: the corner shows the other language.
     switchTo: 'Switch to',
     langLabel: { en: 'English', es: 'Español' },
+    // Product landings: the header's single nav link to the tool's repo.
+    repoLink: 'GitHub ↗',
     // The mailbox at the end of the header rule and the letters it delivers.
     mailbox: {
       open: 'Mailbox: {n} new letters',
@@ -113,6 +115,8 @@ export const en = {
     docs: 'Documentation →',
     install: 'Install',
     copy: 'Copy',
+    inspectScript: 'Inspect script on GitHub',
+    emailCommand: 'Send command to my email',
     inPreparation: 'in preparation',
     docsHome: 'Documentation',
     skipToContent: 'Skip to content',
@@ -132,13 +136,13 @@ export const en = {
   },
   home: {
     hero: {
-      title: 'Open source for the AI era — built for real problems',
-      subtitle: 'We build on what was built. Every technology was once frontier knowledge.',
+      title: 'Open source for the AI era — built solo for real problems',
+      subtitle: 'I build on what was built. Open local-first tools in Rust and Python.',
       lede:
-        'UniverLab is an open computational laboratory working under the philosophy of <a href="/manifesto/">Pensamiento Cósmico</a>: a need becomes an open experiment, and the experiment becomes open knowledge others build on — tools, datasets, papers.',
+        'UniverLab is my solo one-person lab. AI engineer building and dogfooding open local-first tools in Rust and Python — code and <a href="/manifesto/">notes</a>.',
       pitch: 'Science · CLI · LaTeX · Agents · Git',
       pitchSub: 'Local-first. AI-assisted. Yours forever.',
-      ctaExperiments: 'Explore the experiments →',
+      ctaExperiments: 'See the tools I build →',
       ctaManifesto: 'Read the manifesto →',
       tagline: 'SCI · CLI · BIO',
       // Name gloss: "univer" holds while the suffix + sense rotate, unpacking
@@ -163,7 +167,7 @@ export const en = {
     lanternLink: 'See them in the projection room →',
     workbench: {
       kicker: 'The Workbench',
-      text: 'The tools are open; the hands that built them can be booked. A free 15-minute call, then consultations, audits and agentic solutions built for you.',
+      text: 'Tools are open; I run this lab solo. Book a free 15-min call with me for audits, counsel, or agent systems.',
       link: 'Visit the Workbench →',
     },
     about: {
@@ -191,13 +195,13 @@ export const en = {
       kicker: '01 — Origin',
       title: 'It began with one experiment that learned to build the others.',
       body:
-        'This isn’t a pile of repositories. It started as a handful of skills for everyday work — until one grew teeth and became <a href="/canopy/">Canopy</a>, an agent system that, before long, was building Canopy itself, then every experiment after it. These tools aren’t products lined up for sale — they are open experiments that became tools because someone needed them, and stay open so others can learn from them.',
+        'This isn’t a pile of repositories. It started as a handful of skills for everyday work — until one grew teeth and became <a href="/canopy/">Canopy</a>, an agent system that, before long, was building Canopy itself, then every experiment after it. These tools aren’t products lined up for sale — they are open experiments that became tools because I needed them, and stay open so others can learn from them.',
     },
     philosophy: {
       kicker: '02 — Philosophy',
       title: 'Technology is not the goal.',
       body:
-        'The laboratory is guided by <a href="/manifesto/">Pensamiento Cósmico</a>: technology as the medium through which curiosity becomes reality. Software should outlive trends. Knowledge should remain open.',
+        'I guide this solo lab by <a href="/manifesto/">Pensamiento Cósmico</a>: technology as the medium through which curiosity becomes reality. Software should outlive trends. Knowledge should remain open.',
       values: [
         'Open knowledge',
         'Reproducible engineering',
@@ -209,9 +213,9 @@ export const en = {
     },
     directions: {
       kicker: '03 — Research directions',
-      title: 'Where the lab is looking.',
+      title: 'Where I take the lab.',
       axis:
-        'The axis: explicit systems · reproducible work · human–AI collaboration. The fields below are where it is being tested.',
+        'The axis: explicit systems · reproducible work · human–AI collaboration. The fields below are where I test it.',
       now: 'Now',
       next: 'Next',
       nowItems: ['Developer experience', 'CLI design', 'AI-assisted workflows', 'AI agents'],
@@ -227,7 +231,7 @@ export const en = {
       kicker: '04 — Why',
       title: 'Not a lab about the universe. A lab of the universe.',
       body:
-        'UniverLab exists to increase — even infinitesimally — the probability that knowledge and consciousness continue. Not software for its own sake, not AI for its own sake: tools that help the universe keep understanding itself. In practice, that means open-source CLIs you can install today, experiments you can reproduce, and docs that ship with the code.',
+        'I build UniverLab to increase — even infinitesimally — the probability that knowledge and consciousness continue. Not software for its own sake, not AI for its own sake: tools that help the universe keep understanding itself. In practice, that means open-source CLIs you can install today, experiments you can reproduce, and docs that ship with the code.',
       manifesto: 'Read the manifesto →',
       contribute: 'Contribute on GitHub ↗',
     },
@@ -948,7 +952,7 @@ export const en = {
       ['Teams that already run agents', 'Your agents write code, answer customers or move data, and you want them to stop failing in silence: graphs with real gates, failures that route back, quotas that do not stop the work.'],
       ['Research and open projects', 'You are exploring an open idea or a research project: technical judgement, reproducible experiments and documentation others can follow.'],
     ] as [string, string][] },
-    policy: { kicker: 'Cancellations and refunds', summary: 'Cancel or move a paid session up to 24 hours before it starts and get a new slot or your money back. If you book more than five days ahead you can also withdraw within five business days of booking. Audits and agentic solutions are paid 50 % when the order is signed and 50 % on delivery; payment fees (PayPal and transfer commissions) are paid by the client. The lab answers between 07:00 and 19:00 Colombia time on business days; anything arriving outside those hours is answered on the next business day.', link: 'Full cancellation and refund terms →', terms: 'Workbench bookings: cancellations and refunds', items: [
+    policy: { kicker: 'Cancellations and refunds', summary: 'Cancel or move a paid session up to 24 hours before it starts and get a new slot or your money back. If you book more than five days ahead you can also withdraw within five business days of booking. Audits and agentic solutions are paid 50 % when the order is signed and 50 % on delivery. The lab answers between 07:00 and 19:00 Colombia time on business days; anything arriving outside those hours is answered on the next business day.', link: 'Full cancellation and refund terms →', terms: 'Workbench bookings: cancellations and refunds', items: [
       'Cancel or move a paid session up to 24 hours before it starts and you choose: a new slot or your money back in full.',
       'Less than 24 hours before, the session can be moved once at no cost; it is not refunded, except under the right of retraction below.',
       'If you join late, the session still ends at the booked time; if you do not join within 15 minutes of the start, it counts as given.',
@@ -1003,7 +1007,7 @@ export const en = {
         'It does not include your subscriptions, your harnesses or your model tokens: those are your own accounts and your own costs.',
       ] },
       privacy: { kicker: 'Confidentiality', text: 'We use your data only for the audit. The report, the evidence, your data and the audit repository are deleted 6 months after delivery, or sooner if you ask, except for an audit with a signed publication authorisation that is not yet published, which is kept until it is published or the publication process closes.', link: 'The detail is in the privacy policy →' },
-      price: { kicker: 'Price', text: 'From USD 400. The scope and the final price are agreed in writing before we start. Audits and agentic solutions are paid 50 % when the order is signed and 50 % on delivery; payment fees (PayPal and transfer commissions) are paid by the client.', cop: 'In Colombia: from COP 1,500,000. The scope and the final price are agreed in writing before we start.' },
+      price: { kicker: 'Price', text: 'From USD 400. The scope and the final price are agreed in writing before we start. Audits and agentic solutions are paid 50 % when the order is signed and 50 % on delivery.', cop: 'In Colombia: from COP 1,500,000. The scope and the final price are agreed in writing before we start.' },
       cardLink: 'What we review and what you receive →',
       offers: { kicker: 'Publishing your audit', founding: {
         title: 'Founding audits',

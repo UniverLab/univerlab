@@ -1,5 +1,5 @@
 /** @jest-environment node */
-import { cleanName, markRead, parseInbound, sendMedia, sendText, verifySignature } from '../src/meta';
+import { cleanName, markRead, parseInbound, sendMedia, sendText, sendTextDetailed, sendTemplate, verifySignature } from '../src/meta';
 
 const SEND_ENV = { WA_ACCESS_TOKEN: 'token', WA_PHONE_NUMBER_ID: 'phone-id' };
 
@@ -150,6 +150,52 @@ test('sendText addresses a BSUID with recipient and a phone with to', async () =
   expect(bodies[0]).not.toHaveProperty('to');
   expect(bodies[1]).toMatchObject({ to: '15551234567', type: 'text' });
   expect(bodies[1]).not.toHaveProperty('recipient');
+});
+
+test('sendTextDetailed reports the Meta error code without throwing', async () => {
+  global.fetch = jest.fn(async () => ({
+    ok: false,
+    status: 400,
+    json: async () => ({ error: { code: 131047, message: 'window closed' } }),
+  })) as never;
+
+  await expect(sendTextDetailed(SEND_ENV, '15551234567', 'Hola')).resolves.toEqual({
+    ok: false,
+    status: 400,
+    errorCode: 131047,
+  });
+});
+
+test('sendTextDetailed stays silent on a non-JSON error body', async () => {
+  global.fetch = jest.fn(async () => ({
+    ok: false,
+    status: 500,
+    json: async () => {
+      throw new Error('no json');
+    },
+  })) as never;
+
+  await expect(sendTextDetailed(SEND_ENV, '15551234567', 'Hola')).resolves.toEqual({
+    ok: false,
+    status: 500,
+    errorCode: undefined,
+  });
+});
+
+test('sendTemplate posts a template payload addressed to the operator', async () => {
+  const bodies: Record<string, unknown>[] = [];
+  global.fetch = jest.fn(async (_url: unknown, init: unknown) => {
+    bodies.push(JSON.parse(String((init as { body: string }).body)));
+    return { ok: true };
+  }) as never;
+
+  await expect(sendTemplate(SEND_ENV, '15551234567', 'operator_alert')).resolves.toBe(true);
+  expect(bodies).toHaveLength(1);
+  expect(bodies[0]).toMatchObject({
+    to: '15551234567',
+    type: 'template',
+    template: { name: 'operator_alert', language: { code: 'es' } },
+  });
 });
 
 test('markRead rides the typing indicator on the read receipt', async () => {

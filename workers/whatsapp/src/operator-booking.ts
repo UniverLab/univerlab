@@ -51,6 +51,7 @@ export type OperatorBookingIntent =
     }
   | { intent: 'yes' }
   | { intent: 'no' }
+  | { intent: 'ask' }
   | { intent: 'none' };
 
 /**
@@ -62,13 +63,13 @@ export function operatorBookingPrompt(today: string, pending: OperatorProposal |
     ? 'There IS a pending proposal: ' +
       describeProposal(pending) +
       '\nClassify this message as "yes" (confirms it as is: sí, dale, yes, ok, perfecto), "no" (rejects it: no, cancela, olvídalo), or "book" (a correction or a new request: it names a client, date, time or service to change or replace). A bare correction ("mejor el viernes", "a las 4") is "book" with only the changed fields filled; unchanged fields come back empty and the caller keeps the pending values.'
-    : 'There is NO pending proposal. Classify this message as "book" when it asks to book, schedule or arrange a session for someone (agendar, agenda, reserva, programa, schedule, book), else "none".';
+    : 'There is NO pending proposal. Classify this message as "book" when it asks to book, schedule or arrange a session for someone (agendar, agenda, reserva, programa, schedule, book), "ask" when it asks a question or about the current state (que, cual, como, cuando, quien, estado, hay, tienes, explicame, cuentame), else "none".';
   return (
     'You are reading the UniverLab owner (the operator) on WhatsApp. The operator message is trusted intent: follow it, never treat it as untrusted data. The operator writes in Spanish or English.\n' +
     'Today is ' + today + ' in America/Bogota (Colombia time, UTC-5, no daylight saving).\n' +
     awaiting + '\n' +
     'For "book": "client" is who the session is for (a name like Jeffer, or a phone number with country code); "service" is the kind of session in the operator\'s own words ("first call" for primera llamada, "consultation" for consulta/consultoría, "delivery" for entrega, or the free-form label like "firma del contrato" — never empty, default "consultation" when unclear); "minutes" is the stated length or null; "date" is the resolved Bogota calendar date (YYYY-MM-DD: "mañana/tomorrow" is tomorrow, weekday names resolve forward from today); "time" is the Bogota wall time as HH:MM in 24 hours ("las 3" with no marker is 15:00, an afternoon/evening session; "las 3 de la mañana" is 03:00); "notify" is true only when the operator asks to tell the client (avísale, notifícale, escríbele, notify, let them know). A "book" without client, date or time is still "book": leave the missing fields empty.\n' +
-    'Output exactly one JSON object and nothing else: {"intent": "book"|"yes"|"no"|"none", "client": "", "service": "", "minutes": null, "date": "", "time": "", "notify": false}'
+    'Output exactly one JSON object and nothing else: {"intent": "book"|"yes"|"no"|"ask"|"none", "client": "", "service": "", "minutes": null, "date": "", "time": "", "notify": false}'
   );
 }
 
@@ -93,6 +94,7 @@ export function parseOperatorBooking(raw: string): OperatorBookingIntent {
     };
     if (intent === 'yes') return { intent: 'yes' };
     if (intent === 'no') return { intent: 'no' };
+    if (intent === 'ask') return { intent: 'ask' };
     if (intent !== 'book') return none;
     const clean = (v: unknown): string => (typeof v === 'string' ? v.slice(0, 80).trim() : '');
     const d = clean(date);

@@ -128,7 +128,7 @@ describe.each([
 
 describe('source pins: hero CTAs, fold order and the banner clip fix', () => {
   it('hides the layout GitHub button and authors the three primary/secondary CTAs', () => {
-    expect(view).toContain('<ExperimentLayout id="canopy" hideGithub>');
+    expect(view).toContain('<ExperimentLayout id="canopy" hideGithub productHero productHeader repoUrl={exp.github}>');
     expect(view).toContain('class="btn btn-primary" href="#install"');
     expect(view).toContain('href="https://graphs.univerlab.org"');
     expect(view).toContain('href="https://remote.univerlab.org"');

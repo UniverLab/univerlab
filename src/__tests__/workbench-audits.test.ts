@@ -285,6 +285,10 @@ describe('workbench-audits', () => {
     expect(en.workbench.audits.impl.paras.join(' ')).toContain('550,000');
     expect(es.workbench.audits.impl.paras.join(' ')).toContain('30 días de soporte');
     expect(en.workbench.audits.impl.paras.join(' ')).toContain('30 days of support');
+    expect(en.workbench.audits.price.text).toContain('50 %');
+    expect(en.workbench.audits.price.text).not.toMatch(/fees|commissions|comisiones|PayPal|paid by the client|paga el cliente/i);
+    expect(es.workbench.audits.price.text).toContain('50 %');
+    expect(es.workbench.audits.price.text).not.toMatch(/fees|commissions|comisiones|PayPal|paid by the client|paga el cliente/i);
   });
 
   it('the peso line renders as a smaller Spanish-only note', () => {

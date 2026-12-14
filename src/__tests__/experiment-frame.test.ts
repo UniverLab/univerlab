@@ -16,15 +16,29 @@ const demoStage = readFileSync(DEMO_STAGE, 'utf8');
 const experiments = readFileSync(EXPERIMENTS, 'utf8');
 
 describe('experiment frame: lab strip', () => {
-  it('is the first child of .exp, before the hero', () => {
+  it('is the first child of .exp, before the hero, on default pages', () => {
+    // The default branch keeps the old order: nothing but the .exp opening
+    // tag and the product gate sits between the wrapper and the strip.
+    const gate = layout.indexOf('{!productHero && (');
     const exp = layout.indexOf('<div class="exp"');
     const strip = layout.indexOf('<p class="lab-strip">');
     const hero = layout.indexOf('<section class="wrap hero"');
+    expect(gate).toBeGreaterThan(-1);
     expect(exp).toBeGreaterThan(-1);
-    expect(strip).toBeGreaterThan(exp);
-    // Nothing but the .exp opening tag sits between the wrapper and the strip.
-    expect(layout.slice(exp, strip)).toMatch(/^<div class="exp"[^\n]*>\s*$/);
+    expect(strip).toBeGreaterThan(gate);
+    expect(layout.slice(exp, strip)).toMatch(/^<div class="exp"[^\n]*>\s*\{!productHero && \(\s*$/);
     expect(strip).toBeLessThan(hero);
+  });
+
+  it('moves below the hero on product landings', () => {
+    const hero = layout.indexOf('<section class="wrap hero"');
+    const heroEnd = layout.indexOf('</section>', hero);
+    const prod = layout.indexOf('{productHero && (');
+    const strip = layout.indexOf('<p class="lab-strip">', prod);
+    const plate = layout.indexOf('<LabPlate', prod);
+    expect(prod).toBeGreaterThan(heroEnd);
+    expect(strip).toBeGreaterThan(prod);
+    expect(plate).toBeGreaterThan(strip);
   });
 
   it('links to the localized home and shows the experiment number', () => {
@@ -105,7 +119,10 @@ describe('DemoStage removals', () => {
   });
 
   it('keeps the real demo figure and the SVG figure', () => {
-    expect(demoStage).toContain('<DemoFigure');
+    // Fig. 1 now opens the hero through the layout's demoCaption; the page
+    // itself keeps only the svg take below.
+    expect(demoStage).toContain('demoCaption={e.demos.first}');
+    expect(layout).toContain('demoCaption');
     expect(demoStage).toContain('/demos/demostage.svg');
   });
 });

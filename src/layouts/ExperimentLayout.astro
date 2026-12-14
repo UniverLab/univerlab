@@ -16,8 +16,8 @@ import { startSolLabel } from '../lib/mission-time';
 import { iconSvg } from '../lib/icon-svg';
 import { copy } from '../lib/icons';
 
-interface Props { id: ExperimentId; hideGithub?: boolean; hideDemo?: boolean; hideMachine?: boolean; faqItems?: [string, string][]; }
-const { id, hideGithub = false, hideDemo = false, hideMachine = false, faqItems } = Astro.props;
+interface Props { id: ExperimentId; hideGithub?: boolean; hideDemo?: boolean; hideMachine?: boolean; faqItems?: [string, string][]; productHero?: boolean; productHeader?: boolean; repoUrl?: string; demoCaption?: string; }
+const { id, hideGithub = false, hideDemo = false, hideMachine = false, faqItems, productHero = false, productHeader = false, repoUrl, demoCaption } = Astro.props;
 const exp = byId(id);
 const lang = getLang(Astro.url);
 const t = useTranslations(lang);
@@ -97,18 +97,29 @@ const structuredData: Record<string, unknown>[] = [baseSchema, breadcrumbSchema,
 
 // Per-experiment Open Graph card — generated at build time into public/og/.
 const ogImage = `/og/${id}.png`;
+// Product landings (canopy, letria, demostage) hoist the recorded demo into
+// the hero, right after the install bar — unless the page already authors its
+// own hero visual (canopy's morph), in which case that visual is the demo and
+// no second figure is added.
+const heroDemo = productHero && exp.demo && !hideDemo && !hasHeroVisual;
+// Auditable install: inspect link + mobile save-command mailto (client-side only).
+const mailtoSubject = `Install ${exp.name}`;
+const mailtoBody = `${exp.install?.unix ?? ''}\n${exp.github}`;
+const mailtoHref = `mailto:?subject=${encodeURIComponent(mailtoSubject)}&body=${encodeURIComponent(mailtoBody)}`;
 ---
-<BaseLayout title={e.title ?? `${exp.name} — UniverLab`} description={e.description ?? e.tagline} ogImage={ogImage} surface={surface} structuredData={structuredData} circadian={exp.circadian} circadianPalette={exp.circadianPalette} expId={id} fondo={exp.fondo ? id : undefined}>
+<BaseLayout title={e.title ?? `${exp.name} — UniverLab`} description={e.description ?? e.tagline} ogImage={ogImage} surface={surface} structuredData={structuredData} circadian={exp.circadian} circadianPalette={exp.circadianPalette} expId={id} fondo={exp.fondo ? id : undefined} productHeader={productHeader} repoUrl={repoUrl ?? exp.github}>
   <div class="exp" style={`--essence: ${exp.essenceHex}`}>
+    {!productHero && (
     <p class="lab-strip">
       <a href={localizePath('/', lang)}>{t.labStrip.lab}</a>
       <span>{exp.number}</span>
     </p>
+    )}
     {Astro.slots.has('site-nav') && <slot name="site-nav" />}
     <div class="hero-frame">
     <section class="wrap hero" style={`view-transition-name: exp-${id}; view-transition-class: exp-zoom`}>
       {heroPlate && <HeroPlate id={id} ink={machineInk(exp)} offset={tuning.offset} alpha={tuning.alpha} />}
-      {hasHeroMark && <slot name="hero-mark" />}
+      {!productHero && hasHeroMark && <slot name="hero-mark" />}
       <h1 class="exp-name" translate="no">{exp.name}</h1>
       <p class="koan">{e.koan}{id === 'quorum' && (<>{' · '}<a href="https://quorum.univerlab.org" target="_blank" rel="noopener noreferrer">{t.experiments.quorum.bench}</a></>)}</p>
       <p class="lede prose" set:html={e.lede} />
@@ -149,6 +160,10 @@ const ogImage = `/og/${id}.png`;
                   <span class="copy-icon" set:html={iconSvg(copy, { size: 16 })} />
                 </button>
               </div>
+              <p class="install-links">
+                <a data-inspect href={`${exp.github}/blob/main/scripts/install.sh`} target="_blank" rel="noopener noreferrer">{t.common.inspectScript}</a>
+                <a data-email class="email-cmd" href={mailtoHref}>{t.common.emailCommand}</a>
+              </p>
             </>
           )}
           {'installNote' in e && e.installNote && (
@@ -157,8 +172,28 @@ const ogImage = `/og/${id}.png`;
           <Banner id={id} color={exp.essenceHex} />
         </div>
       )}
+      {heroDemo && exp.demo && (
+        <aside class="demo-col demo-hero" id="demo" aria-label="Demo">
+          <DemoFigure
+            src={exp.demo}
+            essence={exp.essenceHex}
+            label="Fig. 1"
+            caption={demoCaption ?? `${exp.name} — ${t.common.demoBy}`}
+          />
+        </aside>
+      )}
     </section>
     </div>
+
+    {productHero && (
+      <>
+      <p class="lab-strip">
+        <a href={localizePath('/', lang)}>{t.labStrip.lab}</a>
+        <span>{exp.number}</span>
+      </p>
+      {hasHeroMark && <slot name="hero-mark" />}
+      </>
+    )}
 
     <LabPlate id={id} />
 
@@ -166,14 +201,14 @@ const ogImage = `/og/${id}.png`;
 
     <!-- The origin story is the strongest copy on the page — it comes right
          after the hero, before the feature sections, not buried at the end. -->
-    <div class="genesis-row" class:list={[{ 'has-demo': !!exp.demo && !hideDemo }]}>
+    <div class="genesis-row" class:list={[{ 'has-demo': !!exp.demo && !hideDemo && !heroDemo }]}>
       <section class="wrap genesis">
         <span class="label">{e.genesis.kicker}{genesisDate ? <> · <time datetime={exp.startDate} data-mission>{genesisDate}</time></> : ''}</span>
         <h2>{e.genesis.title}</h2>
         <p class="prose" set:html={e.genesis.body} />
       </section>
 
-      {exp.demo && !hideDemo && (
+      {exp.demo && !hideDemo && !heroDemo && (
         <aside class="demo-col" id="demo" aria-label="Demo">
           <DemoFigure
             src={exp.demo}
@@ -200,6 +235,8 @@ const ogImage = `/og/${id}.png`;
         </div>
       </section>
     )}
+
+    <slot name="before-faq" />
 
     {e.faq && e.faq.length > 0 && (
       <section class="wrap faq-section" id="faq">
@@ -279,6 +316,9 @@ const ogImage = `/og/${id}.png`;
   .hero { padding-block: 2.5rem 1.5rem; position: relative; }
   .hero { display: flex; flex-direction: column; gap: 1.2rem; align-items: flex-start; }
   .hero-visual { width: 100%; }
+  /* Product landings: the recorded demo sits inside the hero, right after
+     the install bar — full measure, centred, clear of the fold. */
+  .hero .demo-col { width: 100%; max-width: 56rem; margin-inline: auto; }
 
   .genesis-row {
     display: grid;
@@ -406,6 +446,10 @@ const ogImage = `/og/${id}.png`;
   .copy-icon { display: inline-flex; width: 16px; height: 16px; line-height: 0; }
   .copy-icon > svg, .copy-icon morph-icon { width: 16px; height: 16px; display: block; }
   .copy-icon[data-icon='check'] { color: var(--essence); }
+  .install-links { display: flex; gap: 1rem; margin: 0; font-size: 0.78rem; }
+  .install-links a { color: var(--essence); }
+  .email-cmd { display: none; }
+  @media (max-width: 768px) { .email-cmd { display: inline; } }
 
   :global(.exp .genesis .prose strong) { color: var(--ink); font-weight: 500; }
   :global(.exp .genesis .prose code) { color: var(--essence); font-size: 0.9em; }

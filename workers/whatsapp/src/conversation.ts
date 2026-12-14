@@ -105,6 +105,7 @@ import {
   minutesFor,
   MOVE_ONCE,
   offerText,
+  parseSlotNumber,
   paymentText,
   PICKED,
   REJECTED,
@@ -546,6 +547,12 @@ export class Conversation extends DurableObject<Env> {
     }
   }
 
+  /** Drop the registry ghost before the retention wipe clears all state. */
+  private async deregisterBeforeWipe(): Promise<void> {
+    const phone = this.state('phone') || this.deliveryPhone();
+    if (phone) await this.deregister(phone);
+  }
+
   /** Operator control entry over HTTP (the Operator DO POSTs JSON here). */
   async fetch(req: Request): Promise<Response> {
     this.ensureSchema();
@@ -668,18 +675,23 @@ export class Conversation extends DurableObject<Env> {
   }
 
   /** Confirm a held paid booking, the same as removing [Por confirmar] in the calendar. */
-  private async operatorConfirm(): Promise<{ ok: boolean }> {
+  private async operatorConfirm(): Promise<{ ok: boolean; reason?: string; phase?: string }> {
     try {
       const raw = this.state('booking');
-      if (!raw) return { ok: false };
+      if (!raw) return { ok: false, reason: 'no-booking' };
       const st = JSON.parse(raw) as BookingState;
-      if (st.phase !== 'held' || !st.eventId) return { ok: false };
-      const res = await calendarCall(this.env, {
-        action: 'confirm',
-        contactKey: contactKey('wa', st.phone),
-        summary: serviceLabel(st.lang, st.service) + ' · ' + (st.name || clientRef(st.phone)),
-      });
-      if (!res.ok) return { ok: false };
+      if (st.phase !== 'held' || !st.eventId) return { ok: false, reason: 'not-held', phase: st.phase };
+      let res;
+      try {
+        res = await calendarCall(this.env, {
+          action: 'confirm',
+          contactKey: contactKey('wa', st.phone),
+          summary: serviceLabel(st.lang, st.service) + ' · ' + (st.name || clientRef(st.phone)),
+        });
+      } catch {
+        return { ok: false, reason: 'calendar-down' };
+      }
+      if (!res.ok) return { ok: false, reason: 'calendar-down' };
       recordWa(this.env, 'wa_payment_verified', this.state('waOrigin'));
       st.phase = 'booked';
       this.state('booking', JSON.stringify(st));
@@ -693,7 +705,7 @@ export class Conversation extends DurableObject<Env> {
       await this.armNext(at);
       return { ok: true };
     } catch {
-      return { ok: false };
+      return { ok: false, reason: 'calendar-down' };
     }
   }
 
@@ -1021,6 +1033,7 @@ export class Conversation extends DurableObject<Env> {
       return;
     }
     if (ret > 0 && now >= ret) {
+      await this.deregisterBeforeWipe();
       await this.ctx.storage.deleteAll();
       await this.ctx.storage.deleteAlarm();
       return;
@@ -1556,6 +1569,16 @@ export class Conversation extends DurableObject<Env> {
       );
       return;
     }
+    // Unambiguous slot numbers book deterministically with no model call.
+    if (st.phase === 'offered') {
+      const k = parseSlotNumber(m.text ?? '', st.offered.length);
+      if (k > 0) {
+        st.parseErrors = 0;
+        this.state('booking', JSON.stringify(st));
+        await this.pickSlot(m, st, k);
+        return;
+      }
+    }
     const res = await decide(
       this.ai(),
       modelConfig(this.env),
@@ -1570,6 +1593,18 @@ export class Conversation extends DurableObject<Env> {
       },
       m.text ?? ''
     );
+    if (res.action === 'error') {
+      st.parseErrors = (st.parseErrors ?? 0) + 1;
+      this.state('booking', JSON.stringify(st));
+      if (st.parseErrors < 2) {
+        const text = offerText(st.lang, st.offered.map((s) => formatSlot(s, st.lang)));
+        await this.sendClient(m.from, text, m.timestamp, 'a-' + m.id + '-reoffer', st.lang);
+        return;
+      }
+    } else {
+      st.parseErrors = 0;
+      this.state('booking', JSON.stringify(st));
+    }
     if (res.action === 'pick') {
       await this.pickSlot(m, st, res.slot);
       return;
@@ -1647,6 +1682,7 @@ export class Conversation extends DurableObject<Env> {
     );
     const retention = alarmAt(m.timestamp);
     this.state('retention', String(retention));
+    if (m.from !== this.env.OPERATOR_PHONE.replace(/\D/g, '')) this.state('phone', m.from);
     await markRead(this.env, m.id);
     const operator = this.env.OPERATOR_PHONE.replace(/\D/g, '');
     if (firstContact && m.from !== operator) {
@@ -1867,6 +1903,7 @@ export class Conversation extends DurableObject<Env> {
       /* a corrupt taken flag never re-arms */
     }
     if (deadlines.length === 0) {
+      await this.deregisterBeforeWipe();
       await this.ctx.storage.deleteAll();
       await this.ctx.storage.deleteAlarm();
       return;

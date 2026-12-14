@@ -19,8 +19,12 @@ interface Props {
   circadian?: boolean;
   /** Single-language pages (audits) set this false to hide the corner. */
   langCorner?: boolean;
+  /** Product landings: logo home + tool repo + language corner only, no lab nav. */
+  productHeader?: boolean;
+  /** Tool repository URL, rendered as the single nav link in productHeader mode. */
+  repoUrl?: string;
 }
-const { circadian = true, langCorner = true } = Astro.props;
+const { circadian = true, langCorner = true, productHeader = false, repoUrl } = Astro.props;
 
 const lang = getLang(Astro.url);
 const t = useTranslations(lang);
@@ -87,6 +91,10 @@ const signals = [
       <Mark size={42} />
       <NameGloss senses={t.home.hero.senses} tagline={t.home.hero.tagline} />
     </a>
+    {productHeader ? (
+      repoUrl && <a class="repo-link label" href={repoUrl} target="_blank" rel="noopener noreferrer">{t.header.repoLink}</a>
+    ) : (
+      <>
     <button
       type="button"
       class="burger"
@@ -118,6 +126,8 @@ const signals = [
         </svg>
       </span>
     </nav>
+      </>
+    )}
   </div>
   <span class="sky-ruler" aria-hidden="true"><svg preserveAspectRatio="none"></svg></span>
   {circadian && (
@@ -425,6 +435,9 @@ const signals = [
   nav { display: flex; gap: 0.85rem; flex-wrap: nowrap; align-items: center; }
   nav a { text-decoration: none; color: #8a8d93; white-space: nowrap; letter-spacing: 0.08em; word-spacing: -0.3em; }
   nav a:hover, nav a.active { color: var(--ink); }
+  /* Product landings: the single repo link reads like a nav entry. */
+  .repo-link { text-decoration: none; color: #8a8d93; white-space: nowrap; letter-spacing: 0.08em; }
+  .repo-link:hover { color: var(--ink); }
   nav a.sponsor { color: var(--accent, var(--bench-emphasis)); display: inline-flex; align-items: center; animation: heartbeat 2s ease-in-out infinite; margin-right: 0.25rem; }
   nav a.sponsor svg { display: block; }
   nav a.sponsor .heart-icon { display: inline-flex; line-height: 0; }

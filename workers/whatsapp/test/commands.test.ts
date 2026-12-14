@@ -3,8 +3,8 @@ import { parseCommand, looksLegacy, normName, err, HELP } from '../src/commands'
 
 test('HELP lists every command on its own line', () => {
   const lines = HELP.split('\n');
-  expect(lines).toHaveLength(12);
-  for (const cmd of ['/help', '/recap', '/response', '/take', '/release', '/confirm', '/reject', '/cancel', '/delivery', '/afk', '/active', '/cupos']) {
+  expect(lines).toHaveLength(13);
+  for (const cmd of ['/help', '/recap', '/response', '/take', '/release', '/close', '/confirm', '/reject', '/cancel', '/delivery', '/afk', '/active', '/cupos']) {
     expect(lines.some((l) => l.startsWith(cmd))).toBe(true);
   }
 });
@@ -23,6 +23,8 @@ test('parseCommand accepts every command, case-insensitive', () => {
   });
   expect(parseCommand('/take juan-2')).toEqual({ cmd: 'take', name: 'juan-2' });
   expect(parseCommand('/release')).toEqual({ cmd: 'release' });
+  expect(parseCommand('/close maria-g')).toEqual({ cmd: 'close', name: 'maria-g' });
+  expect(parseCommand('/CLOSE María')).toEqual({ cmd: 'close', name: 'maria' });
   expect(parseCommand('/confirm maria-g')).toEqual({ cmd: 'confirm', name: 'maria-g' });
   expect(parseCommand('/reject maria-g')).toEqual({ cmd: 'reject', name: 'maria-g' });
   expect(parseCommand('/REJECT María')).toEqual({ cmd: 'reject', name: 'maria' });
@@ -43,6 +45,9 @@ test('parseCommand rejects unknown or malformed commands', () => {
   expect(parseCommand('/')).toBeNull();
   expect(parseCommand('/bailar')).toBeNull();
   expect(parseCommand('/take')).toBeNull();
+  expect(parseCommand('/close')).toBeNull();
+  expect(parseCommand('/close a b')).toBeNull();
+  expect(parseCommand('/close María Gómez!')).toBeNull();
   expect(parseCommand('/take a b')).toBeNull();
   expect(parseCommand('/take María Gómez!')).toBeNull();
   expect(parseCommand('/response maria-g')).toBeNull();

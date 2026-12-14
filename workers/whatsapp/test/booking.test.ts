@@ -12,6 +12,7 @@ import {
   OFFER,
   offerText,
   parseDecide,
+  parseSlotNumber,
   paymentText,
   PICKED,
   REJECTED,
@@ -102,23 +103,55 @@ test('decide routes days with a Bogota date', async () => {
   });
 });
 
-test('decide falls back to other when the model fails or rambles', async () => {
+test('decide returns error when the model fails or rambles', async () => {
   await expect(
     decide(aiFor('not json at all'), { model: 'm', options: {} }, INPUT, 'hola')
-  ).resolves.toEqual({ action: 'other', slot: -1, date: '' });
+  ).resolves.toEqual({ action: 'error', slot: -1, date: '' });
   await expect(
     decide(aiFor(null, true), { model: 'm', options: {} }, INPUT, 'hola')
-  ).resolves.toEqual({ action: 'other', slot: -1, date: '' });
+  ).resolves.toEqual({ action: 'error', slot: -1, date: '' });
   await expect(
     decide(aiFor('{"action":"refund","slot":1,"date":"tomorrow"}'), { model: 'm', options: {} }, INPUT, 'x')
+  ).resolves.toEqual({ action: 'error', slot: -1, date: '' });
+});
+
+test('decide still returns other for genuine client chatter', async () => {
+  const ai = aiFor('{"action":"other","slot":-1,"date":""}');
+  await expect(
+    decide(ai, { model: 'm', options: {} }, INPUT, 'hola, ¿cuánto cuesta?')
   ).resolves.toEqual({ action: 'other', slot: -1, date: '' });
+});
+
+test('decide gives the model at least 800 max tokens', async () => {
+  const ai = aiFor('{"action":"other","slot":-1,"date":""}');
+  await decide(ai, { model: 'm', options: {} }, INPUT, 'hola');
+  const input = ai.run.mock.calls[0][1] as { max_tokens: number };
+  expect(input.max_tokens).toBeGreaterThanOrEqual(800);
+});
+
+test('parseSlotNumber accepts only unambiguous slot numbers', () => {
+  expect(parseSlotNumber('1', 2)).toBe(1);
+  expect(parseSlotNumber('  2  ', 2)).toBe(2);
+  expect(parseSlotNumber('1.', 2)).toBe(1);
+  expect(parseSlotNumber('opción 1', 2)).toBe(1);
+  expect(parseSlotNumber('opcion 2', 2)).toBe(2);
+  expect(parseSlotNumber('option 1', 2)).toBe(1);
+  expect(parseSlotNumber('número 2', 2)).toBe(2);
+  expect(parseSlotNumber('number 1', 2)).toBe(1);
+  expect(parseSlotNumber('Opción 2!', 2)).toBe(2);
+  expect(parseSlotNumber('1 y 2', 2)).toBe(-1);
+  expect(parseSlotNumber('3', 2)).toBe(-1);
+  expect(parseSlotNumber('0', 2)).toBe(-1);
+  expect(parseSlotNumber('hola', 2)).toBe(-1);
+  expect(parseSlotNumber('', 2)).toBe(-1);
+  expect(parseSlotNumber('1', 0)).toBe(-1);
 });
 
 test('parseDecide validates each field', () => {
   expect(parseDecide('{"action":"cancel","slot":0,"date":""}')).toEqual({ action: 'cancel', slot: 0, date: '' });
   expect(parseDecide('{"action":"move","slot":"two","date":null}')).toEqual({ action: 'move', slot: -1, date: '' });
   expect(parseDecide('{"action":"day","slot":-1,"date":"18/11"}')).toEqual({ action: 'day', slot: -1, date: '' });
-  expect(parseDecide('')).toEqual({ action: 'other', slot: -1, date: '' });
+  expect(parseDecide('')).toEqual({ action: 'error', slot: -1, date: '' });
 });
 
 test('parseDecide keeps a slot only inside the offered list', () => {

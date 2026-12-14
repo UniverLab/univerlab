@@ -4,6 +4,14 @@ import { DATA_LABEL, DATA_RULES } from './prompt';
 /** A recap never passes 800 characters, including the quoted last message. */
 export const RECAP_MAX = 800;
 
+/** A handoff row with no activity for this long drops out of /recap. */
+export const HANDOFF_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** True when a handoff row last touched at updatedAt is stale at now. */
+export function isStaleHandoff(kind: string, updatedAt: number, now: number): boolean {
+  return kind === 'handoff' && now - updatedAt >= HANDOFF_TTL_MS;
+}
+
 /** Rules only: every client-written turn travels in the DATA user message. */
 export function recapPrompt(): string {
   return (

@@ -25,6 +25,10 @@ interface Props {
   circadian?: boolean;
   /** Single-language pages (audits) set this false to hide the language corner. */
   langCorner?: boolean;
+  /** Product landings: header keeps only logo home + tool repo + language corner. */
+  productHeader?: boolean;
+  /** Tool repository URL for the product header's single nav link. */
+  repoUrl?: string;
   /** Experiment pages: a fixed visual surface (paper, tui, blueprint, …). */
   surface?: string;
   /** Extra JSON-LD for this page (e.g. SoftwareApplication, WebSite), emitted
@@ -80,6 +84,8 @@ const {
   expId,
   fondo,
   langCorner = true,
+  productHeader = false,
+  repoUrl,
   ghostHints = true,
   paperDisplayFonts = false,
 } = Astro.props;
@@ -473,7 +479,7 @@ function calc(){var n=nat(),h=n.h,sr=n.sr,ss=n.ss,day=n.day,pal;if(day){var w=0,
   <body>
     <a href="#main" class="skip-link">{t.common.skipToContent}</a>
     {fondo && <LiveBackground id={fondo} />}
-    <Header circadian={circadian} langCorner={langCorner} />
+    <Header circadian={circadian} langCorner={langCorner} productHeader={productHeader} repoUrl={repoUrl} />
     <main id="main">
       <slot />
     </main>

@@ -369,14 +369,14 @@ describe('workbench', () => {
     }
   });
 
-  it('the summaries name the 24-hour rule, the 50/50 payment and who pays the fees', () => {
+  it('the summaries name the 24-hour rule and the 50/50 payment without fee surcharge', () => {
     expect(en.workbench.policy.summary).toContain('24');
     expect(en.workbench.policy.summary).toContain('50 %');
-    expect(en.workbench.policy.summary).toMatch(/fees|comisiones/);
+    expect(en.workbench.policy.summary).not.toMatch(/fees|commissions|comisiones|PayPal|transferencias/i);
     expect(en.workbench.policy.summary).not.toMatch(/Ley \d/);
     expect(es.workbench.policy.summary).toContain('24');
     expect(es.workbench.policy.summary).toContain('50 %');
-    expect(es.workbench.policy.summary).toMatch(/fees|comisiones/);
+    expect(es.workbench.policy.summary).not.toMatch(/fees|commissions|comisiones|PayPal|transferencias/i);
     expect(es.workbench.policy.summary).not.toMatch(/Ley \d/);
   });
 

@@ -40,6 +40,8 @@ export interface BookingState {
   phone: string;
   name: string;
   brief: string[];
+  /** Consecutive model/parse failures in the offered phase; hands off at 2. */
+  parseErrors?: number;
   /** The vision model's reading of the client's payment proof, if any. */
   proof?: PaymentProof;
 }
@@ -130,7 +132,7 @@ export function offerText(lang: Lang, slots: string[]): string {
   return renderBooking(OFFER[lang], { slots: lines });
 }
 
-export type BookingAction = 'pick' | 'cancel' | 'move' | 'day' | 'other';
+export type BookingAction = 'pick' | 'cancel' | 'move' | 'day' | 'other' | 'error';
 
 export interface DecideInput {
   lang: Lang;
@@ -154,6 +156,23 @@ export interface DecideResult {
 }
 
 const DECIDE_FALLBACK: DecideResult = { action: 'other', slot: -1, date: '' };
+
+const DECIDE_ERROR: DecideResult = { action: 'error', slot: -1, date: '' };
+
+/** Deterministic slot-number parse for unambiguous numeric replies.
+ *  Accepts `1`, `1.`, `opción 1`, `option 2`, `número 3`, `number 2`
+ *  (case-insensitive, optional surrounding whitespace/punctuation).
+ *  Returns the 1-based slot when it names exactly one slot in 1..n,
+ *  else -1 so ambiguous text (`1 y 2`, out-of-range) still goes to the model. */
+export function parseSlotNumber(text: string, n: number): number {
+  if (n < 1) return -1;
+  const norm = text.trim().toLowerCase();
+  if (norm.length === 0 || norm.length > 40) return -1;
+  const m = /^(?:opci[oó]n|option|n[uú]mero|number)?\s*(\d{1,2})\s*[.)!:,;]?\s*$/.exec(norm);
+  if (!m) return -1;
+  const k = Number(m[1]);
+  return k >= 1 && k <= n ? k : -1;
+}
 
 function decidePrompt(input: DecideInput): string {
   const langName = input.lang === 'es' ? 'Spanish' : 'English';
@@ -223,7 +242,7 @@ export function parseDecide(
     }
     return { action, slot: slotNum, date: day };
   } catch {
-    return { ...DECIDE_FALLBACK };
+    return { ...DECIDE_ERROR };
   }
 }
 
@@ -241,10 +260,10 @@ export async function decide(
         { role: 'system', content: decidePrompt(input) },
         { role: 'user', content: DATA_LABEL + latest },
       ],
-      400
+      800
     );
     return parseDecide(raw, input.offered.length, input.today, input.horizonDays);
   } catch {
-    return { ...DECIDE_FALLBACK };
+    return { ...DECIDE_ERROR };
   }
 }

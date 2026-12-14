@@ -1,5 +1,5 @@
 /** @jest-environment node */
-import { recapPrompt, recapData, parseRecap, cleanRecap, RECAP_MAX } from '../src/recap';
+import { recapPrompt, recapData, parseRecap, cleanRecap, RECAP_MAX, HANDOFF_TTL_MS, isStaleHandoff } from '../src/recap';
 
 test('recapPrompt asks for a short Spanish summary as JSON', () => {
   const prompt = recapPrompt();
@@ -39,4 +39,16 @@ test('parseRecap keeps a very long last message inside the cap', () => {
   const out = parseRecap('{"recap": "corto"}', 'x'.repeat(2000));
   expect(out.endsWith('»')).toBe(true);
   expect(out.length).toBeLessThanOrEqual(RECAP_MAX);
+});
+
+test('HANDOFF_TTL_MS is seven days', () => {
+  expect(HANDOFF_TTL_MS).toBe(7 * 24 * 60 * 60 * 1000);
+});
+
+test('isStaleHandoff expires handoffs at seven days but keeps holds', () => {
+  const now = 1_000_000_000_000;
+  expect(isStaleHandoff('handoff', now - HANDOFF_TTL_MS + 1000, now)).toBe(false);
+  expect(isStaleHandoff('handoff', now - HANDOFF_TTL_MS, now)).toBe(true);
+  expect(isStaleHandoff('handoff', now - HANDOFF_TTL_MS - 1000, now)).toBe(true);
+  expect(isStaleHandoff('hold', now - HANDOFF_TTL_MS - 1000, now)).toBe(false);
 });
