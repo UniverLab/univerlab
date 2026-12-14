@@ -110,6 +110,14 @@ test('knowledge shows the live founding count, drops the offer at zero, keeps it
   }
 });
 
+test('knowledge keeps the 50/50 payment with no fee surcharge', () => {
+  for (const lang of ['es', 'en'] as const) {
+    const k = knowledge(lang, '14155552671');
+    expect(k).toContain('50 %');
+    expect(k).not.toMatch(/payment fees|comisiones de pago|paid by the client|paga el cliente/i);
+  }
+});
+
 test('knowledge calls the offer by its card name, never an agentic flow', () => {
   const es = knowledge('es', '573001234567');
   expect(es).toContain('Construyamos lo que necesitas');

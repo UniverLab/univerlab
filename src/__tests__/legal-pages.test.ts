@@ -426,5 +426,9 @@ describe('paid services not denied', () => {
     expect(esUsing.paras[2]).toContain('periodo de soporte');
     expect(esUsing.paras[2]).toContain('verificación de las correcciones');
     expect(esUsing.paras[2]).toContain('no puede cambiar por su cuenta ese alcance');
+    expect(enUsing.paras[2]).toContain('50 %');
+    expect(enUsing.paras[2]).not.toMatch(/fees|commissions|comisiones|PayPal|paid by the client|paga el cliente/i);
+    expect(esUsing.paras[2]).toContain('50 %');
+    expect(esUsing.paras[2]).not.toMatch(/fees|commissions|comisiones|PayPal|paid by the client|paga el cliente/i);
   });
 });
