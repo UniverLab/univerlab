@@ -19,6 +19,9 @@ export interface Env {
   WA_ACCESS_TOKEN: string;
   WA_PHONE_NUMBER_ID: string;
   OPERATOR_PHONE: string;
+  /** Meta template name waking the operator when the 24-hour window is
+   *  closed (error 131047). Optional: unset boots and tests fine. */
+  OPERATOR_ALERT_TEMPLATE?: string;
   TEXT_MODEL?: string;
   TEXT_MODEL_OPTIONS?: string;
   META_API_KEY?: string;

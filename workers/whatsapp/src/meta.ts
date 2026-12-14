@@ -194,7 +194,24 @@ interface SendEnv {
   WA_ACCESS_TOKEN: string;
   WA_PHONE_NUMBER_ID: string;
 }
-export async function sendText(env: SendEnv, address: string, body: string): Promise<boolean> {
+export interface SendDetailed {
+  ok: boolean;
+  status?: number;
+  errorCode?: number;
+}
+
+interface MetaErrorPayload {
+  error?: { code?: unknown; message?: unknown };
+}
+
+/** The same text send with the failure reason attached: Meta's error code
+ *  (131047 when the 24-hour customer-service window is closed) and the HTTP
+ *  status are parsed without throwing, so the caller decides what to keep. */
+export async function sendTextDetailed(
+  env: SendEnv,
+  address: string,
+  body: string
+): Promise<SendDetailed> {
   const res = await fetch(`${GRAPH}/${env.WA_PHONE_NUMBER_ID}/messages`, {
     method: 'POST',
     headers: {
@@ -208,7 +225,53 @@ export async function sendText(env: SendEnv, address: string, body: string): Pro
       text: { body },
     }),
   });
-  return res.ok;
+  if (res.ok) return { ok: true, status: res.status };
+  let errorCode: number | undefined;
+  let message: string | undefined;
+  try {
+    const data = (await res.json()) as MetaErrorPayload;
+    if (typeof data?.error?.code === 'number') errorCode = data.error.code;
+    if (typeof data?.error?.message === 'string') message = data.error.message;
+  } catch {
+    /* a non-JSON error body carries no code */
+  }
+  console.warn(
+    JSON.stringify({
+      event: 'wa_send_failed',
+      status: res.status,
+      errorCode: errorCode ?? null,
+      message: message ?? null,
+    })
+  );
+  return { ok: false, status: res.status, errorCode };
+}
+
+export async function sendText(env: SendEnv, address: string, body: string): Promise<boolean> {
+  return (await sendTextDetailed(env, address, body)).ok;
+}
+
+/** Template fallback for a closed 24-hour window: a template carries no
+ *  note content, it only wakes the operator so the queued notes flush on
+ *  their next message. Resolves to false when the send fails. */
+export async function sendTemplate(env: SendEnv, address: string, template: string): Promise<boolean> {
+  try {
+    const res = await fetch(`${GRAPH}/${env.WA_PHONE_NUMBER_ID}/messages`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${env.WA_ACCESS_TOKEN}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        messaging_product: 'whatsapp',
+        ...recipientField(address),
+        type: 'template',
+        template: { name: template, language: { code: 'es' } },
+      }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
 }
 
 /** Forward an image or document to a chat: upload the bytes, then send the

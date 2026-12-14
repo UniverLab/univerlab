@@ -1,7 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import type { Env } from './env';
 import { clientRef } from './address';
-import { sendText, markRead, type Inbound } from './meta';
+import { sendText, sendTextDetailed, sendTemplate, markRead, type Inbound } from './meta';
 import { bogotaDateKey, formatSlot } from './schedule';
 import { guardConfig, bogotaHourKey, OPERATOR_DAILY, operatorQueue, guardFallbackTake, type GuardConfig } from './guard';
 import { isQuietHour, nextQuietEnd, formatHeldSummary } from './quiet';
@@ -229,6 +229,25 @@ export class Operator extends DurableObject<Env> {
 
   private setQueue(queue: QueuedNote[]): void {
     this.guardSet('passQueue', JSON.stringify(queue));
+  }
+
+  /** Keep an undelivered note for the next operator contact, capped at 50. */
+  private enqueueRetained(note: QueuedNote): void {
+    const queue = [...this.getQueue(), note];
+    this.setQueue(queue.length > 50 ? queue.slice(queue.length - 50) : queue);
+  }
+
+  /** Closed-window fallback: wake the operator with the configured template.
+   *  The note itself stays queued — a template carries no note content. */
+  private async templateFallback(operator: string, errorCode?: number): Promise<void> {
+    if (errorCode !== 131047) return;
+    const template = this.env.OPERATOR_ALERT_TEMPLATE;
+    if (!template) return;
+    try {
+      await sendTemplate(this.env, operator, template);
+    } catch {
+      /* the note stays queued regardless */
+    }
   }
 
   /** Registry HTTP entry: register/release/note calls from Conversation objects. */
@@ -465,17 +484,17 @@ export class Operator extends DurableObject<Env> {
    */
   private async deliver(note: QueuedNote, opts: { exemptQuiet?: boolean } = {}): Promise<void> {
     if (this.getPass()) {
-      this.setQueue([...this.getQueue(), note]);
+      this.enqueueRetained(note);
       return;
     }
     const cfg = guardConfig(this.env);
     const now = Date.now();
     if (this.isAway()) {
-      this.setQueue([...this.getQueue(), note]);
+      this.enqueueRetained(note);
       return;
     }
     if (!opts.exemptQuiet && isQuietHour(now, cfg)) {
-      this.setQueue([...this.getQueue(), note]);
+      this.enqueueRetained(note);
       await this.armWake(now);
       return;
     }
@@ -483,25 +502,38 @@ export class Operator extends DurableObject<Env> {
     const body = formatNote(note.name, note.text, note.tag, asPriority(note.priority));
     if (note.priority === 'high') {
       // High-priority notes are never dropped by the operator-notice limits.
+      // A failed send keeps the note: it goes out on the next contact.
       try {
-        await sendText(this.env, operator, body);
+        const res = await sendTextDetailed(this.env, operator, body);
+        if (!res.ok) {
+          await this.templateFallback(operator, res.errorCode);
+          this.enqueueRetained(note);
+        }
       } catch {
-        /* the client reply below still runs */
+        this.enqueueRetained(note);
       }
       return;
     }
     const grant = await this.guard({ op: 'opmsg', now: Date.now() });
     if (grant.send) {
       try {
-        await sendText(this.env, operator, body);
+        const res = await sendTextDetailed(this.env, operator, body);
+        if (!res.ok) {
+          await this.templateFallback(operator, res.errorCode);
+          this.enqueueRetained(note);
+        }
       } catch {
-        /* ignored */
+        this.enqueueRetained(note);
       }
     } else if (grant.firstOver) {
       try {
-        await sendText(this.env, operator, operatorQueue('es', Number(grant.waiting) || 0));
+        const res = await sendTextDetailed(this.env, operator, operatorQueue('es', Number(grant.waiting) || 0));
+        if (!res.ok) {
+          await this.templateFallback(operator, res.errorCode);
+          this.enqueueRetained(note);
+        }
       } catch {
-        /* ignored */
+        this.enqueueRetained(note);
       }
     }
   }
@@ -538,14 +570,19 @@ export class Operator extends DurableObject<Env> {
   private async flushSummary(): Promise<void> {
     const queue = this.getQueue();
     if (queue.length === 0) return;
-    this.setQueue([]);
     const operator = this.env.OPERATOR_PHONE.replace(/\D/g, '');
     const body = formatHeldSummary(queue.map((q) => ({ ...q, priority: asPriority(q.priority) })));
     try {
-      await sendText(this.env, operator, body);
+      const res = await sendTextDetailed(this.env, operator, body);
+      if (!res.ok) {
+        // The summary stays held: the queue clears only on a success.
+        await this.templateFallback(operator, res.errorCode);
+        return;
+      }
     } catch {
-      /* the summary is best effort like every other note */
+      return;
     }
+    this.setQueue([]);
   }
 
   /** Queued notes go out in order, highest priority first. */
@@ -559,20 +596,27 @@ export class Operator extends DurableObject<Env> {
       await this.armWake(now);
       return;
     }
-    this.setQueue([]);
     const operator = this.env.OPERATOR_PHONE.replace(/\D/g, '');
     const ordered = queue
       .map((q, idx) => ({ q, idx }))
       .sort((a, b) => prioRank(a.q.priority) - prioRank(b.q.priority) || a.idx - b.idx)
       .map(({ q }) => q);
+    const failed: QueuedNote[] = [];
     for (const note of ordered) {
       const body = formatNote(note.name, note.text, note.tag, asPriority(note.priority));
       try {
-        await sendText(this.env, operator, body);
+        const res = await sendTextDetailed(this.env, operator, body);
+        if (!res.ok) {
+          // One wake per flush: every failure still keeps its own note.
+          if (failed.length === 0) await this.templateFallback(operator, res.errorCode);
+          failed.push(note);
+        }
       } catch {
-        /* one note never blocks the rest */
+        failed.push(note);
       }
     }
+    // Only delivered notes leave the queue; failures wait for the next contact.
+    this.setQueue(failed.length > 50 ? failed.slice(failed.length - 50) : failed);
   }
 
   /**
@@ -686,6 +730,9 @@ export class Operator extends DurableObject<Env> {
       /* ignored */
     }
     await this.expirePass(Date.now());
+    // Retained handoff notes go out on any operator contact. The away,
+    // quiet-hour and passthrough gates inside flush() still hold them back.
+    if (!this.getPass()) await this.flush();
     const text = m.text ?? '';
     const parsed: Parsed | null = parseCommand(text);
     if (!parsed) {
@@ -838,16 +885,41 @@ export class Operator extends DurableObject<Env> {
       await sendText(this.env, m.from, 'Entrega autorizada para [' + row.name + '].');
       return;
     }
+    if (parsed.cmd === 'confirm') {
+      const data = await this.controlData<{ ok?: unknown; reason?: unknown; phase?: unknown }>(row.phone, {
+        action: 'operatorConfirm',
+      });
+      if (!data || data.ok !== true) {
+        const reason = typeof data?.reason === 'string' ? data.reason : 'calendar-down';
+        if (reason === 'not-held') {
+          const phase = typeof data?.phase === 'string' && data.phase ? data.phase : 'desconocida';
+          await sendText(
+            this.env,
+            m.from,
+            '[' + row.name + '] el cliente aún no aparta su cita (fase ' + phase + ').'
+          );
+          return;
+        }
+        if (reason === 'no-booking') {
+          await sendText(this.env, m.from, 'No hay reserva pendiente para [' + row.name + '].');
+          return;
+        }
+        await sendText(this.env, m.from, 'No pude confirmar [' + row.name + ']. Intenta de nuevo en un momento.');
+        return;
+      }
+      this.ctx.storage.sql.exec('DELETE FROM conversations WHERE name = ?', row.name);
+      await sendText(this.env, m.from, 'Confirmado [' + row.name + '].');
+      return;
+    }
     const res = await this.control(row.phone, {
-      action:
-        parsed.cmd === 'confirm' ? 'operatorConfirm' : parsed.cmd === 'reject' ? 'operatorReject' : 'operatorCancel',
+      action: parsed.cmd === 'reject' ? 'operatorReject' : 'operatorCancel',
     });
     if (!res.ok) {
       await sendText(
         this.env,
         m.from,
         'No pude ' +
-          (parsed.cmd === 'confirm' ? 'confirmar' : parsed.cmd === 'reject' ? 'rechazar' : 'cancelar') +
+          (parsed.cmd === 'reject' ? 'rechazar' : 'cancelar') +
           ' [' +
           row.name +
           ']. Intenta de nuevo en un momento.'
@@ -860,11 +932,7 @@ export class Operator extends DurableObject<Env> {
       return;
     }
     this.ctx.storage.sql.exec('DELETE FROM conversations WHERE name = ?', row.name);
-    await sendText(
-      this.env,
-      m.from,
-      parsed.cmd === 'confirm' ? 'Confirmado [' + row.name + '].' : 'Cancelado [' + row.name + '].'
-    );
+    await sendText(this.env, m.from, 'Cancelado [' + row.name + '].');
   }
 
   /**

@@ -675,18 +675,23 @@ export class Conversation extends DurableObject<Env> {
   }
 
   /** Confirm a held paid booking, the same as removing [Por confirmar] in the calendar. */
-  private async operatorConfirm(): Promise<{ ok: boolean }> {
+  private async operatorConfirm(): Promise<{ ok: boolean; reason?: string; phase?: string }> {
     try {
       const raw = this.state('booking');
-      if (!raw) return { ok: false };
+      if (!raw) return { ok: false, reason: 'no-booking' };
       const st = JSON.parse(raw) as BookingState;
-      if (st.phase !== 'held' || !st.eventId) return { ok: false };
-      const res = await calendarCall(this.env, {
-        action: 'confirm',
-        contactKey: contactKey('wa', st.phone),
-        summary: serviceLabel(st.lang, st.service) + ' · ' + (st.name || clientRef(st.phone)),
-      });
-      if (!res.ok) return { ok: false };
+      if (st.phase !== 'held' || !st.eventId) return { ok: false, reason: 'not-held', phase: st.phase };
+      let res;
+      try {
+        res = await calendarCall(this.env, {
+          action: 'confirm',
+          contactKey: contactKey('wa', st.phone),
+          summary: serviceLabel(st.lang, st.service) + ' · ' + (st.name || clientRef(st.phone)),
+        });
+      } catch {
+        return { ok: false, reason: 'calendar-down' };
+      }
+      if (!res.ok) return { ok: false, reason: 'calendar-down' };
       recordWa(this.env, 'wa_payment_verified', this.state('waOrigin'));
       st.phase = 'booked';
       this.state('booking', JSON.stringify(st));
@@ -700,7 +705,7 @@ export class Conversation extends DurableObject<Env> {
       await this.armNext(at);
       return { ok: true };
     } catch {
-      return { ok: false };
+      return { ok: false, reason: 'calendar-down' };
     }
   }
 

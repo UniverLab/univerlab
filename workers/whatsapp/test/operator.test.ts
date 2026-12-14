@@ -19,7 +19,19 @@ jest.mock(
 
 jest.mock('../src/meta', () => {
   const actual = jest.requireActual('../src/meta') as Record<string, unknown>;
-  return { ...actual, sendText: jest.fn(async () => true), markRead: jest.fn(async () => true) };
+  const sendText = jest.fn(async () => true);
+  // sendTextDetailed records through sendText, so toOperator()/toClient()
+  // keep seeing every operator-bound send without changes.
+  const sendTextDetailed = jest.fn(async (env: unknown, to: unknown, body: unknown) => ({
+    ok: await (sendText as jest.Mock)(env, to, body),
+  }));
+  return {
+    ...actual,
+    sendText,
+    sendTextDetailed,
+    sendTemplate: jest.fn(async () => true),
+    markRead: jest.fn(async () => true),
+  };
 });
 
 jest.mock('../src/schedule', () => {
@@ -27,7 +39,7 @@ jest.mock('../src/schedule', () => {
   return { ...actual, formatSlot: jest.fn((iso: string) => iso) };
 });
 
-import { sendText, markRead } from '../src/meta';
+import { sendText, sendTextDetailed, sendTemplate, markRead } from '../src/meta';
 import { Operator } from '../src/operator';
 
 const OPERATOR_NUMBER = '+57 300 999 8888';
@@ -171,6 +183,7 @@ function makeCtx() {
 
 interface ConvOpts {
   confirmOk?: boolean;
+  confirmResponse?: unknown;
   lastAt?: number | null;
   phase?: string | null;
   turns?: Array<{ role: string; text: string }>;
@@ -196,6 +209,9 @@ function makeEnv(convFetch?: jest.Mock, aiRun?: jest.Mock, opts: ConvOpts = {}) 
           }),
           { status: 200 }
         );
+      }
+      if (body.action === 'operatorConfirm' && opts.confirmResponse !== undefined) {
+        return new Response(JSON.stringify(opts.confirmResponse), { status: 200 });
       }
       if (body.action === 'operatorConfirm' || body.action === 'operatorCancel' || body.action === 'operatorReject') {
         return new Response(JSON.stringify({ ok: opts.confirmOk ?? true }), { status: 200 });
@@ -650,6 +666,100 @@ test('a failed /confirm keeps the row and says so', async () => {
 
   expect(rows).toHaveLength(1);
   expect(toOperator()).toEqual(['No pude confirmar [ana]. Intenta de nuevo en un momento.']);
+});
+
+test('/confirm reports no-booking when the client has no pending booking', async () => {
+  const { ctx, rows } = makeCtx();
+  const env = makeEnv(undefined, undefined, { confirmResponse: { ok: false, reason: 'no-booking' } });
+  const op = new Operator(ctx as never, env as never);
+  await register(op, { name: 'Ana' });
+  (sendText as jest.Mock).mockClear();
+
+  await op.command(opMsg({ id: 'wamid.op15', text: '/confirm ana' }));
+
+  expect(rows).toHaveLength(1);
+  expect(toOperator()).toEqual(['No hay reserva pendiente para [ana].']);
+});
+
+test('/confirm reports the phase when the client has not held a slot', async () => {
+  const { ctx, rows } = makeCtx();
+  const env = makeEnv(undefined, undefined, { confirmResponse: { ok: false, reason: 'not-held', phase: 'offered' } });
+  const op = new Operator(ctx as never, env as never);
+  await register(op, { name: 'Ana' });
+  (sendText as jest.Mock).mockClear();
+
+  await op.command(opMsg({ id: 'wamid.op16', text: '/confirm ana' }));
+
+  expect(rows).toHaveLength(1);
+  expect(toOperator()).toEqual(['[ana] el cliente aún no aparta su cita (fase offered).']);
+});
+
+test('/confirm keeps the generic retry only for calendar-down', async () => {
+  const { ctx, rows } = makeCtx();
+  const env = makeEnv(undefined, undefined, { confirmResponse: { ok: false, reason: 'calendar-down' } });
+  const op = new Operator(ctx as never, env as never);
+  await register(op, { name: 'Ana' });
+  (sendText as jest.Mock).mockClear();
+
+  await op.command(opMsg({ id: 'wamid.op20', text: '/confirm ana' }));
+
+  expect(rows).toHaveLength(1);
+  expect(toOperator()).toEqual(['No pude confirmar [ana]. Intenta de nuevo en un momento.']);
+});
+
+test('a failed operator send keeps the note queued for the next contact', async () => {
+  const { ctx } = makeCtx();
+  const env = makeEnv();
+  const op = new Operator(ctx as never, env as never);
+  await register(op, { name: 'Ana' });
+  (sendText as jest.Mock).mockClear();
+  (sendText as jest.Mock).mockResolvedValueOnce(false);
+
+  await postNote(op, { name: 'ana', text: 'hola', tag: 'MENSAJE', priority: 'normal' });
+
+  // The failed attempt went out but the note was not dropped …
+  expect((sendText as jest.Mock).mock.calls).toHaveLength(1);
+  (sendText as jest.Mock).mockClear();
+
+  // … so the operator's next command delivers it and clears the queue.
+  await op.command(opMsg({ id: 'wamid.op21', text: '/recap' }));
+  expect(toOperator().some((t) => t.includes('hola'))).toBe(true);
+  (sendText as jest.Mock).mockClear();
+  await op.command(opMsg({ id: 'wamid.op22', text: '/recap' }));
+  expect(toOperator().every((t) => !t.includes('hola'))).toBe(true);
+});
+
+test('a closed 24-hour window sends the alert template and keeps the note', async () => {
+  const { ctx } = makeCtx();
+  const env = { ...makeEnv(), OPERATOR_ALERT_TEMPLATE: 'operator_alert' };
+  const op = new Operator(ctx as never, env as never);
+  await register(op, { name: 'Ana' });
+  (sendText as jest.Mock).mockClear();
+  (sendTextDetailed as jest.Mock).mockResolvedValueOnce({ ok: false, status: 400, errorCode: 131047 });
+
+  await postNote(op, { name: 'ana', text: 'hola', tag: 'MENSAJE', priority: 'normal' });
+
+  expect(sendTemplate as jest.Mock).toHaveBeenCalledWith(env, OPERATOR, 'operator_alert');
+  // The template carries no content: the note itself stays queued …
+  (sendText as jest.Mock).mockClear();
+  await op.command(opMsg({ id: 'wamid.op23', text: '/recap' }));
+  expect(toOperator().some((t) => t.includes('hola'))).toBe(true);
+});
+
+test('a closed window without a template keeps the note queued', async () => {
+  const { ctx } = makeCtx();
+  const env = makeEnv();
+  const op = new Operator(ctx as never, env as never);
+  await register(op, { name: 'Ana' });
+  (sendText as jest.Mock).mockClear();
+  (sendTextDetailed as jest.Mock).mockResolvedValueOnce({ ok: false, status: 400, errorCode: 131047 });
+
+  await postNote(op, { name: 'ana', text: 'hola', tag: 'MENSAJE', priority: 'normal' });
+
+  expect(sendTemplate as jest.Mock).not.toHaveBeenCalled();
+  (sendText as jest.Mock).mockClear();
+  await op.command(opMsg({ id: 'wamid.op24', text: '/recap' }));
+  expect(toOperator().some((t) => t.includes('hola'))).toBe(true);
 });
 
 test('/reject routes to operatorReject and keeps the row', async () => {
