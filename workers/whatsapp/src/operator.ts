@@ -33,6 +33,13 @@ import {
   clientBookedText,
   type OperatorProposal,
 } from './operator-booking';
+import {
+  answerOperatorAsk,
+  buildAskContext,
+  findMentioned,
+  isHelpRequest,
+  type AskMatched,
+} from './operator-ask';
 
 interface RegistryRow {
   name: string;
@@ -862,7 +869,8 @@ export class Operator extends DurableObject<Env> {
 
   /**
    * Plain operator text outside a passthrough: a scheduling request becomes
-   * a proposal the owner confirms with yes, anything else gets HELP.
+   * a proposal the owner confirms with yes, a question gets a read-only
+   * conversational answer, anything else gets HELP.
    */
   private async handleOperatorText(operator: string, text: string): Promise<void> {
     const now = Date.now();
@@ -893,8 +901,8 @@ export class Operator extends DurableObject<Env> {
       return;
     }
     const parsed = parseOperatorBooking(raw);
-    if (parsed.intent === 'none') {
-      await sendText(this.env, operator, HELP);
+    if (parsed.intent === 'none' || parsed.intent === 'ask') {
+      await this.answerAsk(operator, text);
       return;
     }
     if (parsed.intent === 'no') {
@@ -916,6 +924,48 @@ export class Operator extends DurableObject<Env> {
       return;
     }
     await this.proposeBooking(operator, parsed, pending, now);
+  }
+
+  /**
+   * A free-text question gets a read-only conversational answer from live
+   * state. HELP answers help requests and model failures; nothing here
+   * mutates bookings or messages clients.
+   */
+  private async answerAsk(operator: string, text: string): Promise<void> {
+    if (isHelpRequest(text)) {
+      await sendText(this.env, operator, HELP);
+      return;
+    }
+    try {
+      const now = Date.now();
+      const rows = (
+        this.ctx.storage.sql
+          .exec(
+            'SELECT name, phone, lang, kind, service, start, event_id, created_at, updated_at, tag, priority FROM conversations ORDER BY created_at ASC, rowid ASC'
+          )
+          .toArray() as unknown as RegistryRow[]
+      ).filter((r) => !isStaleHandoff(r.kind, r.updated_at ?? r.created_at, now));
+      const match = findMentioned(rows, text);
+      const matched: AskMatched | null = match
+        ? {
+            name: match.name,
+            recapData: await this.controlData<{ turns?: unknown; last?: unknown }>(match.phone, {
+              action: 'recapData',
+            }),
+            summary: await this.controlData<{ phase?: unknown }>(match.phone, { action: 'summary' }),
+          }
+        : null;
+      const answer = await answerOperatorAsk(
+        chainRunner(this.env, () => guardFallbackTake(this.env)),
+        modelConfig(this.env),
+        text,
+        buildAskContext(rows, this.getQueue(), now),
+        matched
+      );
+      await sendText(this.env, operator, answer);
+    } catch {
+      await sendText(this.env, operator, HELP);
+    }
   }
 
   /** Turn a booking intent (or a correction) into one stored proposal. */

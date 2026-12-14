@@ -362,14 +362,18 @@ test('the old Spanish words get the help text, never a relay', async () => {
   expect(toClient(CLIENT)).toEqual([]);
 });
 
-test('plain text with no passthrough open gets the help text', async () => {
-  const { ctx } = makeCtx();
-  const op = new Operator(ctx as never, makeEnv() as never);
+test('a plain greeting is answered conversationally, never sent to the client', async () => {
+  const { ctx, guard } = makeCtx();
+  const ai = bookAi('{"intent": "ask"}', '¡Hola! Tienes 1 conversación abierta: ana.');
+  const op = new Operator(ctx as never, makeEnv(undefined, ai) as never);
   await register(op);
+  (sendText as jest.Mock).mockClear();
 
   await op.command(opMsg({ text: 'hola, ¿sigues ahí?' }));
 
-  expect(toOperator()).toEqual([HELP]);
+  expect(toOperator()).toEqual(['¡Hola! Tienes 1 conversación abierta: ana.']);
+  expect(toClient(CLIENT)).toEqual([]);
+  expect(guard.get('opbooking')).toBeUndefined();
 });
 
 test('a command naming an unknown conversation errors with /help', async () => {
@@ -1123,7 +1127,7 @@ test('a scheduling request becomes one proposal and books nothing', async () => 
 
 test('yes books through status then reserve and tells the client once', async () => {
   const { ctx, guard } = makeCtx();
-  const ai = bookAi(bookIntent(), '{"intent": "yes"}');
+  const ai = bookAi(bookIntent(), '{"intent": "yes"}', '{"intent": "yes"}');
   const { seen, BOOKING } = bookingBinding((body) => {
     if (body.action === 'status') return { ok: true, active: null, slots: [START, '2026-01-06T20:15:00.000Z'] };
     return { ok: true, eventId: 'ev1', start: START, kind: 'booked', meet: 'https://meet.example/x' };
@@ -1314,6 +1318,74 @@ test('the alarm expires a stale proposal with one notice', async () => {
   const bodies = toOperator();
   expect(bodies).toHaveLength(1);
   expect(bodies[0]).toContain('venció');
+});
+
+test('a question naming a client answers from its recap and phase', async () => {
+  const { ctx, guard } = makeCtx();
+  const ai = bookAi('{"intent": "ask"}', 'Ana quiere la consulta del lunes; fase booking-pending. /recap ana para el detalle.');
+  const env = makeEnv(undefined, ai, {
+    phase: 'booking-pending',
+    turns: [
+      { role: 'user', text: 'quiero la consulta del lunes' },
+      { role: 'assistant', text: 'claro, te la agendo' },
+    ],
+    last: 'quiero la consulta del lunes',
+  });
+  const { seen, BOOKING } = bookingBinding(() => ({ ok: true }));
+  const op = new Operator(ctx as never, { ...env, BOOKING, INTERNAL_CALL_SECRET: 's' } as never);
+  await register(op, { name: 'Ana' });
+  (sendText as jest.Mock).mockClear();
+
+  await op.command(opMsg({ text: '¿qué quiere ana?' }));
+
+  expect(toOperator()).toEqual([
+    'Ana quiere la consulta del lunes; fase booking-pending. /recap ana para el detalle.',
+  ]);
+  // Read-only: no booking write, no client message, no proposal.
+  expect(seen).toHaveLength(0);
+  expect(toClient(CLIENT)).toEqual([]);
+  expect(guard.get('opbooking')).toBeUndefined();
+  const actions = await Promise.all(
+    env.fetchMock.mock.calls.map(async (call) => ((await (call[0] as Request).json()) as { action: string }).action)
+  );
+  expect(actions).toContain('recapData');
+  expect(actions).toContain('summary');
+});
+
+test('a general status question without a name answers from the registry', async () => {
+  const { ctx, guard } = makeCtx();
+  const ai = bookAi('{"intent": "ask"}', 'Tienes 2 abiertas: ana y beto, sin notas pendientes.');
+  const env = makeEnv(undefined, ai);
+  const op = new Operator(ctx as never, { ...env, INTERNAL_CALL_SECRET: 's' } as never);
+  await register(op, { phone: CLIENT, name: 'Ana' });
+  await register(op, { phone: '573003334444', name: 'Beto' });
+  (sendText as jest.Mock).mockClear();
+
+  await op.command(opMsg({ text: '¿qué hay abierto?' }));
+
+  expect(toOperator()).toEqual(['Tienes 2 abiertas: ana y beto, sin notas pendientes.']);
+  expect(toClient(CLIENT)).toEqual([]);
+  expect(toClient('573003334444')).toEqual([]);
+  expect(guard.get('opbooking')).toBeUndefined();
+});
+
+test('a failed answer falls back to HELP', async () => {
+  const { ctx, guard } = makeCtx();
+  const ai = jest
+    .fn()
+    .mockResolvedValueOnce({ response: '{"intent": "ask"}' })
+    .mockRejectedValueOnce(new Error('model-down'));
+  const op = new Operator(ctx as never, makeEnv(undefined, ai) as never);
+  await register(op, { name: 'Ana' });
+  (sendText as jest.Mock).mockClear();
+
+  await op.command(opMsg({ text: '¿qué quiere ana?' }));
+
+  expect(toOperator()).toEqual([HELP]);
+  expect(toClient(CLIENT)).toEqual([]);
+  expect(guard.get('opbooking')).toBeUndefined();
+  // The conversational path was attempted: classifier plus one answer call.
+  expect(ai).toHaveBeenCalledTimes(2);
 });
 
 test('/close deletes the conversation and confirms in Spanish', async () => {
