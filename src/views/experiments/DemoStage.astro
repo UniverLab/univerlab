@@ -1,4 +1,5 @@
 ---
+import ComparisonBlock from '../../components/ComparisonBlock.astro';
 import ExperimentLayout from '../../layouts/ExperimentLayout.astro';
 import { byId } from '../../lib/experiments';
 import { getLang, useTranslations } from '../../i18n';
@@ -44,6 +45,8 @@ const exp = byId('demostage');
       </div>
     </div>
   </section>
+
+  <ComparisonBlock slot="before-faq" {...e.comparison} />
 </ExperimentLayout>
 
 <style>

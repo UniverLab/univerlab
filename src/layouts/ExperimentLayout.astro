@@ -228,6 +228,8 @@ const heroDemo = productHero && exp.demo && !hideDemo && !hasHeroVisual;
       </section>
     )}
 
+    <slot name="before-faq" />
+
     {e.faq && e.faq.length > 0 && (
       <section class="wrap faq-section" id="faq">
         <span class="label">{t.common.faq}</span>

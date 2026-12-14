@@ -96,6 +96,18 @@ export const experiments: Dict['experiments'] = {
             'La rama se pushea y la corrida queda en memoria — el próximo spec ya está recorriendo el mismo grafo.'],
         ] as [string, string][],
       },
+      comparison: {
+        kicker: 'Por qué Canopy',
+        title: 'Por qué un grafo en vez de un solo agente',
+        colAlternative: 'Alternativa',
+        colDifference: 'Qué cambia con Canopy',
+        rows: [
+          { alternative: 'Claude Code solo', difference: 'Un harness corre una sesión sin memoria entre corridas. Canopy guarda un grafo de conocimiento compartido, para que cada harness reutilice lo que aprendió cualquier agente.' },
+          { alternative: 'Pipelines de CI tradicionales', difference: 'El CI juzga un push ya terminado. Canopy corre tus comandos reales de test como gates antes del commit, y un gate en rojo devuelve el trabajo solo.' },
+          { alternative: 'Un modelo, un harness', difference: 'Una cuota agotada detiene la sesión. Canopy reparte el trabajo entre harnesses, exige quórum entre modelos y despierta solo al reinicio de la cuota.' },
+          { alternative: 'Scripts ad-hoc de agentes', difference: 'Un cron que dispara un prompt pierde su estado al fallar. Canopy retoma la corrida del grafo donde se detuvo, con cada spec terminado en memoria.' },
+        ],
+      },
       faq: [
         ['¿Qué hace Canopy exactamente?',
           'Canopy corre el trabajo de programación con IA como grafos. Entra un spec, los nodos de agente hacen el trabajo en los harness que elijas — Claude, Codex, Gemini, OpenCode o cualquier agente de terminal —, los nodos de chequeo corren tus tests reales, los ensembles ponen de acuerdo a varios modelos, y los fallos vuelven solos hasta que el spec queda commiteado. Un daemon, todos tus agentes, todos tus free tiers.'],
@@ -167,6 +179,17 @@ export const experiments: Dict['experiments'] = {
         copy: 'Copiar',
         copied: 'Copiado',
         copyLabel: 'Copiar el comando que empieza un documento con {name}',
+      },
+      comparison: {
+        kicker: 'Por qué Letria',
+        title: 'Por qué un solo binario en vez de una toolchain',
+        colAlternative: 'Alternativa',
+        colDifference: 'Qué cambia con Letria',
+        rows: [
+          { alternative: 'TeX Live', difference: 'Una instalación de más de 4 GB con un gestor de paquetes que alimentar. Letria es un solo binario de ~15 MB, y el motor llega solo en la primera compilación.' },
+          { alternative: 'Tectonic puro', difference: 'Tectonic compila y nada más. Letria suma plantillas, gates de lint y formato, verificación de citas (DOI y claves .bib), y diagramas Mermaid, Graphviz y D2 dentro de tu .tex.' },
+          { alternative: 'Typst', difference: 'Un lenguaje nuevo para documentos nuevos. Letria mantiene compatibilidad total con LaTeX y BibTeX, para que tus artículos existentes compilen sin cambios.' },
+        ],
       },
       faq: [
         ['¿Qué problema resuelve Letria?',
@@ -564,6 +587,17 @@ export const experiments: Dict['experiments'] = {
         first: 'El tour — un score grabado en un PTY real, exportado a gif y svg desde una sola toma',
         svg: 'La misma toma, exportada a svg — 83 KB, fuente incrustada, sin reproductor de video',
         svgAlt: 'El tour de DemoStage como SVG animado: un banner impreso en la terminal, el score que lo demuestra, record, export y doctor.',
+      },
+      comparison: {
+        kicker: 'Por qué DemoStage',
+        title: 'Por qué una partitura en vez de una grabación',
+        colAlternative: 'Alternativa',
+        colDifference: 'Qué cambia con DemoStage',
+        rows: [
+          { alternative: 'Charm VHS', difference: 'Las tapes programan una sola terminal. DemoStage escribe la escena en un demo.toml reproducible — terminal más paneles de navegador y PDF en una sola toma, completa, dividida o apilada.' },
+          { alternative: 'asciinema', difference: 'asciinema graba la salida cruda para su propio reproductor. DemoStage graba eventos y compila la misma toma a un gif, mp4 o svg animado ligero.' },
+          { alternative: 'Captura manual', difference: 'Escribir ante la cámara significa errores, ritmo desigual y fugas. DemoStage normaliza la captura en una partitura limpia que se repite cuadro a cuadro.' },
+        ],
       },
       faq: [
         ['¿Qué es DemoStage?',

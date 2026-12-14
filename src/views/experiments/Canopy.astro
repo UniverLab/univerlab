@@ -4,6 +4,7 @@ import { getLang, useTranslations } from '../../i18n';
 import { byId } from '../../lib/experiments';
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
+import ComparisonBlock from '../../components/ComparisonBlock.astro';
 import GraphMorph from '../../components/GraphMorph.astro';
 import CataloguePlate from '../../components/CataloguePlate.astro';
 import SiteNav from '../../components/SiteNav.astro';
@@ -313,6 +314,8 @@ const morphColors: Record<string, string> = {
       ))}
     </div>
   </section>
+
+  <ComparisonBlock slot="before-faq" {...e.comparison} />
 </ExperimentLayout>
 
 <script>

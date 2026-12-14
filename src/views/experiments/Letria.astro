@@ -1,4 +1,5 @@
 ---
+import ComparisonBlock from '../../components/ComparisonBlock.astro';
 import ExperimentLayout from '../../layouts/ExperimentLayout.astro';
 import GalleyProof from '../../components/GalleyProof.astro';
 import { getLang, useTranslations } from '../../i18n';
@@ -99,6 +100,8 @@ const tfInitial =
       </div>
     )}
   </section>
+
+  <ComparisonBlock slot="before-faq" {...e.comparison} />
 </ExperimentLayout>
 
 <script>
@@ -318,12 +321,14 @@ const tfInitial =
   :global(html[data-surface='paper'] .exp .genesis .label),
   :global(html[data-surface='paper'] .exp .label.eyebrow),
   :global(html[data-surface='paper'] .exp .sub .label),
+  :global(html[data-surface='paper'] .exp .cmp-section .label),
   :global(html[data-surface='paper'] .exp .faq-section .label) {
     counter-increment: sect;
   }
   :global(html[data-surface='paper'] .exp .genesis .label)::before,
   :global(html[data-surface='paper'] .exp .label.eyebrow)::before,
   :global(html[data-surface='paper'] .exp .sub .label)::before,
+  :global(html[data-surface='paper'] .exp .cmp-section .label)::before,
   :global(html[data-surface='paper'] .exp .faq-section .label)::before {
     content: counter(sect, decimal-leading-zero) ' · ';
     color: var(--rubric);

@@ -94,6 +94,18 @@ export const experiments = {
             'The branch is pushed and the run is remembered — the next spec is already walking the same graph.'],
         ] as [string, string][],
       },
+      comparison: {
+        kicker: 'Why Canopy',
+        title: 'Why a graph instead of a single agent',
+        colAlternative: 'Alternative',
+        colDifference: 'What changes with Canopy',
+        rows: [
+          { alternative: 'Claude Code solo', difference: 'One harness runs one session with no memory between runs. Canopy keeps a shared knowledge graph, so every harness reuses what any agent learned.' },
+          { alternative: 'Traditional CI pipelines', difference: 'CI judges a finished push. Canopy runs your real test commands as gates before the commit, and a red gate routes the work back by itself.' },
+          { alternative: 'One model, one harness', difference: 'A dead quota stops the session. Canopy spreads work across harnesses, takes a quorum across models, and wakes itself at the quota reset.' },
+          { alternative: 'Ad-hoc agent scripts', difference: 'A cron job that fires a prompt loses its state on failure. Canopy resumes the graph run where it stopped, with every finished spec remembered.' },
+        ],
+      },
       faq: [
         ['What does Canopy actually do?',
           'Canopy runs AI coding work as graphs. A spec enters, agent nodes do the work on the harnesses you choose — Claude, Codex, Gemini, OpenCode or any terminal agent — check nodes run your real tests, ensembles get several models to agree, and failures route back automatically until the spec is committed. One daemon, all your agents, all your free tiers.'],
@@ -165,6 +177,17 @@ export const experiments = {
         copy: 'Copy',
         copied: 'Copied',
         copyLabel: 'Copy the command that starts a document with {name}',
+      },
+      comparison: {
+        kicker: 'Why Letria',
+        title: 'Why one binary instead of a toolchain',
+        colAlternative: 'Alternative',
+        colDifference: 'What changes with Letria',
+        rows: [
+          { alternative: 'TeX Live', difference: 'A 4+ GB install with a package manager to feed. Letria is one ~15 MB binary, and the engine arrives by itself on the first build.' },
+          { alternative: 'Raw Tectonic', difference: 'Tectonic compiles and nothing more. Letria adds templates, lint and format gates, citation verification (DOIs and .bib keys), and Mermaid, Graphviz and D2 diagrams inside your .tex.' },
+          { alternative: 'Typst', difference: 'A new language for new documents. Letria keeps full LaTeX and BibTeX compatibility, so existing papers compile unchanged.' },
+        ],
       },
       faq: [
         ['What problem does Letria solve?',
@@ -565,6 +588,17 @@ export const experiments = {
         first: 'The tour — one score recorded in a real PTY, exported to gif and svg from a single take',
         svg: 'The same take, exported as svg — 83 KB, font embedded, no video player',
         svgAlt: 'The DemoStage tour as an animated SVG: a banner printed in the terminal, the score that demos it, record, export and doctor.',
+      },
+      comparison: {
+        kicker: 'Why DemoStage',
+        title: 'Why a score instead of a recording',
+        colAlternative: 'Alternative',
+        colDifference: 'What changes with DemoStage',
+        rows: [
+          { alternative: 'Charm VHS', difference: 'Tapes script one terminal. DemoStage scores a reproducible demo.toml scene — terminal plus browser and PDF panes in one take, fullscreen, split or stacked.' },
+          { alternative: 'asciinema', difference: 'asciinema records raw output for its own player. DemoStage records events and compiles the same take to lightweight gif, mp4 or animated svg.' },
+          { alternative: 'Manual capture', difference: 'Typing on camera means typos, uneven pacing and leaks. DemoStage normalizes the capture into a clean score that replays frame by frame.' },
+        ],
       },
       faq: [
         ['What is DemoStage?',

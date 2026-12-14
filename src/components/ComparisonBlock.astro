@@ -1,0 +1,122 @@
+---
+interface CmpRow {
+  alternative: string;
+  difference: string;
+}
+interface Props {
+  kicker: string;
+  title: string;
+  colAlternative: string;
+  colDifference: string;
+  rows: CmpRow[];
+}
+const { kicker, title, colAlternative, colDifference, rows } = Astro.props;
+---
+<section class="wrap cmp-section" id="comparison">
+  <span class="label">{kicker}</span>
+  <h2>{title}</h2>
+  <table class="cmp-table">
+    <thead>
+      <tr>
+        <th scope="col">{colAlternative}</th>
+        <th scope="col">{colDifference}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {rows.map((row) => (
+        <tr>
+          <th scope="row" class="cmp-alt">{row.alternative}</th>
+          <td class="cmp-diff">{row.difference}</td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</section>
+
+<style>
+  .cmp-section {
+    max-width: 52rem;
+    padding-block: 3rem;
+  }
+  .cmp-section h2 {
+    font-size: 1.6rem;
+    margin-block: 0.6rem 1.4rem;
+  }
+  .cmp-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.95rem;
+  }
+  .cmp-table thead th {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    font-weight: 500;
+    color: var(--ink-faint);
+    text-align: left;
+    padding: 0.5rem 0.8rem 0.5rem 0;
+  }
+  .cmp-table tbody tr {
+    border-top: 1px solid var(--line);
+  }
+  .cmp-table tbody tr:last-child {
+    border-bottom: 1px solid var(--line);
+  }
+  .cmp-alt {
+    width: 32%;
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: var(--ink);
+    text-align: left;
+    vertical-align: top;
+    padding: 0.8rem 0.8rem 0.8rem 0;
+  }
+  .cmp-diff {
+    color: var(--ink-dim);
+    font-size: 0.95rem;
+    line-height: 1.6;
+    vertical-align: top;
+    padding: 0.8rem 0;
+  }
+  @media (max-width: 40rem) {
+    .cmp-table thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+    }
+    .cmp-table tbody tr {
+      display: block;
+      padding-block: 0.6rem;
+    }
+    .cmp-alt,
+    .cmp-diff {
+      display: block;
+      width: 100%;
+      padding: 0.2rem 0;
+    }
+  }
+
+  /* Paper (letria): the section rules off with the wide dashed divider and
+     rows take the dense dashed separator — never a solid rule in content.
+     Keep :global(...) on the ancestor alone so Astro retains the cid on the
+     component selectors and outranks the base 1px solid rule. */
+  :global(html[data-surface='paper']) .cmp-section {
+    border-top: 1px dashed var(--rule-t1);
+    padding-block: 60px;
+  }
+  :global(html[data-surface='paper']) .cmp-table tbody tr {
+    border-top: 1px dashed var(--rule-t2);
+  }
+  :global(html[data-surface='paper']) .cmp-table tbody tr:last-child {
+    border-bottom: 1px dashed var(--rule-t2);
+  }
+  /* Studio (demostage): the eyebrow speaks Flare on the dark canvas. */
+  :global(html[data-surface='studio']) .cmp-section .label {
+    color: var(--flare);
+  }
+</style>
