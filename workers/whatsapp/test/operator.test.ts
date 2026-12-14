@@ -47,6 +47,7 @@ interface Row {
   start: string | null;
   event_id: string | null;
   created_at: number;
+  updated_at: number | null;
   tag: string | null;
   priority: string | null;
 }
@@ -71,20 +72,36 @@ function makeCtx() {
       if (query.startsWith('SELECT name FROM conversations WHERE phone = ?')) {
         return { toArray: () => rows.filter((r) => r.phone === params[0]).map((r) => ({ name: r.name })) };
       }
-      if (query.startsWith('SELECT name, phone, lang, kind, service, start, event_id, created_at, tag, priority FROM conversations WHERE name = ?')) {
+      if (query.startsWith('SELECT') && query.includes('FROM conversations WHERE name = ?')) {
         return { toArray: () => rows.filter((r) => r.name === params[0]) };
       }
-      if (query.startsWith('SELECT name, phone, lang, kind, service, start, event_id, created_at, tag, priority FROM conversations WHERE phone = ?')) {
+      if (query.startsWith('SELECT') && query.includes('FROM conversations WHERE phone = ?')) {
         return { toArray: () => rows.filter((r) => r.phone === params[0]) };
       }
       if (query === 'SELECT name FROM conversations') {
         return { toArray: () => rows.map((r) => ({ name: r.name })) };
       }
-      if (query.startsWith('SELECT name, phone, lang, kind, service, start, event_id, created_at, tag, priority FROM conversations ORDER BY')) {
+      if (query.startsWith('SELECT') && query.includes('FROM conversations ORDER BY')) {
         return { toArray: () => [...rows].sort((a, b) => a.created_at - b.created_at) };
       }
+      if (query.startsWith("SELECT MIN(COALESCE(updated_at, created_at))")) {
+        let oldest: number | null = null;
+        for (const r of rows) {
+          if (r.kind !== 'handoff') continue;
+          const v = r.updated_at ?? r.created_at;
+          if (oldest === null || v < oldest) oldest = v;
+        }
+        return { toArray: () => [{ oldest }] };
+      }
+      if (query.startsWith("DELETE FROM conversations WHERE kind = 'handoff'")) {
+        const cutoff = Number(params[0]);
+        for (let i = rows.length - 1; i >= 0; i--) {
+          if (rows[i].kind === 'handoff' && (rows[i].updated_at ?? rows[i].created_at) <= cutoff) rows.splice(i, 1);
+        }
+        return { toArray: () => [] };
+      }
       if (query.startsWith('INSERT INTO conversations')) {
-        const [phone, name, lang, kind, service, start, event_id, created_at, tag, priority] = params as Array<
+        const [phone, name, lang, kind, service, start, event_id, created_at, updated_at, tag, priority] = params as Array<
           string | number | null
         >;
         rows.push({
@@ -96,27 +113,30 @@ function makeCtx() {
           start: (start as string | null) ?? null,
           event_id: (event_id as string | null) ?? null,
           created_at: Number(created_at),
+          updated_at: updated_at === null ? null : Number(updated_at),
           tag: (tag as string | null) ?? null,
           priority: (priority as string | null) ?? null,
         });
         return { toArray: () => [] };
       }
       if (query.startsWith('UPDATE conversations SET tag = ?')) {
-        const row = rows.find((r) => r.name === params[2]);
+        const row = rows.find((r) => r.name === params[3]);
         if (row) {
           row.tag = String(params[0]);
           row.priority = String(params[1]);
+          row.updated_at = Number(params[2]);
         }
         return { toArray: () => [] };
       }
       if (query.startsWith('UPDATE conversations SET lang = ?')) {
-        const row = rows.find((r) => r.phone === params[5]);
+        const row = rows.find((r) => r.phone === params[6]);
         if (row) {
           row.lang = String(params[0]);
           row.kind = String(params[1]);
           row.service = String(params[2]);
           row.start = (params[3] as string | null) ?? null;
           row.event_id = (params[4] as string | null) ?? null;
+          row.updated_at = Number(params[5]);
         }
         return { toArray: () => [] };
       }
@@ -201,7 +221,7 @@ function opMsg(overrides: Partial<Inbound> = {}): Inbound {
 
 async function register(
   op: Operator,
-  overrides: Partial<{ phone: string; name: string; service: string; email: string }> = {}
+  overrides: Partial<{ phone: string; name: string; service: string; email: string; kind: string }> = {}
 ): Promise<string> {
   const res = await op.fetch(
     new Request('https://registry/call', {
@@ -211,7 +231,7 @@ async function register(
         phone: overrides.phone ?? CLIENT,
         name: overrides.name ?? 'Ana',
         lang: 'es',
-        kind: 'handoff',
+        kind: overrides.kind ?? 'handoff',
         service: overrides.service ?? 'Consultoría',
         ...(overrides.email ? { email: overrides.email } : {}),
       }),
@@ -1294,4 +1314,146 @@ test('the alarm expires a stale proposal with one notice', async () => {
   const bodies = toOperator();
   expect(bodies).toHaveLength(1);
   expect(bodies[0]).toContain('venció');
+});
+
+test('/close deletes the conversation and confirms in Spanish', async () => {
+  const { ctx, rows } = makeCtx();
+  const op = new Operator(ctx as never, makeEnv() as never);
+  await register(op, { name: 'Ana' });
+  expect(rows).toHaveLength(1);
+  (sendText as jest.Mock).mockClear();
+
+  await op.command(opMsg({ text: '/close ana' }));
+
+  expect(rows).toHaveLength(0);
+  expect(toOperator()).toEqual(['Cerrada [ana].']);
+});
+
+test('/close to an unknown conversation says so', async () => {
+  const { ctx } = makeCtx();
+  const op = new Operator(ctx as never, makeEnv() as never);
+
+  await op.command(opMsg({ text: '/close nadie' }));
+
+  expect(toOperator()).toEqual(['No hay conversación abierta con [nadie]. · /help']);
+});
+
+test('/close on the taken conversation releases the passthrough and flushes', async () => {
+  const { ctx, rows } = makeCtx();
+  const env = makeEnv();
+  const op = new Operator(ctx as never, env as never);
+  await register(op, { phone: CLIENT, name: 'Ana' });
+  await register(op, { phone: '573003334444', name: 'Beto' });
+  await op.command(opMsg({ text: '/take ana' }));
+  await postNote(op, { name: 'beto', text: 'pendiente', tag: 'MENSAJE', priority: 'normal' });
+  (sendText as jest.Mock).mockClear();
+  (env.fetchMock as jest.Mock).mockClear();
+
+  await op.command(opMsg({ text: '/close ana' }));
+
+  expect(rows.map((r) => r.name)).toEqual(['beto']);
+  const actions = await Promise.all(
+    env.fetchMock.mock.calls.map(async (call) => ((await (call[0] as Request).json()) as { action: string }).action)
+  );
+  expect(actions).toContain('releaseTake');
+  const bodies = toOperator();
+  expect(bodies[0]).toBe('Cerrada [ana].');
+  expect(bodies.slice(1).join('\n')).toContain('[beto] MENSAJE · normal\npendiente');
+});
+
+test('/close on another conversation keeps the open passthrough', async () => {
+  const { ctx, rows } = makeCtx();
+  const env = makeEnv();
+  const op = new Operator(ctx as never, env as never);
+  await register(op, { phone: CLIENT, name: 'Ana' });
+  await register(op, { phone: '573003334444', name: 'Beto' });
+  await op.command(opMsg({ text: '/take ana' }));
+  (sendText as jest.Mock).mockClear();
+  (env.fetchMock as jest.Mock).mockClear();
+
+  await op.command(opMsg({ text: '/close beto' }));
+
+  expect(rows.map((r) => r.name)).toEqual(['ana']);
+  expect(toOperator()).toEqual(['Cerrada [beto].']);
+  const actions = await Promise.all(
+    env.fetchMock.mock.calls.map(async (call) => ((await (call[0] as Request).json()) as { action: string }).action)
+  );
+  expect(actions).not.toContain('releaseTake');
+  // The passthrough is still open: another take names it.
+  (sendText as jest.Mock).mockClear();
+  await op.command(opMsg({ text: '/take ana' }));
+  expect(toOperator()).toEqual(['Ya está abierto [ana]. Usa /release.']);
+});
+
+test('the alarm deletes handoff rows older than seven days but keeps holds', async () => {
+  const { ctx, rows } = makeCtx();
+  const op = new Operator(ctx as never, makeEnv() as never);
+  await register(op, { phone: CLIENT, name: 'Ana' });
+  await register(op, { phone: '573003334444', name: 'Beto', kind: 'hold' });
+  rows.find((r) => r.name === 'ana')!.updated_at = T0 - 8 * 24 * 60 * 60 * 1000;
+  rows.find((r) => r.name === 'beto')!.updated_at = T0 - 8 * 24 * 60 * 60 * 1000;
+  (sendText as jest.Mock).mockClear();
+
+  await op.alarm();
+
+  expect(rows.map((r) => r.name)).toEqual(['beto']);
+});
+
+test('/recap hides stale handoffs but lists active holds', async () => {
+  const { ctx, rows } = makeCtx();
+  const env = makeEnv();
+  const op = new Operator(ctx as never, env as never);
+  await register(op, { phone: CLIENT, name: 'Ana' });
+  await register(op, { phone: '573003334444', name: 'Beto', kind: 'hold' });
+  rows.find((r) => r.name === 'ana')!.updated_at = T0 - 8 * 24 * 60 * 60 * 1000;
+  (sendText as jest.Mock).mockClear();
+
+  await op.command(opMsg({ text: '/recap' }));
+
+  const body = toOperator()[0];
+  expect(body).toContain('[beto]');
+  expect(body).not.toContain('[ana]');
+});
+
+test('a note refreshes updated_at so an active handoff survives the alarm', async () => {
+  const { ctx, rows } = makeCtx();
+  const op = new Operator(ctx as never, makeEnv() as never);
+  await register(op, { name: 'Ana' });
+  rows[0].updated_at = T0 - 8 * 24 * 60 * 60 * 1000;
+  jest.spyOn(Date, 'now').mockReturnValue(T0);
+  await postNote(op, { name: 'ana', text: 'sigue activa', tag: 'MENSAJE', priority: 'normal' });
+  expect(rows[0].updated_at).toBe(T0);
+
+  await op.alarm();
+
+  expect(rows).toHaveLength(1);
+});
+
+test('/recap reports no open conversations when every row is a stale handoff', async () => {
+  const { ctx, rows } = makeCtx();
+  const op = new Operator(ctx as never, makeEnv() as never);
+  await register(op, { name: 'Ana' });
+  rows[0].updated_at = T0 - 8 * 24 * 60 * 60 * 1000;
+  (sendText as jest.Mock).mockClear();
+
+  await op.command(opMsg({ text: '/recap' }));
+
+  expect(toOperator()).toEqual(['Sin conversaciones abiertas.']);
+});
+
+test('/release restores the seven-day handoff expiry alarm', async () => {
+  const { ctx, storage } = makeCtx();
+  const op = new Operator(ctx as never, makeEnv() as never);
+  await register(op, { name: 'Ana' });
+  const ttl = 7 * 24 * 60 * 60 * 1000;
+  expect(storage.setAlarm).toHaveBeenLastCalledWith(T0 + ttl);
+
+  await op.command(opMsg({ text: '/take ana' }));
+  (storage.setAlarm as jest.Mock).mockClear();
+  (storage.deleteAlarm as jest.Mock).mockClear();
+
+  await op.command(opMsg({ text: '/release' }));
+
+  expect(storage.deleteAlarm).not.toHaveBeenCalled();
+  expect(storage.setAlarm).toHaveBeenLastCalledWith(T0 + ttl);
 });

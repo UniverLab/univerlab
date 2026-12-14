@@ -393,6 +393,37 @@ test('the retention alarm erases everything the object stores', async () => {
   expect(storage.deleteAlarm).toHaveBeenCalledTimes(1);
 });
 
+test('the retention wipe deregisters the conversation before erasing storage', async () => {
+  const { ctx, storage } = makeCtx();
+  const order: string[] = [];
+  const seenBodies: Array<{ action?: string; phone?: string }> = [];
+  const registryFetch = jest.fn(async (req: Request) => {
+    const body = (await req.json()) as { action?: string; phone?: string };
+    seenBodies.push(body);
+    if (body.action === 'release') order.push('release');
+    return new Response(JSON.stringify({ name: '' }), { status: 200 });
+  });
+  const regEnv = {
+    ...env,
+    REGISTRY: { idFromName: (name: string) => name, get: jest.fn(() => ({ fetch: registryFetch })) },
+  };
+  const c = new Conversation(ctx as never, regEnv as never);
+  (answer as jest.Mock).mockResolvedValue({ reply: 'Hola', booking: false, handoff: false });
+
+  await c.receive(inbound({ id: 'wamid.90' }));
+  const deleteAll = storage.deleteAll as jest.Mock;
+  const orig = deleteAll.getMockImplementation();
+  deleteAll.mockImplementation(async () => {
+    order.push('deleteAll');
+    await orig!();
+  });
+  jest.spyOn(Date, 'now').mockReturnValue(retentionDeadline(AT * 1000));
+  await c.alarm();
+
+  expect(order).toEqual(['release', 'deleteAll']);
+  expect(seenBodies).toContainEqual({ action: 'release', phone: CLIENT });
+});
+
 test('an incoming message schedules deletion six months after it', async () => {
   const { ctx, storage, inserts } = makeCtx();
   const c = new Conversation(ctx as never, env as never);

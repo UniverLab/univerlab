@@ -547,6 +547,12 @@ export class Conversation extends DurableObject<Env> {
     }
   }
 
+  /** Drop the registry ghost before the retention wipe clears all state. */
+  private async deregisterBeforeWipe(): Promise<void> {
+    const phone = this.state('phone') || this.deliveryPhone();
+    if (phone) await this.deregister(phone);
+  }
+
   /** Operator control entry over HTTP (the Operator DO POSTs JSON here). */
   async fetch(req: Request): Promise<Response> {
     this.ensureSchema();
@@ -1022,6 +1028,7 @@ export class Conversation extends DurableObject<Env> {
       return;
     }
     if (ret > 0 && now >= ret) {
+      await this.deregisterBeforeWipe();
       await this.ctx.storage.deleteAll();
       await this.ctx.storage.deleteAlarm();
       return;
@@ -1670,6 +1677,7 @@ export class Conversation extends DurableObject<Env> {
     );
     const retention = alarmAt(m.timestamp);
     this.state('retention', String(retention));
+    if (m.from !== this.env.OPERATOR_PHONE.replace(/\D/g, '')) this.state('phone', m.from);
     await markRead(this.env, m.id);
     const operator = this.env.OPERATOR_PHONE.replace(/\D/g, '');
     if (firstContact && m.from !== operator) {
@@ -1890,6 +1898,7 @@ export class Conversation extends DurableObject<Env> {
       /* a corrupt taken flag never re-arms */
     }
     if (deadlines.length === 0) {
+      await this.deregisterBeforeWipe();
       await this.ctx.storage.deleteAll();
       await this.ctx.storage.deleteAlarm();
       return;

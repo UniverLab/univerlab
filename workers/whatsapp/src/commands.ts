@@ -1,7 +1,7 @@
 /** The operator's command language: English slash commands, one live
  *  conversation at a time. Anything else gets the help text. */
 
-export type Cmd = 'help' | 'recap' | 'response' | 'take' | 'release' | 'confirm' | 'reject' | 'cancel' | 'delivery' | 'afk' | 'active' | 'cupos';
+export type Cmd = 'help' | 'recap' | 'response' | 'take' | 'release' | 'close' | 'confirm' | 'reject' | 'cancel' | 'delivery' | 'afk' | 'active' | 'cupos';
 
 export interface Parsed {
   cmd: Cmd;
@@ -15,6 +15,7 @@ export const HELP =
   '/response <nombre> <texto> — envía ese texto al cliente una vez\n' +
   '/take <nombre> — abres el directo con ese cliente\n' +
   '/release — cierras el directo y el agente retoma\n' +
+  '/close <nombre> — cierra una conversación en /recap\n' +
   '/confirm <nombre> — confirma su consulta en espera\n' +
   '/reject <nombre> — sin confirmar todavía: el apartado sigue en pie\n' +
   '/cancel <nombre> — cancela su cita\n' +
@@ -41,6 +42,7 @@ const NAMES: Record<string, Cmd> = {
   response: 'response',
   take: 'take',
   release: 'release',
+  close: 'close',
   confirm: 'confirm',
   reject: 'reject',
   cancel: 'cancel',

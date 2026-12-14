@@ -11,7 +11,7 @@ import { nameBase, formatNote } from './registry';
 import { FOUNDING_TOTAL, writeFoundingLeft } from '../../../src/lib/founding-spots.ts';
 import { modelConfig, runModel } from './brain';
 import { chainRunner } from './provider';
-import { recapPrompt, recapData, parseRecap } from './recap';
+import { recapPrompt, recapData, parseRecap, HANDOFF_TTL_MS, isStaleHandoff } from './recap';
 import { calendarCall } from './reservations';
 import { contactKey } from './limits';
 import { minutesFor } from './booking';
@@ -43,6 +43,7 @@ interface RegistryRow {
   start: string | null;
   event_id: string | null;
   created_at: number;
+  updated_at: number | null;
   tag: string | null;
   priority: string | null;
 }
@@ -93,10 +94,16 @@ export class Operator extends DurableObject<Env> {
         start TEXT,
         event_id TEXT,
         created_at INTEGER NOT NULL,
+        updated_at INTEGER,
         tag TEXT,
         priority TEXT
       )
     `);
+    try {
+      this.ctx.storage.sql.exec('ALTER TABLE conversations ADD COLUMN updated_at INTEGER');
+    } catch {
+      /* the column already exists */
+    }
     this.ctx.storage.sql.exec(`DROP TABLE IF EXISTS registry`);
     this.ctx.storage.sql.exec(`
       CREATE TABLE IF NOT EXISTS guard (
@@ -232,12 +239,14 @@ export class Operator extends DurableObject<Env> {
     const { action } = body as { action?: unknown };
     if (action === 'register') {
       const name = this.upsert(body as Record<string, unknown>);
+      await this.armWake(Date.now());
       return Response.json({ name });
     }
     if (action === 'release') {
       const phone = (body as { phone?: unknown }).phone;
       if (typeof phone === 'string' && phone) {
         this.ctx.storage.sql.exec('DELETE FROM conversations WHERE phone = ?', phone);
+        await this.armWake(Date.now());
       }
       return Response.json({ ok: true });
     }
@@ -350,12 +359,13 @@ export class Operator extends DurableObject<Env> {
       .toArray() as Array<{ name: string }>;
     if (existing.length > 0) {
       this.ctx.storage.sql.exec(
-        'UPDATE conversations SET lang = ?, kind = ?, service = ?, start = ?, event_id = ? WHERE phone = ?',
+        'UPDATE conversations SET lang = ?, kind = ?, service = ?, start = ?, event_id = ?, updated_at = ? WHERE phone = ?',
         str('lang') || 'es',
         str('kind') || 'handoff',
         str('service'),
         typeof body['start'] === 'string' ? (body['start'] as string) : null,
         typeof body['eventId'] === 'string' ? (body['eventId'] as string) : null,
+        Date.now(),
         phone
       );
       return existing[0].name;
@@ -374,9 +384,10 @@ export class Operator extends DurableObject<Env> {
       candidate = base.slice(0, 16 - suffix.length).replace(/-+$/, '') + suffix;
       i += 1;
     }
+    const now = Date.now();
     this.ctx.storage.sql.exec(
-      'INSERT INTO conversations (phone, name, lang, kind, service, start, event_id, created_at, tag, priority) ' +
-        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO conversations (phone, name, lang, kind, service, start, event_id, created_at, updated_at, tag, priority) ' +
+        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       phone,
       candidate,
       str('lang') || 'es',
@@ -384,7 +395,8 @@ export class Operator extends DurableObject<Env> {
       str('service'),
       typeof body['start'] === 'string' ? (body['start'] as string) : null,
       typeof body['eventId'] === 'string' ? (body['eventId'] as string) : null,
-      Date.now(),
+      now,
+      now,
       null,
       null
     );
@@ -393,14 +405,14 @@ export class Operator extends DurableObject<Env> {
 
   private lookup(name: string): RegistryRow | null {
     const rows = this.ctx.storage.sql
-      .exec('SELECT name, phone, lang, kind, service, start, event_id, created_at, tag, priority FROM conversations WHERE name = ? LIMIT 1', name)
+      .exec('SELECT name, phone, lang, kind, service, start, event_id, created_at, updated_at, tag, priority FROM conversations WHERE name = ? LIMIT 1', name)
       .toArray() as unknown as RegistryRow[];
     return rows.length > 0 ? rows[0] : null;
   }
 
   private lookupByPhone(phone: string): RegistryRow | null {
     const rows = this.ctx.storage.sql
-      .exec('SELECT name, phone, lang, kind, service, start, event_id, created_at, tag, priority FROM conversations WHERE phone = ? LIMIT 1', phone)
+      .exec('SELECT name, phone, lang, kind, service, start, event_id, created_at, updated_at, tag, priority FROM conversations WHERE phone = ? LIMIT 1', phone)
       .toArray() as unknown as RegistryRow[];
     return rows.length > 0 ? rows[0] : null;
   }
@@ -412,7 +424,7 @@ export class Operator extends DurableObject<Env> {
     const priority = asPriority(body['priority']);
     if (!name || !text) return;
     if (this.lookup(name)) {
-      this.ctx.storage.sql.exec('UPDATE conversations SET tag = ?, priority = ? WHERE name = ?', tag, priority, name);
+      this.ctx.storage.sql.exec('UPDATE conversations SET tag = ?, priority = ?, updated_at = ? WHERE name = ?', tag, priority, Date.now(), name);
     }
     await this.deliver({ name, text, tag, priority });
   }
@@ -487,7 +499,7 @@ export class Operator extends DurableObject<Env> {
     }
   }
 
-  /** Next wake-up: the pass idle close, a proposal expiry, or 07:00 when quiet alone holds notes. */
+  /** Next wake-up: the pass idle close, a proposal expiry, the oldest handoff expiry, or 07:00 when quiet alone holds notes. */
   private async armWake(now: number): Promise<void> {
     const cfg = guardConfig(this.env);
     const times: number[] = [];
@@ -495,6 +507,15 @@ export class Operator extends DurableObject<Env> {
     if (pass) times.push(pass.at + cfg.passthroughIdleMs);
     const pending = this.getProposal();
     if (pending) times.push(pending.expiresAt);
+    try {
+      const oldest = this.ctx.storage.sql
+        .exec("SELECT MIN(COALESCE(updated_at, created_at)) AS oldest FROM conversations WHERE kind = 'handoff'")
+        .toArray() as Array<{ oldest: number | null }>;
+      const o = oldest.length > 0 ? oldest[0].oldest : null;
+      if (typeof o === 'number' && Number.isFinite(o)) times.push(o + HANDOFF_TTL_MS);
+    } catch {
+      /* without a handoff row there is nothing to expire */
+    }
     if (!this.isAway() && this.getQueue().length > 0 && isQuietHour(now, cfg)) {
       times.push(nextQuietEnd(now, cfg));
     }
@@ -557,14 +578,7 @@ export class Operator extends DurableObject<Env> {
     const idle = guardConfig(this.env).passthroughIdleMs;
     if (!(now >= pass.at + idle)) return;
     this.setPass(null);
-    try {
-      await this.ctx.storage.deleteAlarm();
-    } catch {
-      /* an alarm that is not there needs no clearing */
-    }
-    // A pending operator proposal keeps its own expiry wake: the delete
-    // above must not cancel it.
-    if (this.getProposal()) await this.armWake(now);
+    await this.armWake(now);
     if (tellConversation) {
       await this.control(pass.phone, { action: 'releaseTake' });
     }
@@ -623,6 +637,10 @@ export class Operator extends DurableObject<Env> {
     const now = Date.now();
     await this.expirePass(now);
     await this.expireProposal(now);
+    this.ctx.storage.sql.exec(
+      "DELETE FROM conversations WHERE kind = 'handoff' AND COALESCE(updated_at, created_at) <= ?",
+      now - HANDOFF_TTL_MS
+    );
     const pass = this.getPass();
     if (pass) {
       const idle = guardConfig(this.env).passthroughIdleMs;
@@ -639,12 +657,12 @@ export class Operator extends DurableObject<Env> {
     // Away wins over the morning: only /active releases those notes. A
     // pending proposal still keeps its own wake so it expires on time.
     if (this.isAway()) {
-      if (this.getProposal()) await this.armWake(now);
+      await this.armWake(now);
       return;
     }
     if (!isQuietHour(now, guardConfig(this.env))) {
       await this.flushSummary();
-      if (this.getProposal()) await this.armWake(now);
+      await this.armWake(now);
       return;
     }
     await this.armWake(now);
@@ -774,15 +792,24 @@ export class Operator extends DurableObject<Env> {
         // No silent half-open passthrough: without the conversation side the
         // agent would keep answering while the operator thinks it is taken.
         this.setPass(null);
-        try {
-          await this.ctx.storage.deleteAlarm();
-        } catch {
-          /* an alarm that is not there needs no clearing */
-        }
+        await this.armWake(Date.now());
         await sendText(this.env, m.from, 'No pude abrir [' + row.name + ']. Intenta de nuevo en un momento.');
         return;
       }
       await sendText(this.env, m.from, 'Abierto [' + row.name + ']: lo que escribas (que no sea un comando) va al cliente.');
+      return;
+    }
+    if (parsed.cmd === 'close') {
+      const pass = this.getPass();
+      const wasTaken = pass !== null && pass.phone === row.phone;
+      if (wasTaken) {
+        this.setPass(null);
+        await this.control(row.phone, { action: 'releaseTake' });
+      }
+      this.ctx.storage.sql.exec('DELETE FROM conversations WHERE name = ?', row.name);
+      await this.armWake(Date.now());
+      await sendText(this.env, m.from, 'Cerrada [' + row.name + '].');
+      if (wasTaken) await this.flush();
       return;
     }
     if (parsed.cmd === 'delivery') {
@@ -1075,14 +1102,7 @@ export class Operator extends DurableObject<Env> {
       return;
     }
     this.setPass(null);
-    try {
-      await this.ctx.storage.deleteAlarm();
-    } catch {
-      /* an alarm that is not there needs no clearing */
-    }
-    // A pending operator proposal keeps its own expiry wake: the delete
-    // above must not cancel it. With nothing scheduled this clears again.
-    if (this.getProposal()) await this.armWake(Date.now());
+    await this.armWake(Date.now());
     await sendText(this.env, operator, 'Liberado [' + pass.name + ']: el agente retoma.');
     await this.flush();
   }
@@ -1092,12 +1112,13 @@ export class Operator extends DurableObject<Env> {
     const prefix = fallback > 0 ? 'Fallback Meta hoy: ' + fallback + '\n' : '';
     const rows = this.ctx.storage.sql
       .exec(
-        'SELECT name, phone, lang, kind, service, start, event_id, created_at, tag, priority FROM conversations ORDER BY created_at ASC, rowid ASC'
+        'SELECT name, phone, lang, kind, service, start, event_id, created_at, updated_at, tag, priority FROM conversations ORDER BY created_at ASC, rowid ASC'
       )
       .toArray() as unknown as RegistryRow[];
-    if (rows.length === 0) return prefix + 'Sin conversaciones abiertas.';
+    const open = rows.filter((r) => !isStaleHandoff(r.kind, r.updated_at ?? r.created_at, now));
+    if (open.length === 0) return prefix + 'Sin conversaciones abiertas.';
     const enriched = await Promise.all(
-      rows.map(async (r) => {
+      open.map(async (r) => {
         const data = await this.controlData<{ lastAt?: unknown; phase?: unknown }>(r.phone, { action: 'summary' });
         const lastAt = typeof data?.lastAt === 'number' && Number.isFinite(data.lastAt) ? data.lastAt : null;
         const phase = typeof data?.phase === 'string' && data.phase ? data.phase : null;
