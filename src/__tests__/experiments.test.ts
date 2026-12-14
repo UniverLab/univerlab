@@ -2,7 +2,7 @@
  * Tests for experiments.ts - the core experiment registry
  * Using Given-When-Then (GWT) pattern for clear test documentation
  */
-import { readFileSync } from 'fs';
+import { existsSync, readFileSync } from 'fs';
 import { join } from 'path';
 import { experiments, byId, Status, licenseUrl } from '../lib/experiments';
 
@@ -183,6 +183,97 @@ describe('experiments.ts', () => {
         );
       }
     });
+  });
+
+  describe('product hero (canopy, letria, demostage)', () => {
+    const layout = readFileSync(join(__dirname, '..', 'layouts', 'ExperimentLayout.astro'), 'utf8');
+
+    it('declares the productHero gate and hoists the demo into the hero', () => {
+      expect(layout).toContain('productHero?: boolean');
+      expect(layout).toContain('const heroDemo = productHero && exp.demo && !hideDemo && !hasHeroVisual;');
+      // The Fig. 1 figure renders inside the hero, right after the install bar …
+      const heroIdx = layout.indexOf('<section class="wrap hero"');
+      const demoIdx = layout.indexOf('{heroDemo && exp.demo && (');
+      const labPlateIdx = layout.indexOf('<LabPlate id={id} />');
+      expect(heroIdx).toBeGreaterThan(-1);
+      expect(demoIdx).toBeGreaterThan(heroIdx);
+      expect(labPlateIdx).toBeGreaterThan(demoIdx);
+      // … while the lab strip, the ASCII motif and the plate fall below the hero.
+      expect(layout).toContain('{!productHero && (');
+      expect(layout).toContain('{productHero && (');
+    });
+
+    it('the three product pages opt into the product hero and header', () => {
+      for (const id of ['Canopy', 'Letria', 'DemoStage']) {
+        const view = readFileSync(join(__dirname, '..', 'views', 'experiments', `${id}.astro`), 'utf8');
+        expect(view).toContain('productHero');
+        expect(view).toContain('productHeader');
+        expect(view).toContain('repoUrl={exp.github}');
+      }
+    });
+
+    it('canopy keeps the morph as its hero visual and adds no second figure', () => {
+      const view = readFileSync(join(__dirname, '..', 'views', 'experiments', 'Canopy.astro'), 'utf8');
+      expect(view).toContain('slot="hero-visual"');
+      expect(view).toContain('<GraphMorph');
+    });
+  });
+
+  describe('product hero order in the built pages', () => {
+    const root = join(__dirname, '..', '..');
+    function built(page: string): string {
+      const file = join(root, 'dist', page);
+      if (!existsSync(file)) {
+        throw new Error(`dist/${page} not found — run \`npm run build\` before \`npm test\`.`);
+      }
+      return readFileSync(file, 'utf8');
+    }
+    const pages = [
+      'canopy/index.html',
+      'es/canopy/index.html',
+      'letria/index.html',
+      'es/letria/index.html',
+      'demostage/index.html',
+      'es/demostage/index.html',
+    ] as const;
+
+    it.each(pages)('(%s) the install bar precedes the lab strip, which precedes the plate and genesis', (page) => {
+      // Markup-anchored: the bare words also occur in the bundled CSS.
+      const html = built(page);
+      const install = html.indexOf('id="install"');
+      const strip = html.indexOf('class="lab-strip');
+      const plate = html.indexOf('class="lab-plate');
+      const genesis = html.indexOf('class="genesis-row');
+      expect(install).toBeGreaterThan(-1);
+      expect(strip).toBeGreaterThan(install);
+      expect(plate).toBeGreaterThan(strip);
+      expect(genesis).toBeGreaterThan(plate);
+    });
+
+    it.each(['letria/index.html', 'es/letria/index.html', 'demostage/index.html', 'es/demostage/index.html'] as const)(
+      '(%s) Fig. 1 precedes the plate and genesis',
+      (page) => {
+        const html = built(page);
+        const fig = html.indexOf('Fig. 1');
+        expect(fig).toBeGreaterThan(-1);
+        expect(fig).toBeLessThan(html.indexOf('class="lab-plate'));
+        expect(fig).toBeLessThan(html.indexOf('class="genesis-row'));
+      },
+    );
+
+    it.each(['canopy/index.html', 'es/canopy/index.html'] as const)(
+      '(%s) the morph precedes the plate with no second figure in the hero',
+      (page) => {
+        const html = built(page);
+        const heroStart = html.indexOf('wrap hero');
+        const plate = html.indexOf('class="lab-plate');
+        expect(heroStart).toBeGreaterThan(-1);
+        expect(plate).toBeGreaterThan(heroStart);
+        const hero = html.slice(heroStart, plate);
+        expect(hero).toContain('morph-stage');
+        expect(hero).not.toContain('demo-col');
+      },
+    );
   });
 
   describe('citation', () => {

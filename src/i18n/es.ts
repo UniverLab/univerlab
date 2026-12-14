@@ -35,6 +35,8 @@ export const es: Dict = {
     skyToDay: 'Cambiar al tema de día',
     switchTo: 'Cambiar a',
     langLabel: { en: 'English', es: 'Español' },
+    // Landings de producto: el único enlace del encabezado al repo.
+    repoLink: 'GitHub ↗',
     // El buzón al final de la regla del encabezado y las cartas que reparte.
     mailbox: {
       open: 'Buzón: {n} cartas nuevas',

@@ -37,6 +37,8 @@ export const en = {
     // The page-turn language switch: the corner shows the other language.
     switchTo: 'Switch to',
     langLabel: { en: 'English', es: 'Español' },
+    // Product landings: the header's single nav link to the tool's repo.
+    repoLink: 'GitHub ↗',
     // The mailbox at the end of the header rule and the letters it delivers.
     mailbox: {
       open: 'Mailbox: {n} new letters',

@@ -1,6 +1,5 @@
 ---
 import ExperimentLayout from '../../layouts/ExperimentLayout.astro';
-import DemoFigure from '../../components/DemoFigure.astro';
 import { byId } from '../../lib/experiments';
 import { getLang, useTranslations } from '../../i18n';
 const lang = getLang(Astro.url);
@@ -8,7 +7,7 @@ const t = useTranslations(lang);
 const e = t.experiments['demostage'];
 const exp = byId('demostage');
 ---
-<ExperimentLayout id="demostage" hideDemo>
+<ExperimentLayout id="demostage" productHero productHeader repoUrl={exp.github} demoCaption={e.demos.first}>
   <p slot="hero-mark" class="ascii-motif mono" aria-hidden="true">{exp.motif}</p>
 
   <!-- Below the hero (before genesis) is the stage area. -->
@@ -18,13 +17,12 @@ const exp = byId('demostage');
     </div>
   </Fragment>
 
-  <!-- The confident light section: the genuine capture, then the same take
-       as DemoStage's own svg export — real output, not a prop — with the koan
-       as a signature line at its foot. -->
+  <!-- The confident light section: the same take as DemoStage's own svg
+       export — real output, not a prop — with the koan as a signature line
+       at its foot. (Fig. 1, the genuine capture, now opens the hero above.) -->
   <section class="band-light">
     <div class="wrap slots-wrap">
       <div class="slots single">
-        <DemoFigure src="/demos/demostage.mp4" essence={exp.essenceHex} label="Fig. 1" caption={e.demos.first} />
         <figure class="svg-fig">
           <img src="/demos/demostage.svg" width="1200" height="720" loading="lazy" decoding="async" alt={e.demos.svgAlt} />
           <figcaption><span class="svg-label">Fig. 2</span> {e.demos.svg}</figcaption>

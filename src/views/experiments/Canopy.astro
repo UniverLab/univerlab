@@ -140,7 +140,7 @@ const morphColors: Record<string, string> = {
   muse: '#e7b04b',
 };
 ---
-<ExperimentLayout id="canopy" hideGithub>
+<ExperimentLayout id="canopy" hideGithub productHero productHeader repoUrl={exp.github}>
   <SiteNav slot="site-nav" current="canopy" />
   <Fragment slot="cta-first">
     <a class="btn btn-primary" href="#install">{t.common.install}</a>

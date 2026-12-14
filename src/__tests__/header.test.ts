@@ -298,7 +298,7 @@ describe('celestial button is circadian-only', () => {
   it('declares a circadian prop defaulting to true and gates the button on it', () => {
     expect(src).toMatch(/interface Props \{[^}]*circadian\?: boolean/);
     expect(src).toMatch(/interface Props \{[^}]*langCorner\?: boolean/);
-    expect(src).toMatch(/const \{ circadian = true, langCorner = true \} = Astro\.props;/);
+    expect(src).toMatch(/const \{ circadian = true, langCorner = true, productHeader = false, repoUrl \} = Astro\.props;/);
     // The gate wraps ONLY the button: ruler, guard, then the mailbox outside it.
     expect(src).toMatch(/\{circadian && \(\s*<button class="celestial-btn"/);
     const rulerIdx = src.indexOf('<span class="sky-ruler"');
@@ -320,7 +320,7 @@ describe('celestial button is circadian-only', () => {
   });
 
   it('forwards BaseLayout’s own circadian value to the header', () => {
-    expect(BASE).toMatch(/<Header circadian=\{circadian\} langCorner=\{langCorner\} \/>/);
+    expect(BASE).toMatch(/<Header circadian=\{circadian\} langCorner=\{langCorner\} productHeader=\{productHeader\} repoUrl=\{repoUrl\} \/>/);
   });
 
   it('keeps the disc on quorum: ExperimentLayout forwards the registry flag', () => {
@@ -334,6 +334,46 @@ describe('celestial button is circadian-only', () => {
     const quorumLine = registry.match(/\{ id: 'quorum'[^}]*\}/);
     expect(quorumLine).not.toBeNull();
     expect(quorumLine![0]).toMatch(/circadian: true/);
+  });
+});
+
+describe('Header product mode', () => {
+  it('declares productHeader and repoUrl props defaulting to the full nav', () => {
+    expect(src).toMatch(/productHeader\?: boolean/);
+    expect(src).toMatch(/repoUrl\?: string/);
+    expect(src).toMatch(/const \{ circadian = true, langCorner = true, productHeader = false, repoUrl \} = Astro\.props;/);
+  });
+
+  it('renders only the repo link instead of the burger and the lab nav in product mode', () => {
+    const prodIdx = src.indexOf('{productHeader ? (');
+    expect(prodIdx).toBeGreaterThan(-1);
+    // The product branch carries the single repo link, named from the dictionary.
+    const elseIdx = src.indexOf(') : (', prodIdx);
+    expect(elseIdx).toBeGreaterThan(prodIdx);
+    const branch = src.slice(prodIdx, elseIdx);
+    expect(branch).toContain('repoUrl && <a class="repo-link label"');
+    expect(branch).toContain('{t.header.repoLink}');
+    expect(branch).not.toContain('site-nav');
+    expect(branch).not.toContain('burger');
+    // The lab-wide nav array stays for every other page, in the else branch.
+    expect(src.indexOf('class="burger"', elseIdx)).toBeGreaterThan(elseIdx);
+    expect(src.indexOf('<nav id="site-nav">', elseIdx)).toBeGreaterThan(elseIdx);
+    expect(src).toContain('t.nav.manifesto');
+  });
+
+  it('names the repo link in both languages', () => {
+    expect(en.header.repoLink).toBe('GitHub ↗');
+    expect(es.header.repoLink).toBe('GitHub ↗');
+  });
+
+  it('keeps the language corner outside the product gate', () => {
+    // The corner is its own langCorner gate, rendered in both modes.
+    expect(src).toContain('id="lang-corner"');
+    const prodIdx = src.indexOf('{productHeader ? (');
+    const cornerIdx = src.indexOf('id="lang-corner"');
+    expect(cornerIdx).toBeGreaterThan(-1);
+    expect(src.indexOf('{langCorner && (')).toBeGreaterThan(-1);
+    expect(prodIdx).toBeLessThan(cornerIdx);
   });
 });
 
