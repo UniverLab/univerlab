@@ -226,7 +226,7 @@ describe('resolvePromo', () => {
     expect(points).toEqual([]);
   });
 
-  it('degrades to full without writing a funnel point when the registry is missing', async () => {
+  it('asks to retry, never full, without writing a funnel point when the registry is missing', async () => {
     const points: Array<{ indexes: string[]; blobs: string[]; doubles: number[] }> = [];
     const env = {
       WA_FUNNEL: {
@@ -242,7 +242,7 @@ describe('resolvePromo', () => {
       now: MID_WINDOW,
       origin: 'direct',
     });
-    expect(res).toMatchObject({ outcome: 'full', text: PROMO_TEXT.es.full });
+    expect(res).toMatchObject({ outcome: 'retry', text: PROMO_TEXT.es.retry });
     expect(points).toEqual([]);
   });
 });

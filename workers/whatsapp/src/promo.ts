@@ -34,6 +34,7 @@ export interface PromoTexts {
   won: (slot: number) => string;
   already: string;
   full: string;
+  retry: string;
   early: string;
   ended: string;
 }
@@ -48,6 +49,7 @@ export const PROMO_TEXT: Record<Lang, PromoTexts> = {
     already:
       'Ya tienes apartada tu auditoría gratuita de la Novena, no necesitas enviar el código otra vez. Seguimos con tu proceso.',
     full: 'Las 3 auditorías gratuitas de la Novena ya se asignaron. Si quieres, puedes agendar una auditoría regular y la vemos con el mismo cuidado.',
+    retry: 'No pude apartar tu cupo en este momento. Envía el código NOVENA24 otra vez en un minuto, por favor.',
     early:
       'El código NOVENA24 se abre el 24 de diciembre. Envíalo desde ese día: las 3 auditorías gratuitas son para las primeras 3 personas.',
     ended:
@@ -61,6 +63,7 @@ export const PROMO_TEXT: Record<Lang, PromoTexts> = {
     already:
       'You already have your free Novena audit set aside, no need to send the code again. Let us carry on with your process.',
     full: 'The 3 free Novena audits are already taken. If you like, you can still book a regular audit and we will give it the same care.',
+    retry: 'I could not save your slot right now. Please send the code NOVENA24 again in a minute.',
     early:
       'The code NOVENA24 opens on 24 December. Send it from that day: the 3 free audits go to the first 3 people.',
     ended:
@@ -93,7 +96,7 @@ export function claimSlot(sql: PromoSql, phone: string, now: number): ClaimResul
   return { slot, already: false };
 }
 
-export type PromoOutcome = 'won' | 'already' | 'full' | 'early' | 'ended';
+export type PromoOutcome = 'won' | 'already' | 'full' | 'retry' | 'early' | 'ended';
 
 export interface PromoResolution {
   outcome: PromoOutcome;
@@ -142,8 +145,9 @@ export interface PromoArgs {
  * touch the registry. A granted slot registers the client (a stable short
  * name for the handoff list) and posts one operator note with the slot
  * number, like every other operator notice. A claim the registry cannot
- * serve answers as full: the caller still offers the regular audit, and no
- * aggregate point is written for a degraded answer.
+ * serve asks the client to send the code again in a minute (never "full":
+ * a winner must not be told the slots are gone), and no aggregate point is
+ * written for a degraded answer.
  */
 export async function resolvePromo(env: Env, args: PromoArgs): Promise<PromoResolution> {
   const texts = PROMO_TEXT[args.lang];
@@ -157,7 +161,7 @@ export async function resolvePromo(env: Env, args: PromoArgs): Promise<PromoReso
     return { outcome: 'ended', text: texts.ended };
   }
   const claimed = await claimViaRegistry(env, args.phone);
-  if (claimed === null) return { outcome: 'full', text: texts.full };
+  if (claimed === null) return { outcome: 'retry', text: texts.retry };
   if ('full' in claimed) {
     recordWa(env, 'wa_promo_full', args.origin);
     return { outcome: 'full', text: texts.full };
