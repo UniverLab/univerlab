@@ -115,6 +115,8 @@ export const en = {
     docs: 'Documentation →',
     install: 'Install',
     copy: 'Copy',
+    inspectScript: 'Inspect script on GitHub',
+    emailCommand: 'Send command to my email',
     inPreparation: 'in preparation',
     docsHome: 'Documentation',
     skipToContent: 'Skip to content',

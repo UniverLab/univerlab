@@ -112,6 +112,8 @@ export const es: Dict = {
     docs: 'Documentación →',
     install: 'Instalar',
     copy: 'Copiar',
+    inspectScript: 'Inspeccionar script en GitHub',
+    emailCommand: 'Enviarme el comando por correo',
     inPreparation: 'en preparación',
     docsHome: 'Documentación',
     skipToContent: 'Saltar al contenido',

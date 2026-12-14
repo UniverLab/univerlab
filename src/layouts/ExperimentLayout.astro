@@ -102,6 +102,10 @@ const ogImage = `/og/${id}.png`;
 // own hero visual (canopy's morph), in which case that visual is the demo and
 // no second figure is added.
 const heroDemo = productHero && exp.demo && !hideDemo && !hasHeroVisual;
+// Auditable install: inspect link + mobile save-command mailto (client-side only).
+const mailtoSubject = `Install ${exp.name}`;
+const mailtoBody = `${exp.install?.unix ?? ''}\n${exp.github}`;
+const mailtoHref = `mailto:?subject=${encodeURIComponent(mailtoSubject)}&body=${encodeURIComponent(mailtoBody)}`;
 ---
 <BaseLayout title={e.title ?? `${exp.name} — UniverLab`} description={e.description ?? e.tagline} ogImage={ogImage} surface={surface} structuredData={structuredData} circadian={exp.circadian} circadianPalette={exp.circadianPalette} expId={id} fondo={exp.fondo ? id : undefined} productHeader={productHeader} repoUrl={repoUrl ?? exp.github}>
   <div class="exp" style={`--essence: ${exp.essenceHex}`}>
@@ -156,6 +160,10 @@ const heroDemo = productHero && exp.demo && !hideDemo && !hasHeroVisual;
                   <span class="copy-icon" set:html={iconSvg(copy, { size: 16 })} />
                 </button>
               </div>
+              <p class="install-links">
+                <a data-inspect href={`${exp.github}/blob/main/scripts/install.sh`} target="_blank" rel="noopener noreferrer">{t.common.inspectScript}</a>
+                <a data-email class="email-cmd" href={mailtoHref}>{t.common.emailCommand}</a>
+              </p>
             </>
           )}
           {'installNote' in e && e.installNote && (
@@ -438,6 +446,10 @@ const heroDemo = productHero && exp.demo && !hideDemo && !hasHeroVisual;
   .copy-icon { display: inline-flex; width: 16px; height: 16px; line-height: 0; }
   .copy-icon > svg, .copy-icon morph-icon { width: 16px; height: 16px; display: block; }
   .copy-icon[data-icon='check'] { color: var(--essence); }
+  .install-links { display: flex; gap: 1rem; margin: 0; font-size: 0.78rem; }
+  .install-links a { color: var(--essence); }
+  .email-cmd { display: none; }
+  @media (max-width: 768px) { .email-cmd { display: inline; } }
 
   :global(.exp .genesis .prose strong) { color: var(--ink); font-weight: 500; }
   :global(.exp .genesis .prose code) { color: var(--essence); font-size: 0.9em; }
