@@ -28,6 +28,29 @@ Secrets (set in the deploy workflow, never in code):
 - `META_API_KEY`: key for the Meta API fallback (the OpenAI-compatible
   chat completions endpoint). Without it a failing Workers AI call
   keeps today's behaviour: no fallback is attempted.
+- `RESEND_API_KEY`: key for the operator email fallback. When a notice
+  to `OPERATOR_PHONE` fails to send (a closed 24-hour window, another
+  Meta error, a thrown fetch), the same note goes out by mail through
+  Resend from `UniverLab <avisos@univerlab.org>`. Without it (or
+  without `OPERATOR_EMAIL`) no email is attempted and the note stays
+  queued exactly as today.
+- `OPERATOR_EMAIL`: the operator inbox the email fallback writes to.
+  Only used together with `RESEND_API_KEY`.
+
+Operator template (configuration, not code): when the 24-hour
+customer-service window is closed (Meta error 131047) the operator gets
+a template message as a wake-up nudge, and the note itself stays queued
+until they write back. The `production` environment's variable
+`WA_OPERATOR_ALERT_TEMPLATE` reaches the Worker as
+`OPERATOR_ALERT_TEMPLATE` (an approved Spanish utility template with no
+variables, e.g. `operator_alert`). Unset, no template is attempted and
+the note stays queued. To switch, set it and re-run the deploy
+workflow:
+
+```sh
+gh variable set WA_OPERATOR_ALERT_TEMPLATE --env production --body 'operator_alert'
+gh workflow run deploy-whatsapp.yml --ref main
+```
 
 Booking configuration (calendar id, windows, digest) lives in the
 `deploy-booking` workflow: this worker reaches the calendar over the

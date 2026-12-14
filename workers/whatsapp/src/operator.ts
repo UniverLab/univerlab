@@ -2,6 +2,7 @@ import { DurableObject } from 'cloudflare:workers';
 import type { Env } from './env';
 import { clientRef } from './address';
 import { sendText, sendTextDetailed, sendTemplate, markRead, type Inbound } from './meta';
+import { sendOperatorEmail } from './operator-mail';
 import { bogotaDateKey, formatSlot } from './schedule';
 import { guardConfig, bogotaHourKey, OPERATOR_DAILY, operatorQueue, guardFallbackTake, type GuardConfig } from './guard';
 import { isQuietHour, nextQuietEnd, formatHeldSummary } from './quiet';
@@ -247,6 +248,29 @@ export class Operator extends DurableObject<Env> {
       await sendTemplate(this.env, operator, template);
     } catch {
       /* the note stays queued regardless */
+    }
+  }
+
+  /** One failed-send path for every operator-bound WhatsApp notice: the
+   *  text send, the 131047 template wake-up, then the same note by email.
+   *  Every failure keeps the note queued exactly as today. True on a
+   *  delivered WhatsApp send, false on any failure (email or not). */
+  private async sendWithFallback(
+    operator: string,
+    body: string,
+    meta: { name: string; tag: string; text: string },
+    opts: { tryTemplate?: boolean } = {}
+  ): Promise<boolean> {
+    try {
+      const res = await sendTextDetailed(this.env, operator, body);
+      if (res.ok) return true;
+      if (opts.tryTemplate !== false) await this.templateFallback(operator, res.errorCode);
+      await sendOperatorEmail(this.env, { name: meta.name, tag: meta.tag, text: body });
+      return false;
+    } catch {
+      if (opts.tryTemplate !== false) await this.templateFallback(operator, undefined);
+      await sendOperatorEmail(this.env, { name: meta.name, tag: meta.tag, text: body });
+      return false;
     }
   }
 
@@ -503,38 +527,15 @@ export class Operator extends DurableObject<Env> {
     if (note.priority === 'high') {
       // High-priority notes are never dropped by the operator-notice limits.
       // A failed send keeps the note: it goes out on the next contact.
-      try {
-        const res = await sendTextDetailed(this.env, operator, body);
-        if (!res.ok) {
-          await this.templateFallback(operator, res.errorCode);
-          this.enqueueRetained(note);
-        }
-      } catch {
-        this.enqueueRetained(note);
-      }
+      if (!(await this.sendWithFallback(operator, body, note))) this.enqueueRetained(note);
       return;
     }
     const grant = await this.guard({ op: 'opmsg', now: Date.now() });
     if (grant.send) {
-      try {
-        const res = await sendTextDetailed(this.env, operator, body);
-        if (!res.ok) {
-          await this.templateFallback(operator, res.errorCode);
-          this.enqueueRetained(note);
-        }
-      } catch {
-        this.enqueueRetained(note);
-      }
+      if (!(await this.sendWithFallback(operator, body, note))) this.enqueueRetained(note);
     } else if (grant.firstOver) {
-      try {
-        const res = await sendTextDetailed(this.env, operator, operatorQueue('es', Number(grant.waiting) || 0));
-        if (!res.ok) {
-          await this.templateFallback(operator, res.errorCode);
-          this.enqueueRetained(note);
-        }
-      } catch {
+      if (!(await this.sendWithFallback(operator, operatorQueue('es', Number(grant.waiting) || 0), note)))
         this.enqueueRetained(note);
-      }
     }
   }
 
@@ -572,16 +573,9 @@ export class Operator extends DurableObject<Env> {
     if (queue.length === 0) return;
     const operator = this.env.OPERATOR_PHONE.replace(/\D/g, '');
     const body = formatHeldSummary(queue.map((q) => ({ ...q, priority: asPriority(q.priority) })));
-    try {
-      const res = await sendTextDetailed(this.env, operator, body);
-      if (!res.ok) {
-        // The summary stays held: the queue clears only on a success.
-        await this.templateFallback(operator, res.errorCode);
-        return;
-      }
-    } catch {
-      return;
-    }
+    // The summary stays held: the queue clears only on a success.
+    const meta = queue.length === 1 ? queue[0] : { name: 'resumen', tag: 'RESUMEN', text: body };
+    if (!(await this.sendWithFallback(operator, body, meta))) return;
     this.setQueue([]);
   }
 
@@ -604,16 +598,9 @@ export class Operator extends DurableObject<Env> {
     const failed: QueuedNote[] = [];
     for (const note of ordered) {
       const body = formatNote(note.name, note.text, note.tag, asPriority(note.priority));
-      try {
-        const res = await sendTextDetailed(this.env, operator, body);
-        if (!res.ok) {
-          // One wake per flush: every failure still keeps its own note.
-          if (failed.length === 0) await this.templateFallback(operator, res.errorCode);
-          failed.push(note);
-        }
-      } catch {
+      // One wake per flush: every failure still keeps its own note.
+      if (!(await this.sendWithFallback(operator, body, note, { tryTemplate: failed.length === 0 })))
         failed.push(note);
-      }
     }
     // Only delivered notes leave the queue; failures wait for the next contact.
     this.setQueue(failed.length > 50 ? failed.slice(failed.length - 50) : failed);

@@ -1639,3 +1639,293 @@ test('/release restores the seven-day handoff expiry alarm', async () => {
   expect(storage.deleteAlarm).not.toHaveBeenCalled();
   expect(storage.setAlarm).toHaveBeenLastCalledWith(T0 + ttl);
 });
+
+// Operator email fallback: every failed WhatsApp notice also goes out by
+// mail through Resend, and the note stays queued exactly as today. Quiet
+// holds are not failed sends and mail nothing.
+
+function mailEnv(extra: Record<string, unknown> = {}) {
+  return {
+    ...makeEnv(),
+    RESEND_API_KEY: 're_key',
+    OPERATOR_EMAIL: 'jefe@univerlab.org',
+    ...extra,
+  };
+}
+
+function stubResend(status: number) {
+  const realFetch = global.fetch;
+  const mock = jest.fn(async () => new Response('{}', { status }));
+  global.fetch = mock as never;
+  jest.spyOn(console, 'log').mockImplementation(() => {});
+  jest.spyOn(console, 'warn').mockImplementation(() => {});
+  return { realFetch, mock };
+}
+
+function resendPayload(mock: jest.Mock) {
+  const [, init] = mock.mock.calls[0] as [string, RequestInit];
+  expect(mock.mock.calls[0][0]).toBe('https://api.resend.com/emails');
+  return JSON.parse(init.body as string) as Record<string, unknown>;
+}
+
+test('a 131047 failure sends the template and the email while the note stays queued', async () => {
+  const { ctx } = makeCtx();
+  const env = mailEnv({ OPERATOR_ALERT_TEMPLATE: 'operator_alert' });
+  const op = new Operator(ctx as never, env as never);
+  await register(op, { name: 'Ana' });
+  (sendText as jest.Mock).mockClear();
+  (sendTextDetailed as jest.Mock).mockResolvedValueOnce({ ok: false, status: 400, errorCode: 131047 });
+  const { realFetch, mock } = stubResend(200);
+  try {
+    await postNote(op, { name: 'ana', text: 'hola', tag: 'MENSAJE', priority: 'normal' });
+  } finally {
+    global.fetch = realFetch;
+  }
+
+  expect(sendTemplate as jest.Mock).toHaveBeenCalledWith(env, OPERATOR, 'operator_alert');
+  expect(mock).toHaveBeenCalledTimes(1);
+  const payload = resendPayload(mock);
+  expect(payload).toMatchObject({
+    from: 'UniverLab <avisos@univerlab.org>',
+    to: ['jefe@univerlab.org'],
+    subject: 'UniverLab · [ana] MENSAJE',
+  });
+  expect(payload.text as string).toContain('hola');
+
+  (sendText as jest.Mock).mockClear();
+  await op.command(opMsg({ text: '/recap' }));
+  expect(toOperator().some((t) => t.includes('hola'))).toBe(true);
+});
+
+test('a non-131047 failure skips the template but still emails and queues', async () => {
+  const { ctx } = makeCtx();
+  const env = mailEnv({ OPERATOR_ALERT_TEMPLATE: 'operator_alert' });
+  const op = new Operator(ctx as never, env as never);
+  await register(op, { name: 'Ana' });
+  (sendText as jest.Mock).mockClear();
+  (sendTextDetailed as jest.Mock).mockResolvedValueOnce({ ok: false, status: 500, errorCode: 1 });
+  const { realFetch, mock } = stubResend(200);
+  try {
+    await postNote(op, { name: 'ana', text: 'hola', tag: 'MENSAJE', priority: 'normal' });
+  } finally {
+    global.fetch = realFetch;
+  }
+
+  expect(sendTemplate as jest.Mock).not.toHaveBeenCalled();
+  expect(mock).toHaveBeenCalledTimes(1);
+
+  (sendText as jest.Mock).mockClear();
+  await op.command(opMsg({ text: '/recap' }));
+  expect(toOperator().some((t) => t.includes('hola'))).toBe(true);
+});
+
+test('a thrown send still emails and queues the note', async () => {
+  const { ctx } = makeCtx();
+  const env = mailEnv({ OPERATOR_ALERT_TEMPLATE: 'operator_alert' });
+  const op = new Operator(ctx as never, env as never);
+  await register(op, { name: 'Ana' });
+  (sendText as jest.Mock).mockClear();
+  (sendTextDetailed as jest.Mock).mockRejectedValueOnce(new Error('down'));
+  const { realFetch, mock } = stubResend(200);
+  try {
+    await postNote(op, { name: 'ana', text: 'hola', tag: 'MENSAJE', priority: 'normal' });
+  } finally {
+    global.fetch = realFetch;
+  }
+
+  expect(sendTemplate as jest.Mock).not.toHaveBeenCalled();
+  expect(mock).toHaveBeenCalledTimes(1);
+
+  (sendText as jest.Mock).mockClear();
+  await op.command(opMsg({ text: '/recap' }));
+  expect(toOperator().some((t) => t.includes('hola'))).toBe(true);
+});
+
+test('without a key or an address a failed send mails nothing', async () => {
+  for (const extra of [{}, { RESEND_API_KEY: 're_key' }, { OPERATOR_EMAIL: 'jefe@univerlab.org' }]) {
+    const { ctx } = makeCtx();
+    const env = { ...makeEnv(), ...extra };
+    const op = new Operator(ctx as never, env as never);
+    await register(op, { name: 'Ana' });
+    (sendText as jest.Mock).mockClear();
+    (sendTextDetailed as jest.Mock).mockResolvedValueOnce({ ok: false, status: 500, errorCode: 1 });
+    const { realFetch, mock } = stubResend(200);
+    try {
+      await postNote(op, { name: 'ana', text: 'hola', tag: 'MENSAJE', priority: 'normal' });
+    } finally {
+      global.fetch = realFetch;
+    }
+
+    expect(mock).not.toHaveBeenCalled();
+    (sendText as jest.Mock).mockClear();
+    await op.command(opMsg({ text: '/recap' }));
+    expect(toOperator().some((t) => t.includes('hola'))).toBe(true);
+  }
+});
+
+test('a failed email still keeps the note queued', async () => {
+  const { ctx } = makeCtx();
+  const env = mailEnv();
+  const op = new Operator(ctx as never, env as never);
+  await register(op, { name: 'Ana' });
+  (sendText as jest.Mock).mockClear();
+  (sendTextDetailed as jest.Mock).mockResolvedValueOnce({ ok: false, status: 500, errorCode: 1 });
+  const { realFetch, mock } = stubResend(500);
+  try {
+    await postNote(op, { name: 'ana', text: 'hola', tag: 'MENSAJE', priority: 'normal' });
+  } finally {
+    global.fetch = realFetch;
+  }
+
+  expect(mock).toHaveBeenCalledTimes(1);
+  (sendText as jest.Mock).mockClear();
+  await op.command(opMsg({ text: '/recap' }));
+  expect(toOperator().some((t) => t.includes('hola'))).toBe(true);
+});
+
+test('a failed high-priority note emails and queues', async () => {
+  const { ctx } = makeCtx();
+  const env = mailEnv();
+  const op = new Operator(ctx as never, env as never);
+  await register(op, { name: 'Ana' });
+  (sendText as jest.Mock).mockClear();
+  (sendTextDetailed as jest.Mock).mockResolvedValueOnce({ ok: false, status: 500, errorCode: 1 });
+  const { realFetch, mock } = stubResend(200);
+  try {
+    await postNote(op, { name: 'ana', text: 'urgente', tag: 'SOPORTE', priority: 'high' });
+  } finally {
+    global.fetch = realFetch;
+  }
+
+  expect(mock).toHaveBeenCalledTimes(1);
+  expect(resendPayload(mock).subject).toBe('UniverLab · [ana] SOPORTE');
+
+  (sendText as jest.Mock).mockClear();
+  await op.command(opMsg({ text: '/recap' }));
+  expect(toOperator().some((t) => t.includes('urgente'))).toBe(true);
+});
+
+test('a failed over-limit queue notice emails the note and queues it', async () => {
+  const { ctx } = makeCtx();
+  const env = mailEnv();
+  (env as Record<string, unknown>).GUARD_CONFIG = JSON.stringify({ opMsgsPerHour: 1 });
+  const op = new Operator(ctx as never, env as never);
+  await register(op, { name: 'Ana' });
+  (sendText as jest.Mock).mockClear();
+
+  await postNote(op, { name: 'ana', text: 'primero', tag: 'MENSAJE', priority: 'normal' });
+  (sendTextDetailed as jest.Mock).mockResolvedValueOnce({ ok: false, status: 500, errorCode: 1 });
+  const { realFetch, mock } = stubResend(200);
+  try {
+    await postNote(op, { name: 'ana', text: 'segundo', tag: 'MENSAJE', priority: 'normal' });
+  } finally {
+    global.fetch = realFetch;
+  }
+
+  expect(mock).toHaveBeenCalledTimes(1);
+  expect(resendPayload(mock).subject).toBe('UniverLab · [ana] MENSAJE');
+
+  (sendText as jest.Mock).mockClear();
+  await op.command(opMsg({ text: '/recap' }));
+  expect(toOperator().some((t) => t.includes('segundo'))).toBe(true);
+});
+
+test('a failed held summary emails once and stays held', async () => {
+  const { ctx } = makeCtx();
+  const env = mailEnv();
+  const op = new Operator(ctx as never, env as never);
+  await register(op, { phone: CLIENT, name: 'Ana' });
+  await register(op, { phone: '573003334444', name: 'Beto' });
+  (sendText as jest.Mock).mockClear();
+  (sendTextDetailed as jest.Mock)
+    .mockResolvedValueOnce({ ok: false, status: 500, errorCode: 1 })
+    .mockResolvedValueOnce({ ok: false, status: 500, errorCode: 1 });
+  const seed = stubResend(200);
+  try {
+    await postNote(op, { name: 'ana', text: 'primero', tag: 'MENSAJE', priority: 'normal' });
+    await postNote(op, { name: 'beto', text: 'segundo', tag: 'SOPORTE', priority: 'normal' });
+  } finally {
+    global.fetch = seed.realFetch;
+  }
+  (sendText as jest.Mock).mockClear();
+  (sendTextDetailed as jest.Mock).mockResolvedValueOnce({ ok: false, status: 500, errorCode: 1 });
+  const { realFetch, mock } = stubResend(200);
+  const flushSummary = (
+    op as unknown as { flushSummary: () => Promise<void> }
+  ).flushSummary.bind(op);
+  try {
+    await flushSummary();
+  } finally {
+    global.fetch = realFetch;
+  }
+
+  expect(mock).toHaveBeenCalledTimes(1);
+  expect(resendPayload(mock).subject).toBe('UniverLab · [resumen] RESUMEN');
+
+  (sendText as jest.Mock).mockClear();
+  await op.command(opMsg({ text: '/recap' }));
+  const bodies = toOperator().join('\n');
+  expect(bodies).toContain('primero');
+  expect(bodies).toContain('segundo');
+});
+
+test('a flush failure emails every note with a single template wake', async () => {
+  const { ctx } = makeCtx();
+  const env = mailEnv({ OPERATOR_ALERT_TEMPLATE: 'operator_alert' });
+  const op = new Operator(ctx as never, env as never);
+  await register(op, { phone: CLIENT, name: 'Ana' });
+  await register(op, { phone: '573003334444', name: 'Beto' });
+  (sendText as jest.Mock).mockClear();
+  (sendTextDetailed as jest.Mock)
+    .mockResolvedValueOnce({ ok: false, status: 500, errorCode: 1 })
+    .mockResolvedValueOnce({ ok: false, status: 500, errorCode: 1 });
+  const seed = stubResend(200);
+  try {
+    await postNote(op, { name: 'ana', text: 'primero', tag: 'MENSAJE', priority: 'normal' });
+    await postNote(op, { name: 'beto', text: 'segundo', tag: 'SOPORTE', priority: 'normal' });
+  } finally {
+    global.fetch = seed.realFetch;
+  }
+  (sendText as jest.Mock).mockClear();
+  (sendTemplate as jest.Mock).mockClear();
+  (sendTextDetailed as jest.Mock)
+    .mockResolvedValueOnce({ ok: false, status: 400, errorCode: 131047 })
+    .mockResolvedValueOnce({ ok: false, status: 500, errorCode: 1 });
+  const { realFetch, mock } = stubResend(200);
+  const flush = (op as unknown as { flush: () => Promise<void> }).flush.bind(op);
+  try {
+    await flush();
+  } finally {
+    global.fetch = realFetch;
+  }
+
+  expect(sendTemplate as jest.Mock).toHaveBeenCalledTimes(1);
+  expect(mock).toHaveBeenCalledTimes(2);
+
+  (sendText as jest.Mock).mockClear();
+  await op.command(opMsg({ text: '/recap' }));
+  const bodies = toOperator().join('\n');
+  expect(bodies).toContain('primero');
+  expect(bodies).toContain('segundo');
+});
+
+test('a note held for quiet hours mails nothing', async () => {
+  const { ctx } = makeCtx();
+  const env = mailEnv({ OPERATOR_ALERT_TEMPLATE: 'operator_alert' });
+  const op = new Operator(ctx as never, env as never);
+  jest.spyOn(Date, 'now').mockReturnValue(NIGHT);
+  await register(op, { name: 'Ana' });
+  (sendText as jest.Mock).mockClear();
+  (sendTemplate as jest.Mock).mockClear();
+  const { realFetch, mock } = stubResend(200);
+  try {
+    await postNote(op, { name: 'ana', text: 'noche', tag: 'MENSAJE', priority: 'normal' });
+  } finally {
+    global.fetch = realFetch;
+  }
+
+  expect(sendTextDetailed as jest.Mock).not.toHaveBeenCalled();
+  expect(sendTemplate as jest.Mock).not.toHaveBeenCalled();
+  expect(mock).not.toHaveBeenCalled();
+  expect(toOperator()).toEqual([]);
+});

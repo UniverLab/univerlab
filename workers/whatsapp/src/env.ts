@@ -22,6 +22,11 @@ export interface Env {
   /** Meta template name waking the operator when the 24-hour window is
    *  closed (error 131047). Optional: unset boots and tests fine. */
   OPERATOR_ALERT_TEMPLATE?: string;
+  /** Resend key for the operator email fallback. Optional: without it
+   *  (or without OPERATOR_EMAIL) no email is attempted. */
+  RESEND_API_KEY?: string;
+  /** Operator inbox for the email fallback. Optional: see RESEND_API_KEY. */
+  OPERATOR_EMAIL?: string;
   TEXT_MODEL?: string;
   TEXT_MODEL_OPTIONS?: string;
   META_API_KEY?: string;
