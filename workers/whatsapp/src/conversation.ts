@@ -105,6 +105,7 @@ import {
   minutesFor,
   MOVE_ONCE,
   offerText,
+  parseSlotNumber,
   paymentText,
   PICKED,
   REJECTED,
@@ -1556,6 +1557,16 @@ export class Conversation extends DurableObject<Env> {
       );
       return;
     }
+    // Unambiguous slot numbers book deterministically with no model call.
+    if (st.phase === 'offered') {
+      const k = parseSlotNumber(m.text ?? '', st.offered.length);
+      if (k > 0) {
+        st.parseErrors = 0;
+        this.state('booking', JSON.stringify(st));
+        await this.pickSlot(m, st, k);
+        return;
+      }
+    }
     const res = await decide(
       this.ai(),
       modelConfig(this.env),
@@ -1570,6 +1581,18 @@ export class Conversation extends DurableObject<Env> {
       },
       m.text ?? ''
     );
+    if (res.action === 'error') {
+      st.parseErrors = (st.parseErrors ?? 0) + 1;
+      this.state('booking', JSON.stringify(st));
+      if (st.parseErrors < 2) {
+        const text = offerText(st.lang, st.offered.map((s) => formatSlot(s, st.lang)));
+        await this.sendClient(m.from, text, m.timestamp, 'a-' + m.id + '-reoffer', st.lang);
+        return;
+      }
+    } else {
+      st.parseErrors = 0;
+      this.state('booking', JSON.stringify(st));
+    }
     if (res.action === 'pick') {
       await this.pickSlot(m, st, res.slot);
       return;

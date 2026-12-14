@@ -403,6 +403,71 @@ test('asking for a person mid-intake hands off instead of booking', async () => 
   expect(calendarCall).not.toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ action: 'status' }));
 });
 
+async function offerFlowSlots() {
+  const { ctx } = makeCtx();
+  const c = new Conversation(ctx as never, env as never);
+  (classify as jest.Mock).mockResolvedValue('flow');
+
+  await say(c, inbound({ id: 'wamid.g0a', text: 'quiero un flujo para mis reportes' }));
+  (intake as jest.Mock).mockResolvedValue({ status: 'ready', reply: '' });
+  await say(c, inbound({ id: 'wamid.g0b', text: 'automatizar reportes' }));
+
+  const offered = clientTexts();
+  expect(offered.some((t) => t.includes(SLOT_A) && t.includes(SLOT_B))).toBe(true);
+  expect(operatorBodies()).toHaveLength(0);
+  return c;
+}
+
+test('a bare slot number books directly without calling the model', async () => {
+  const c = await offerFlowSlots();
+  // Even with the model down, an unambiguous number must still book.
+  (decide as jest.Mock).mockRejectedValue(new Error('model down'));
+  (calendarCall as jest.Mock).mockImplementation(async (_env: unknown, body: { action: string }) => {
+    if (body.action === 'status') return { ok: true, active: null, slots: [SLOT_A, SLOT_B] };
+    if (body.action === 'reserve') return { ok: true, eventId: 'ev1', start: SLOT_A, end: SLOT_B, kind: 'booked' };
+    return { ok: false, reason: 'calendar-down' };
+  });
+
+  await say(c, inbound({ id: 'wamid.g1c', text: '1' }));
+
+  expect(decide).not.toHaveBeenCalled();
+  const reserve = (calendarCall as jest.Mock).mock.calls.find((call) => call[1].action === 'reserve');
+  expect(reserve).toBeDefined();
+  expect(reserve[1].startIso).toBe(SLOT_A);
+  const texts = clientTexts();
+  expect(texts[texts.length - 1]).toContain('agendé');
+  expect(texts).not.toContain('fallback');
+});
+
+test('a first model error re-offers the slots instead of handing off', async () => {
+  const c = await offerFlowSlots();
+  (decide as jest.Mock).mockResolvedValue({ action: 'error', slot: -1, date: '' });
+
+  await say(c, inbound({ id: 'wamid.g2c', text: 'no entiendo las opciones' }));
+
+  const texts = clientTexts();
+  expect(texts[texts.length - 1]).toContain(SLOT_A);
+  expect(texts[texts.length - 1]).toContain(SLOT_B);
+  expect(texts).not.toContain('fallback');
+  expect(operatorBodies()).toHaveLength(0);
+  expect(calendarCall).not.toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ action: 'reserve' }));
+});
+
+test('a second consecutive model error hands off with the fallback', async () => {
+  const c = await offerFlowSlots();
+  (decide as jest.Mock).mockResolvedValue({ action: 'error', slot: -1, date: '' });
+
+  await say(c, inbound({ id: 'wamid.g3c', text: 'no entiendo las opciones' }));
+  expect(clientTexts()).not.toContain('fallback');
+  expect(operatorBodies()).toHaveLength(0);
+
+  await say(c, inbound({ id: 'wamid.g3d', text: 'sigo sin entender' }));
+
+  const texts = clientTexts();
+  expect(texts[texts.length - 1]).toBe('fallback');
+  expect(operatorBodies()).toHaveLength(1);
+});
+
 test('asking for a person mid-booking hands off as human instead of the fallback', async () => {
   const { ctx } = makeCtx();
   const c = new Conversation(ctx as never, env as never);
