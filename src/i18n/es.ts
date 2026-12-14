@@ -14,7 +14,7 @@ export const es: Dict = {
     // noun goes and the topics stay, mirroring the English title's shape.
     title: 'CLI de código abierto para agentes de IA y LaTeX — UniverLab',
     description:
-      'Construimos sobre lo construido: herramientas CLI de código abierto para agentes de IA, LaTeX y git — instalables hoy, reproducibles, documentadas.',
+      'Taller unipersonal de un ingeniero de IA: herramientas CLI abiertas local-first en Rust y Python para agentes, LaTeX y git hoy.',
   },
   nav: {
     experiments: 'Experimentos',
@@ -129,13 +129,13 @@ export const es: Dict = {
   },
   home: {
     hero: {
-      title: 'Código abierto para la era de IA — construido para problemas reales',
-      subtitle: 'Construimos sobre lo construido. Toda tecnología fue alguna vez conocimiento de frontera.',
+      title: 'Código abierto para la era de IA — hecho solo para problemas reales',
+      subtitle: 'Construyo sobre lo construido. Herramientas local-first en Rust y Python.',
       lede:
-        'UniverLab es un laboratorio computacional abierto que trabaja bajo la filosofía del <a href="/es/manifesto/">Pensamiento Cósmico</a>: una necesidad se convierte en un experimento abierto, y ese experimento en conocimiento abierto sobre el que otros construyen — herramientas, datasets, artículos.',
+        'UniverLab es mi taller unipersonal de oficio. Ingeniero de IA; construyo y uso a diario herramientas abiertas local-first en Rust y Python — código y <a href="/es/manifesto/">notas</a>.',
       pitch: 'Ciencia · CLI · LaTeX · Agentes · Git',
       pitchSub: 'Local-first. Asistido por IA. Tuyo para siempre.',
-      ctaExperiments: 'Explora los experimentos →',
+      ctaExperiments: 'Ver lo que construyo →',
       ctaManifesto: 'Lee el manifiesto →',
       tagline: 'SCI · CLI · BIO',
       // Glosa del nombre: "univer" se mantiene mientras el sufijo + sentido
@@ -161,7 +161,7 @@ export const es: Dict = {
     lanternLink: 'Verlos en la sala de proyección →',
     workbench: {
       kicker: 'El Banco de trabajo',
-      text: 'Las herramientas son abiertas; las manos que las construyeron se pueden reservar. Una llamada gratis de 15 minutos, luego consultas, auditorías y soluciones agénticas a tu medida.',
+      text: 'Herramientas abiertas; opero este taller solo. Agenda 15 min gratis conmigo para auditorías, consultas o agentes.',
       link: 'Ir al Banco de trabajo →',
     },
     about: {
@@ -189,13 +189,13 @@ export const es: Dict = {
       kicker: '01 — Origen',
       title: 'Empezó con un experimento que aprendió a construir los demás.',
       body:
-        'No son repositorios sueltos. Empezó como un puñado de skills para el trabajo diario — hasta que uno sacó dientes y se volvió <a href="/canopy/">Canopy</a>, un sistema de agentes que, muy pronto, ya estaba construyendo al propio Canopy y luego a cada experimento que vino después. Estas herramientas no son productos en venta — son experimentos abiertos que se convirtieron en herramientas porque alguien las necesitó, y permanecen abiertas para que otros aprendan de ellas.',
+        'No son repositorios sueltos. Empezó como un puñado de skills para el trabajo diario — hasta que uno sacó dientes y se volvió <a href="/canopy/">Canopy</a>, un sistema de agentes que, muy pronto, ya estaba construyendo al propio Canopy y luego a cada experimento que vino después. Estas herramientas no son productos en venta — son experimentos abiertos que se convirtieron en herramientas porque las necesité, y permanecen abiertas para que otros aprendan de ellas.',
     },
     philosophy: {
       kicker: '02 — Filosofía',
       title: 'La tecnología no es el fin.',
       body:
-        'El laboratorio se guía por el <a href="/manifesto/">Pensamiento Cósmico</a>: la tecnología como el medio por el cual la curiosidad se vuelve realidad. El software debería sobrevivir a las modas. El conocimiento debería permanecer abierto.',
+        'Guío este taller por el <a href="/es/manifesto/">Pensamiento Cósmico</a>: la tecnología como el medio por el cual la curiosidad se vuelve realidad. El software debería sobrevivir a las modas. El conocimiento debería permanecer abierto.',
       values: [
         'Conocimiento abierto',
         'Ingeniería reproducible',
@@ -207,9 +207,9 @@ export const es: Dict = {
     },
     directions: {
       kicker: '03 — Líneas de investigación',
-      title: 'Hacia dónde mira el laboratorio.',
+      title: 'Hacia dónde llevo el taller.',
       axis:
-        'El eje: sistemas explícitos · trabajo reproducible · colaboración humano–IA. Los campos de abajo son donde se está poniendo a prueba.',
+        'El eje: sistemas explícitos · trabajo reproducible · colaboración humano–IA. Los campos de abajo son donde lo pongo a prueba.',
       now: 'Ahora',
       next: 'Después',
       nowItems: ['Experiencia de desarrollo', 'Diseño de CLI', 'Flujos asistidos por IA', 'Agentes de inteligencia artificial'],
@@ -225,7 +225,7 @@ export const es: Dict = {
       kicker: '04 — Por qué',
       title: 'No es un laboratorio sobre el universo. Es un laboratorio del universo.',
       body:
-        'UniverLab existe para aumentar, aunque sea de forma infinitesimal, la probabilidad de continuidad del conocimiento y de la conciencia. No software por el software, ni IA por la IA: herramientas que ayudan al universo a seguir comprendiéndose a sí mismo. En la práctica, eso son CLIs de código abierto que puedes instalar hoy, experimentos que puedes reproducir y documentación que viaja con el código.',
+        'Mantengo UniverLab para aumentar, aunque sea de forma infinitesimal, la probabilidad de continuidad del conocimiento y de la conciencia. No software por el software, ni IA por la IA: herramientas que ayudan al universo a seguir comprendiéndose a sí mismo. En la práctica, eso son CLIs de código abierto que puedes instalar hoy, experimentos que puedes reproducir y documentación que viaja con el código.',
       manifesto: 'Leer el manifiesto →',
       contribute: 'Colabora en GitHub ↗',
     },
