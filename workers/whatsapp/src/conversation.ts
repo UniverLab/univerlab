@@ -93,6 +93,7 @@ import { changeLine, sameDayAfterBookingDigest } from './daybook';
 import { contactKey, EXISTING, LIMIT_TEXT, SLOT_TAKEN } from './limits';
 import { calendarCall, refuseAndHandOff, seedFromActive, type ActiveInfo } from './reservations';
 import { register, release, postNote, nameBase } from './registry';
+import { isPromoClaim, resolvePromo } from './promo';
 import { holdReminderText, noteBody } from './notices';
 import {
   CALENDAR_DOWN,
@@ -2032,6 +2033,41 @@ export class Conversation extends DurableObject<Env> {
           }
           await this.sendClient(m.from, NOT_DELETED[pendingLang], m.timestamp, 'a-' + m.id + '-notdeleted', pendingLang);
         }
+      }
+      // A NOVENA24 claim is fixed text answered before the model: the code
+      // never reaches it. The promo reply replaces the burst's reply; other
+      // burst text stays stored, unanswered.
+      if (texts.some((r) => isPromoClaim(r.text ?? ''))) {
+        const promoLang = detectLang(joined);
+        const promo = await resolvePromo(this.env, {
+          phone: m.from,
+          name: m.name ?? '',
+          lang: promoLang,
+          now: Date.now(),
+          origin: this.state('waOrigin'),
+        });
+        await this.sendClient(m.from, promo.text, m.timestamp, 'a-' + m.id + '-promo', promoLang);
+        if (promo.outcome === 'won') {
+          this.state('handoff', '1');
+          this.state('capture', null);
+          if (promo.name) this.state('name', promo.name);
+          // The win continues into the normal audit intake: the next
+          // question is the standard one and the next answer flows into it.
+          const ask = INTAKE_ASK[promoLang];
+          await this.sendClient(m.from, ask, m.timestamp, 'a-' + m.id + '-promo-intake', promoLang);
+          this.state('intakeReason', 'audit');
+          const st: IntakeState = {
+            lang: promoLang,
+            service: 'audit-flow',
+            opening: (m.text ?? '').slice(0, 500),
+            answers: [],
+            asks: 1,
+            lastAsk: ask,
+            phone: m.from,
+          };
+          this.state('intake', JSON.stringify(st));
+        }
+        return;
       }
       const text = m.text ?? '';
       const lang = detectLang(text);

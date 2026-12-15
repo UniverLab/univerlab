@@ -27,6 +27,16 @@ export const WA_FUNNEL_EVENTS = [
 
 export type WaFunnelEvent = (typeof WA_FUNNEL_EVENTS)[number];
 
+/** The four Novena promo events, counted like the funnel events above. */
+export const WA_PROMO_EVENTS = [
+  'wa_promo_claimed',
+  'wa_promo_full',
+  'wa_promo_early',
+  'wa_promo_ended',
+] as const;
+
+export type WaPromoEvent = (typeof WA_PROMO_EVENTS)[number];
+
 /** The six booking stages, in order. */
 export const WA_BOOKING_STAGES = [
   'first_contact',
@@ -80,8 +90,8 @@ export function parseOrigin(text: string | null | undefined): string {
   return WA_DIRECT;
 }
 
-/** The stage a booking event counts under: its own name without `wa_`. */
-export function stageFor(event: WaFunnelEvent): string {
+/** The stage a booking or promo event counts under: its own name without `wa_`. */
+export function stageFor(event: WaFunnelEvent | WaPromoEvent): string {
   return event.startsWith('wa_') ? event.slice('wa_'.length) : event;
 }
 
@@ -101,7 +111,7 @@ export function cleanOrigin(raw: string | null | undefined): string {
  */
 export function recordWa(
   env: WaFunnelEnv,
-  event: WaFunnelEvent,
+  event: WaFunnelEvent | WaPromoEvent,
   origin: string | null | undefined,
   stage?: string,
 ): void {
