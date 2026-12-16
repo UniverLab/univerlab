@@ -337,7 +337,7 @@ export async function resolvePromo(env: Env, args: PromoArgs): Promise<PromoReso
   const total = def.slotsN ?? 3;
   await postNote(env, {
     name: short,
-    text: def.code + ' · auditoría gratuita ' + claimed.slot + '/' + total,
+    text: def.code + ' · cupo ' + claimed.slot + '/' + total,
     tag: def.code,
     priority: 'normal',
   });
