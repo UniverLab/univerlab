@@ -3,8 +3,8 @@ import { parseCommand, looksLegacy, normName, err, HELP } from '../src/commands'
 
 test('HELP lists every command on its own line', () => {
   const lines = HELP.split('\n');
-  expect(lines).toHaveLength(13);
-  for (const cmd of ['/help', '/recap', '/response', '/take', '/release', '/close', '/confirm', '/reject', '/cancel', '/delivery', '/afk', '/active', '/cupos']) {
+  expect(lines).toHaveLength(14);
+  for (const cmd of ['/help', '/recap', '/response', '/take', '/release', '/close', '/confirm', '/reject', '/cancel', '/delivery', '/afk', '/active', '/cupos', '/promo']) {
     expect(lines.some((l) => l.startsWith(cmd))).toBe(true);
   }
 });
@@ -37,6 +37,9 @@ test('parseCommand accepts every command, case-insensitive', () => {
   expect(parseCommand('  /Active  ')).toEqual({ cmd: 'active' });
   expect(parseCommand('/cupos 3')).toEqual({ cmd: 'cupos', name: '3' });
   expect(parseCommand('/CUPOS 0')).toEqual({ cmd: 'cupos', name: '0' });
+  expect(parseCommand('/promo')).toEqual({ cmd: 'promo' });
+  expect(parseCommand('/PROMO')).toEqual({ cmd: 'promo' });
+  expect(parseCommand('/promo NOVENA24')).toEqual({ cmd: 'promo', name: 'novena24' });
 });
 
 test('parseCommand rejects unknown or malformed commands', () => {
@@ -61,6 +64,8 @@ test('parseCommand rejects unknown or malformed commands', () => {
   expect(parseCommand('/active ya')).toBeNull();
   expect(parseCommand('/cupos')).toBeNull();
   expect(parseCommand('/cupos 1 2')).toBeNull();
+  expect(parseCommand('/promo a b')).toBeNull();
+  expect(parseCommand('/promo María Gómez!')).toBeNull();
   // The old Spanish words are no longer commands, with or without a slash.
   expect(parseCommand('ayuda')).toBeNull();
   expect(parseCommand('tomar ab12')).toBeNull();

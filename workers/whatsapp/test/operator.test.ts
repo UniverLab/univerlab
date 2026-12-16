@@ -39,6 +39,27 @@ jest.mock('../src/schedule', () => {
   return { ...actual, formatSlot: jest.fn((iso: string) => iso) };
 });
 
+jest.mock('../src/promo', () => {
+  const actual = jest.requireActual('../src/promo') as Record<string, unknown>;
+  const texts = {
+    main: (slot: number) => 'test ganado N.º ' + slot + '/2.',
+    already: 'test already',
+    full: 'test full',
+    retry: 'test retry',
+    early: 'test early',
+    ended: 'test ended',
+  };
+  const testDef = {
+    code: 'TESTSLOTS',
+    openMs: Date.UTC(2026, 0, 1, 5),
+    endMs: Date.UTC(2027, 0, 1, 5),
+    kind: 'slots',
+    slotsN: 2,
+    texts: { es: texts, en: texts },
+  };
+  return { ...actual, PROMO_CATALOGUE: [testDef, ...((actual.PROMO_CATALOGUE as unknown[]) ?? [])] };
+});
+
 import { sendText, sendTextDetailed, sendTemplate, markRead } from '../src/meta';
 import { Operator } from '../src/operator';
 
@@ -67,18 +88,26 @@ interface Row {
 function makeCtx() {
   const guard = new Map<string, string>();
   const rows: Row[] = [];
-  const promo: Array<{ phone: string; slot: number; at: number }> = [];
+  const promo: Array<{ phone: string; code?: string | null; slot: number; at: number }> = [];
   const sql = {
     exec: jest.fn((query: string, ...params: unknown[]) => {
-      if (query.startsWith('SELECT slot FROM promo WHERE phone = ?')) {
+      if (query.startsWith('SELECT slot, code FROM promo WHERE phone = ? AND COALESCE')) {
+        const row = promo.find((r) => r.phone === params[0] && (r.code ?? 'NOVENA24') === params[2]);
+        return { toArray: () => (row ? [{ slot: row.slot, code: row.code ?? null }] : []) };
+      }
+      if (query.startsWith('SELECT slot, code FROM promo WHERE phone = ? LIMIT 1')) {
         const row = promo.find((r) => r.phone === params[0]);
-        return { toArray: () => (row ? [{ slot: row.slot }] : []) };
+        return { toArray: () => (row ? [{ slot: row.slot, code: row.code ?? null }] : []) };
       }
-      if (query.startsWith('SELECT COUNT(*) AS n FROM promo')) {
-        return { toArray: () => [{ n: promo.length }] };
+      if (query.startsWith('SELECT COUNT(*) AS n FROM promo WHERE COALESCE')) {
+        const code = String(params[1]);
+        return { toArray: () => [{ n: promo.filter((r) => (r.code ?? 'NOVENA24') === code).length }] };
       }
-      if (query.startsWith('INSERT INTO promo')) {
-        promo.push({ phone: String(params[0]), slot: Number(params[1]), at: Number(params[2]) });
+      if (query.startsWith('INSERT INTO promo (phone, code, slot, at)')) {
+        if (promo.some((r) => r.phone === String(params[0]))) {
+          throw new Error('UNIQUE constraint failed: promo.phone');
+        }
+        promo.push({ phone: String(params[0]), code: String(params[1]), slot: Number(params[2]), at: Number(params[3]) });
         return { toArray: () => [] };
       }
       if (query.startsWith('SELECT value FROM guard WHERE key = ?')) {
@@ -190,7 +219,7 @@ function makeCtx() {
       fn();
     },
   };
-  return { ctx, rows, guard, storage };
+  return { ctx, rows, guard, storage, promo };
 }
 
 interface ConvOpts {
@@ -1942,37 +1971,50 @@ test('a note held for quiet hours mails nothing', async () => {
   expect(toOperator()).toEqual([]);
 });
 
-async function promo(op: Operator, phone: string): Promise<{ res: Response; data: unknown }> {
+async function promo(op: Operator, phone: string, code = 'NOVENA24'): Promise<{ res: Response; data: unknown }> {
   const res = await op.fetch(
     new Request('https://registry/call', {
       method: 'POST',
-      body: JSON.stringify({ action: 'promo', phone }),
+      body: JSON.stringify({ action: 'promo', phone, code }),
     })
   );
   return { res, data: await res.json() };
 }
 
-test('promo claims take slots 1 to 3 in one serialized counter', async () => {
+test('gift claims record the phone, and a repeat claim resends without a new row', async () => {
   const { ctx } = makeCtx();
   const op = new Operator(ctx as never, makeEnv() as never);
 
-  expect((await promo(op, '573001112222')).data).toEqual({ slot: 1, already: false });
-  expect((await promo(op, '573003334444')).data).toEqual({ slot: 2, already: false });
-  expect((await promo(op, '573005556666')).data).toEqual({ slot: 3, already: false });
+  expect((await promo(op, '573001112222')).data).toEqual({ gift: true, already: false });
+  expect((await promo(op, '573001112222')).data).toEqual({ gift: true, already: true });
+  expect((await promo(op, '573003334444')).data).toEqual({ gift: true, already: false });
 });
 
-test('a repeat claim keeps its slot and a fourth phone is full', async () => {
+test('rows stored before the catalogue count as NOVENA24 claims', async () => {
+  const { ctx, promo: rows } = makeCtx();
+  rows.push({ phone: '573001112222', slot: 1, at: 1 });
+  const op = new Operator(ctx as never, makeEnv() as never);
+
+  expect((await promo(op, '573001112222')).data).toEqual({ gift: true, already: true });
+});
+
+test('slots claims take slots 1 and 2 in one serialized counter, then go full', async () => {
   const { ctx } = makeCtx();
   const op = new Operator(ctx as never, makeEnv() as never);
 
-  await promo(op, '573001112222');
-  await promo(op, '573003334444');
-  await promo(op, '573005556666');
-  expect((await promo(op, '573001112222')).data).toEqual({ slot: 1, already: true });
-  expect((await promo(op, '573003334444')).data).toEqual({ slot: 2, already: true });
-  expect((await promo(op, '573007778888')).data).toEqual({ full: true });
-  // The repeat claims took no new slot: a new phone is still full, not 4.
-  expect((await promo(op, '573009990000')).data).toEqual({ full: true });
+  expect((await promo(op, '573001112222', 'TESTSLOTS')).data).toEqual({ slot: 1, already: false });
+  expect((await promo(op, '573003334444', 'TESTSLOTS')).data).toEqual({ slot: 2, already: false });
+  expect((await promo(op, '573007778888', 'TESTSLOTS')).data).toEqual({ full: true });
+});
+
+test('a repeat slots claim keeps its slot', async () => {
+  const { ctx } = makeCtx();
+  const op = new Operator(ctx as never, makeEnv() as never);
+
+  await promo(op, '573001112222', 'TESTSLOTS');
+  expect((await promo(op, '573001112222', 'TESTSLOTS')).data).toEqual({ slot: 1, already: true });
+  // The repeat claim took no new slot: a new phone still gets slot 2, not 3.
+  expect((await promo(op, '573003334444', 'TESTSLOTS')).data).toEqual({ slot: 2, already: false });
 });
 
 test('a promo claim without a phone is refused', async () => {
@@ -1986,4 +2028,70 @@ test('a promo claim without a phone is refused', async () => {
     })
   );
   expect(res.status).toBe(400);
+});
+
+test('a promo claim with an unknown code is refused', async () => {
+  const { ctx } = makeCtx();
+  const op = new Operator(ctx as never, makeEnv() as never);
+
+  const { res } = await promo(op, '573001112222', 'NOEXISTE');
+  expect(res.status).toBe(400);
+});
+
+test('/promo lists the catalogue with dates, kind and claim counts', async () => {
+  const { ctx } = makeCtx();
+  const op = new Operator(ctx as never, makeEnv() as never);
+  (sendText as jest.Mock).mockClear();
+
+  await promo(op, '573001112222');
+  await promo(op, '573003334444');
+
+  await op.command(opMsg({ text: '/promo' }));
+
+  expect(toOperator()).toEqual([
+    'TESTSLOTS · 2026-01-01 → 2026-12-31 · slots · 0 reclamos\n' +
+      'NOVENA24 · 2026-12-24 → 2027-01-31 · gift · 2 reclamos',
+  ]);
+});
+
+test('/promo <code> answers the in-window gift text without recording a claim', async () => {
+  const { ctx } = makeCtx();
+  const op = new Operator(ctx as never, makeEnv() as never);
+  (sendText as jest.Mock).mockClear();
+
+  await promo(op, '573001112222');
+  await op.command(opMsg({ text: '/promo NOVENA24' }));
+
+  const { PROMO_CATALOGUE, promoMainText } = jest.requireActual('../src/promo') as typeof import('../src/promo');
+  const def = PROMO_CATALOGUE.find((d) => d.code === 'NOVENA24')!;
+  expect(toOperator()).toEqual([promoMainText(def, 'es')]);
+
+  // The preview recorded nothing: the list still counts one claim.
+  (sendText as jest.Mock).mockClear();
+  await op.command(opMsg({ text: '/promo' }));
+  expect(toOperator()[0]).toContain('NOVENA24 · 2026-12-24 → 2027-01-31 · gift · 1 reclamo');
+});
+
+test('/promo <code> previews the next slots win without taking it', async () => {
+  const { ctx } = makeCtx();
+  const op = new Operator(ctx as never, makeEnv() as never);
+  (sendText as jest.Mock).mockClear();
+
+  await op.command(opMsg({ text: '/promo TESTSLOTS' }));
+  expect(toOperator()).toEqual(['test ganado N.º 1/2.']);
+
+  await promo(op, '573001112222', 'TESTSLOTS');
+  (sendText as jest.Mock).mockClear();
+  await op.command(opMsg({ text: '/promo TESTSLOTS' }));
+  expect(toOperator()).toEqual(['test ganado N.º 2/2.']);
+});
+
+test('/promo with an unknown code points at /help', async () => {
+  const { ctx } = makeCtx();
+  const op = new Operator(ctx as never, makeEnv() as never);
+  (sendText as jest.Mock).mockClear();
+
+  await op.command(opMsg({ text: '/promo XXX' }));
+
+  expect(toOperator()).toEqual(['No hay promoción con ese código. · /help']);
 });

@@ -9,7 +9,7 @@ import { isQuietHour, nextQuietEnd, formatHeldSummary } from './quiet';
 import { es } from '../../../src/i18n/es.ts';
 import { HELP, parseCommand, looksLegacy, normName, err, type Parsed } from './commands';
 import { nameBase, formatNote } from './registry';
-import { claimSlot } from './promo';
+import { PROMO_CATALOGUE, claimGift, claimSlot, promoListText, promoPreviewText } from './promo';
 import { FOUNDING_TOTAL, writeFoundingLeft } from '../../../src/lib/founding-spots.ts';
 import { modelConfig, runModel } from './brain';
 import { chainRunner } from './provider';
@@ -114,9 +114,10 @@ export class Operator extends DurableObject<Env> {
       /* the column already exists */
     }
     this.ctx.storage.sql.exec(`DROP TABLE IF EXISTS registry`);
-    // Novena NOVENA24 counter: the first three phones to claim hold slots
-    // 1-3. One row per phone; the claim and the count run in this single
-    // serialized fetch, so two simultaneous claims cannot take one slot.
+    // Promotion claims, one row per phone: the claim and the count run in
+    // this single serialized fetch, so two simultaneous claims cannot take
+    // one slot. Rows stored before the catalogue carry no code and belong
+    // to NOVENA24; every query reads them through COALESCE for that.
     this.ctx.storage.sql.exec(`
       CREATE TABLE IF NOT EXISTS promo (
         phone TEXT PRIMARY KEY,
@@ -124,6 +125,12 @@ export class Operator extends DurableObject<Env> {
         at INTEGER NOT NULL
       )
     `);
+    try {
+      this.ctx.storage.sql.exec('ALTER TABLE promo ADD COLUMN code TEXT');
+    } catch {
+      /* the column already exists */
+    }
+    this.ctx.storage.sql.exec(`UPDATE promo SET code = 'NOVENA24' WHERE code IS NULL`);
     this.ctx.storage.sql.exec(`
       CREATE TABLE IF NOT EXISTS guard (
         key TEXT PRIMARY KEY,
@@ -321,7 +328,14 @@ export class Operator extends DurableObject<Env> {
     if (action === 'promo') {
       const phone = (body as { phone?: unknown }).phone;
       if (typeof phone !== 'string' || !phone) return Response.json({ ok: false }, { status: 400 });
-      return Response.json(claimSlot(this.ctx.storage.sql, phone, Date.now()));
+      const rawCode = (body as { code?: unknown }).code;
+      const code = typeof rawCode === 'string' && rawCode ? rawCode.toUpperCase() : 'NOVENA24';
+      const def = PROMO_CATALOGUE.find((d) => d.code === code);
+      if (!def) return Response.json({ ok: false }, { status: 400 });
+      if (def.kind === 'gift') {
+        return Response.json(claimGift(this.ctx.storage.sql, phone, code, Date.now()));
+      }
+      return Response.json(claimSlot(this.ctx.storage.sql, phone, code, Date.now(), def.slotsN ?? 3));
     }
     if (action === 'bookingDigest') {
       return Response.json(await this.onBookingDigest(body as Record<string, unknown>));
@@ -807,6 +821,19 @@ export class Operator extends DurableObject<Env> {
         return;
       }
       await sendText(this.env, m.from, `Cupos fundadores: quedan ${n} de ${FOUNDING_TOTAL}.`);
+      return;
+    }
+    // The promo catalogue needs no open conversation: `/promo` lists every
+    // entry, `/promo <code>` answers exactly what a client would receive
+    // inside the window, without recording a claim, whatever the date.
+    if (parsed.cmd === 'promo') {
+      const raw = parsed.name;
+      if (!raw) {
+        await sendText(this.env, m.from, promoListText(PROMO_CATALOGUE, this.ctx.storage.sql));
+        return;
+      }
+      const preview = promoPreviewText(PROMO_CATALOGUE, raw, this.ctx.storage.sql);
+      await sendText(this.env, m.from, preview ?? err('No hay promoción con ese código.'));
       return;
     }
     const row = this.lookup(parsed.name as string);
