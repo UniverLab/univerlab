@@ -40,7 +40,7 @@ export interface PromoDef {
   texts: Record<Lang, PromoTexts>;
 }
 
-const GUIDE_LINK = 'https://univerlab.org/downloads/guia-fabrica-de-software.pdf';
+const GUIDE_LINK = 'https://papers.univerlab.org/guias/fabrica-de-software.pdf';
 
 /** Window edges in UTC: 24 Dec 2026 00:00 through 31 Jan 2027 23:59 Bogota. */
 export const PROMO_OPEN_MS = Date.UTC(2026, 11, 24, 5, 0, 0);

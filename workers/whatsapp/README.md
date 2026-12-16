@@ -334,7 +334,7 @@ aggregate points with no message text and no phone number.
 - NOVENA24 (Novena UniverLab) is a `gift` open from 24 Dec 2026
   00:00 through 31 Jan 2027 23:59: it thanks the person for
   following the Novena and gives the guide link
-  `https://univerlab.org/downloads/guia-fabrica-de-software.pdf`.
+  `https://papers.univerlab.org/guias/fabrica-de-software.pdf`.
   Claims live in the single `REGISTRY` (Operator) Durable Object,
   table `promo` (`phone` primary key, `code`, `slot`, `at`); rows
   stored before the catalogue carry no code and belong to NOVENA24.
