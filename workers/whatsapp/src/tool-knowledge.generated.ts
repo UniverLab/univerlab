@@ -58,6 +58,7 @@ export const TOOL_KNOWLEDGE: ToolKnowledgeEntry[] = [
     { slug: "installation", title: "Installation", url: "https://univerlab.org/gitkit/docs/installation/" },
     { slug: "lock", title: "Lock", url: "https://univerlab.org/gitkit/docs/lock/" },
     { slug: "quickstart", title: "Quick Start", url: "https://univerlab.org/gitkit/docs/quickstart/" },
+    { slug: "signing", title: "SSH commit signing", url: "https://univerlab.org/gitkit/docs/signing/" },
   ] },
   { id: "ghscaff", docsIndex: "https://univerlab.org/ghscaff/docs/", installPage: "https://univerlab.org/ghscaff/docs/installation/", pages: [
     { slug: "apply-mode", title: "Apply Mode", url: "https://univerlab.org/ghscaff/docs/apply-mode/" },

@@ -93,7 +93,7 @@ import { changeLine, sameDayAfterBookingDigest } from './daybook';
 import { contactKey, EXISTING, LIMIT_TEXT, SLOT_TAKEN } from './limits';
 import { calendarCall, refuseAndHandOff, seedFromActive, type ActiveInfo } from './reservations';
 import { register, release, postNote, nameBase } from './registry';
-import { isPromoClaim, resolvePromo } from './promo';
+import { PROMO_CATALOGUE, findPromo, resolvePromo } from './promo';
 import { holdReminderText, noteBody } from './notices';
 import {
   CALENDAR_DOWN,
@@ -2034,10 +2034,12 @@ export class Conversation extends DurableObject<Env> {
           await this.sendClient(m.from, NOT_DELETED[pendingLang], m.timestamp, 'a-' + m.id + '-notdeleted', pendingLang);
         }
       }
-      // A NOVENA24 claim is fixed text answered before the model: the code
-      // never reaches it. The promo reply replaces the burst's reply; other
-      // burst text stays stored, unanswered.
-      if (texts.some((r) => isPromoClaim(r.text ?? ''))) {
+      // A catalogue promo claim is fixed text answered before the model:
+      // the code never reaches it. The promo reply replaces the burst's
+      // reply; other burst text stays stored, unanswered. A gift sends its
+      // text only; a won slot continues into the intake below.
+      const promoDef = findPromo(joined, PROMO_CATALOGUE);
+      if (promoDef) {
         const promoLang = detectLang(joined);
         const promo = await resolvePromo(this.env, {
           phone: m.from,
@@ -2045,9 +2047,10 @@ export class Conversation extends DurableObject<Env> {
           lang: promoLang,
           now: Date.now(),
           origin: this.state('waOrigin'),
+          promo: promoDef,
         });
         await this.sendClient(m.from, promo.text, m.timestamp, 'a-' + m.id + '-promo', promoLang);
-        if (promo.outcome === 'won') {
+        if (promo.outcome === 'won' && promoDef.kind === 'slots') {
           this.state('handoff', '1');
           this.state('capture', null);
           if (promo.name) this.state('name', promo.name);

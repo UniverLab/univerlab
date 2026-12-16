@@ -317,27 +317,35 @@ message also sets an alarm for six months later, so silence
 erases the object on its own, and writing again after any
 erasure starts a fresh conversation.
 
-Promotion NOVENA24 (Novena UniverLab, Dec 2026): the first three
-clients who send the code `NOVENA24` to the lab's WhatsApp agent win
-a free Workbench audit each, published as a public case on
-univerlab.org. A client message whose text, uppercased with spaces
-removed, contains `NOVENA24` is a claim: it is answered with fixed
-texts before the model and never reaches it.
+Promotions (`src/promo.ts`, one catalogue): a client message whose
+text, uppercased with spaces removed, contains a catalogue code is a
+claim. It is answered with fixed texts before the model and never
+reaches it, and the funnel records `wa_promo_claimed`,
+`wa_promo_full`, `wa_promo_early` and `wa_promo_ended` per code as
+aggregate points with no message text and no phone number.
 
-- Window (America/Bogota): 24 Dec 2026 00:00 through 31 Jan 2027
-  23:59. A claim before it answers that the code opens on 24
-  December; a claim after it answers that the promotion has ended and
-  offers the regular audit.
-- Inside the window the first three different phones get slots 1-3.
-  The counter lives in the single `REGISTRY` (Operator) Durable
-  Object, table `promo` (`phone` primary key, `slot`, `at`): the claim
-  and the count run in one serialized fetch, so two simultaneous
-  claims cannot take the last slot. Claiming twice keeps the same
-  slot; once the three are taken, claims answer that they are gone
-  and offer the regular audit.
-- Each granted slot notifies `OPERATOR_PHONE` with the slot number
-  and the conversation's short name (tag `NOVENA`), like the other
-  operator notices, and the funnel records `wa_promo_claimed` (with
-  the slot number), `wa_promo_full`, `wa_promo_early` and
-  `wa_promo_ended` as aggregate points with no message text and no
-  phone number.
+- Each entry carries the code, the opening and closing dates in
+  America/Bogota, the benefit (`gift` or `slots`), and the fixed
+  answers in Spanish and English. `gift`: every client gets the text
+  with the link, with no limit, and a repeated claim sends the link
+  again. `slots`: the first N phones win (one slot per phone, atomic
+  claim); the winner is registered and the operator gets one note,
+  like the other operator notices.
+- NOVENA24 (Novena UniverLab) is a `gift` open from 24 Dec 2026
+  00:00 through 31 Jan 2027 23:59: it thanks the person for
+  following the Novena and gives the guide link
+  `https://univerlab.org/downloads/guia-fabrica-de-software.pdf`.
+  Claims live in the single `REGISTRY` (Operator) Durable Object,
+  table `promo` (`phone` primary key, `code`, `slot`, `at`); rows
+  stored before the catalogue carry no code and belong to NOVENA24.
+- To add a promotion, append one entry to `PROMO_CATALOGUE` with a
+  code no other code contains (and containing no other code), a
+  closing date after the opening date, every text in both languages,
+  and `https` links only: `test/promo.test.ts` validates the whole
+  catalogue, so keep test codes out of it (cover a `slots` entry with
+  a local catalogue in the test instead).
+- To try it before it opens, message the operator number:
+  `/promo <código>` answers exactly what a client would receive
+  inside the window, without recording a claim, whatever the date;
+  `/promo` alone lists every entry with its dates, its kind and how
+  many people claimed it.

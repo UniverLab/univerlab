@@ -117,6 +117,29 @@ jest.mock('../src/daybook', () => {
   return { ...actual, sameDayAfterBookingDigest: jest.fn(async () => true) };
 });
 
+// The slots benefit is exercised end to end with a catalogue entry that
+// lives only in this mock, never in the production catalogue.
+jest.mock('../src/promo', () => {
+  const actual = jest.requireActual('../src/promo') as Record<string, unknown>;
+  const texts = {
+    main: (slot: number) => 'test ganado N.º ' + slot + '/2.',
+    already: 'test already',
+    full: 'test full',
+    retry: 'test retry',
+    early: 'test early',
+    ended: 'test ended',
+  };
+  const testDef = {
+    code: 'TESTSLOTS',
+    openMs: Date.UTC(2026, 0, 1, 5),
+    endMs: Date.UTC(2027, 0, 1, 5),
+    kind: 'slots',
+    slotsN: 2,
+    texts: { es: texts, en: texts },
+  };
+  return { ...actual, PROMO_CATALOGUE: [testDef, ...((actual.PROMO_CATALOGUE as unknown[]) ?? [])] };
+});
+
 import { answer, runModel } from '../src/brain';
 import { transcribe, VOICE_HANDOFF } from '../src/audio';
 import { brief, intake } from '../src/intake';
@@ -132,7 +155,7 @@ import { classify } from '../src/reasons';
 import { checkTopic } from '../src/topic';
 import { sameDayAfterBookingDigest } from '../src/daybook';
 import { Conversation, NON_TEXT } from '../src/conversation';
-import { PROMO_TEXT } from '../src/promo';
+import { PROMO_CATALOGUE, promoMainText } from '../src/promo';
 import { es } from '../../../src/i18n/es';
 
 const env = {
@@ -3271,24 +3294,36 @@ describe('NOVENA24 promotion', () => {
   // Message timestamps near the pinned clock, so the six-month retention
   // wipe stays in the future while the burst is handled.
   const MID_TS = Math.floor(MID_WINDOW / 1000);
+  const GIFT = PROMO_CATALOGUE.find((d) => d.code === 'NOVENA24')!;
+  const GIFT_ES = promoMainText(GIFT, 'es');
+  const GIFT_EN = promoMainText(GIFT, 'en');
 
-  /** A REGISTRY stub with an in-memory three-slot promo counter. */
+  /** A REGISTRY stub with a gift set and a two-slot counter per code. */
   function promoFetch() {
+    const gifts = new Set<string>();
     const slots = new Map<string, number>();
     const bodies: Array<Record<string, unknown>> = [];
     const notes: Array<Record<string, unknown>> = [];
     const mock = jest.fn(async (req: Request) => {
-      const body = (await req.json()) as { action?: string; phone?: string };
+      const body = (await req.json()) as { action?: string; phone?: string; code?: string };
       bodies.push(body);
       if (body.action === 'promo') {
-        const phone = String(body.phone);
-        if (slots.has(phone)) {
-          return new Response(JSON.stringify({ slot: slots.get(phone), already: true }), { status: 200 });
+        if (body.code === 'TESTSLOTS') {
+          const key = 'TESTSLOTS:' + String(body.phone);
+          if (slots.has(key)) {
+            return new Response(JSON.stringify({ slot: slots.get(key), already: true }), { status: 200 });
+          }
+          if (slots.size >= 2) return new Response(JSON.stringify({ full: true }), { status: 200 });
+          const slot = slots.size + 1;
+          slots.set(key, slot);
+          return new Response(JSON.stringify({ slot, already: false }), { status: 200 });
         }
-        if (slots.size >= 3) return new Response(JSON.stringify({ full: true }), { status: 200 });
-        const slot = slots.size + 1;
-        slots.set(phone, slot);
-        return new Response(JSON.stringify({ slot, already: false }), { status: 200 });
+        const phone = String(body.phone);
+        if (gifts.has(phone)) {
+          return new Response(JSON.stringify({ gift: true, already: true }), { status: 200 });
+        }
+        gifts.add(phone);
+        return new Response(JSON.stringify({ gift: true, already: false }), { status: 200 });
       }
       if (body.action === 'register') return new Response(JSON.stringify({ name: 'ana' }), { status: 200 });
       if (body.action === 'note') {
@@ -3297,16 +3332,16 @@ describe('NOVENA24 promotion', () => {
       }
       return new Response(JSON.stringify({ ok: true }), { status: 200 });
     });
-    return { mock, slots, notes, bodies };
+    return { mock, gifts, slots, notes, bodies };
   }
 
   function inWindow(): void {
     jest.spyOn(Date, 'now').mockReturnValue(MID_WINDOW);
   }
 
-  test('a claim inside the window wins slot 1 and starts the audit intake', async () => {
+  test('a gift claim inside the window sends the guide with no intake and no handoff', async () => {
     inWindow();
-    const { mock, notes, bodies } = promoFetch();
+    const { mock, notes, bodies, gifts } = promoFetch();
     const { ctx } = makeCtx();
     const c = new Conversation(ctx as never, REGISTRY_ENV(mock) as never);
 
@@ -3315,71 +3350,88 @@ describe('NOVENA24 promotion', () => {
     expect(answer).not.toHaveBeenCalled();
     expect(classify).not.toHaveBeenCalled();
     expect(runModel).not.toHaveBeenCalled();
-    expect(clientTexts()).toContain(PROMO_TEXT.es.won(1));
-    expect(clientTexts()).toContain('ask');
+    expect(clientTexts()).toContain(GIFT_ES);
+    // A gift never starts the audit intake and never hands off.
+    expect(clientTexts()).not.toContain('ask');
     expect(bodies.filter((p) => p['action'] === 'promo')).toHaveLength(1);
+    expect(bodies.find((p) => p['action'] === 'promo')).toMatchObject({ action: 'promo', code: 'NOVENA24' });
+    expect(bodies.some((p) => p['action'] === 'register' || p['action'] === 'note')).toBe(false);
+    expect(notes).toEqual([]);
+    expect(gifts.size).toBe(1);
+
+    // The next message is a normal one, not an intake answer.
+    (answer as jest.Mock).mockResolvedValue({ reply: 'Hola', booking: false, handoff: false });
+    await say(c, inbound({ id: 'wamid.p2', text: 'gracias, ¿qué más hacen?', timestamp: MID_TS + 60 }));
+    expect(intake).not.toHaveBeenCalled();
+    expect(answer).toHaveBeenCalled();
+  });
+
+  test('a slots claim inside the window wins and starts the audit intake', async () => {
+    inWindow();
+    const { mock, notes, bodies } = promoFetch();
+    const { ctx } = makeCtx();
+    const c = new Conversation(ctx as never, REGISTRY_ENV(mock) as never);
+
+    await say(c, inbound({ id: 'wamid.s1', text: 'Hola, traigo el código TESTSLOTS', timestamp: MID_TS }));
+
+    expect(answer).not.toHaveBeenCalled();
+    expect(classify).not.toHaveBeenCalled();
+    expect(runModel).not.toHaveBeenCalled();
+    expect(clientTexts()).toContain('test ganado N.º 1/2.');
+    expect(clientTexts()).toContain('ask');
+    expect(bodies).toContainEqual(expect.objectContaining({ action: 'promo', code: 'TESTSLOTS' }));
     expect(bodies).toContainEqual(expect.objectContaining({ action: 'register', phone: CLIENT, kind: 'handoff' }));
-    const note = notes.find((n) => n['tag'] === 'NOVENA');
-    expect(note).toMatchObject({ name: 'ana', priority: 'normal' });
-    expect(String(note?.['text'])).toContain('1/3');
+    expect(notes.find((n) => n['tag'] === 'TESTSLOTS')).toMatchObject({ name: 'ana', priority: 'normal' });
 
     // The win continues into the normal audit intake: the next answer is
     // handled as an intake answer, never as a fresh claim.
     (intake as jest.Mock).mockResolvedValue({ status: 'more', reply: 'cuéntame más' });
-    await say(c, inbound({ id: 'wamid.p2', text: 'soy diseñadora, uso excel', timestamp: MID_TS + 60 }));
+    await say(c, inbound({ id: 'wamid.s2', text: 'soy diseñadora, uso excel', timestamp: MID_TS + 60 }));
     expect(intake).toHaveBeenCalled();
     expect(clientTexts()).toContain('cuéntame más');
   });
 
-  test('slots 1 to 3 go to the first three clients, the fourth is full', async () => {
+  test('slots go to the first two clients, the third is full', async () => {
     inWindow();
     const { mock, slots } = promoFetch();
-    const phones = [CLIENT, '573009998877', '573008887766', '573007776655'];
-    for (let i = 0; i < 3; i += 1) {
+    const phones = [CLIENT, '573009998877', '573007776655'];
+    for (let i = 0; i < 2; i += 1) {
       const { ctx } = makeCtx();
       const c = new Conversation(ctx as never, REGISTRY_ENV(mock) as never);
       await say(
         c,
-        inbound({ id: 'wamid.s' + i, from: phones[i], text: 'NOVENA24', timestamp: MID_TS + i })
+        inbound({ id: 'wamid.s' + i, from: phones[i], text: 'TESTSLOTS', timestamp: MID_TS + i })
       );
       const texts = (sendText as jest.Mock).mock.calls
         .filter((call) => call[1] === phones[i])
         .map((call) => call[2] as string);
-      expect(texts).toContain(PROMO_TEXT.es.won(i + 1));
+      expect(texts).toContain('test ganado N.º ' + (i + 1) + '/2.');
     }
     const { ctx } = makeCtx();
     const c = new Conversation(ctx as never, REGISTRY_ENV(mock) as never);
-    await say(c, inbound({ id: 'wamid.s4', from: phones[3], text: 'NOVENA24', timestamp: MID_TS + 10 }));
-    const fourth = (sendText as jest.Mock).mock.calls
-      .filter((call) => call[1] === phones[3])
+    await say(c, inbound({ id: 'wamid.s4', from: phones[2], text: 'TESTSLOTS', timestamp: MID_TS + 10 }));
+    const third = (sendText as jest.Mock).mock.calls
+      .filter((call) => call[1] === phones[2])
       .map((call) => call[2] as string);
-    expect(fourth).toContain(PROMO_TEXT.es.full);
-    expect(slots.size).toBe(3);
+    expect(third).toContain('test full');
+    expect(slots.size).toBe(2);
     expect(answer).not.toHaveBeenCalled();
     expect(runModel).not.toHaveBeenCalled();
   });
 
-  test('the same client claiming twice keeps slot 1 and takes no new one', async () => {
+  test('the same client claiming the gift twice gets the link again', async () => {
     inWindow();
-    const { mock, slots } = promoFetch();
+    const { mock, gifts } = promoFetch();
     const { ctx } = makeCtx();
     const c = new Conversation(ctx as never, REGISTRY_ENV(mock) as never);
 
     await say(c, inbound({ id: 'wamid.d1', text: 'NOVENA24', timestamp: MID_TS }));
     await say(c, inbound({ id: 'wamid.d2', text: 'novena 24 otra vez', timestamp: MID_TS + 60 }));
 
-    expect(clientTexts()).toContain(PROMO_TEXT.es.won(1));
-    expect(clientTexts()).toContain(PROMO_TEXT.es.already);
-    expect(slots.size).toBe(1);
-
-    // The untouched second slot still goes to the next new client.
-    const { ctx: ctx2 } = makeCtx();
-    const c2 = new Conversation(ctx2 as never, REGISTRY_ENV(mock) as never);
-    await say(c2, inbound({ id: 'wamid.d3', from: '573009998877', text: 'NOVENA24', timestamp: MID_TS + 120 }));
-    const second = (sendText as jest.Mock).mock.calls
-      .filter((call) => call[1] === '573009998877')
-      .map((call) => call[2] as string);
-    expect(second).toContain(PROMO_TEXT.es.won(2));
+    expect(clientTexts()).toContain(GIFT_ES);
+    expect(clientTexts()).toContain(GIFT.texts.es.already);
+    expect(clientTexts().filter((t) => t.includes('guia-fabrica-de-software'))).toHaveLength(2);
+    expect(gifts.size).toBe(1);
     expect(answer).not.toHaveBeenCalled();
   });
 
@@ -3390,7 +3442,7 @@ describe('NOVENA24 promotion', () => {
 
     await say(c, inbound({ id: 'wamid.e1', text: 'NOVENA24' }));
 
-    expect(clientTexts()).toContain(PROMO_TEXT.es.early);
+    expect(clientTexts()).toContain(GIFT.texts.es.early);
     expect((await notePosts(fetchMock)).some((p) => p['action'] === 'promo' || p['action'] === 'register' || p['action'] === 'note')).toBe(false);
     expect(answer).not.toHaveBeenCalled();
     expect(runModel).not.toHaveBeenCalled();
@@ -3404,7 +3456,7 @@ describe('NOVENA24 promotion', () => {
 
     await say(c, inbound({ id: 'wamid.z1', text: 'NOVENA24' }));
 
-    expect(clientTexts()).toContain(PROMO_TEXT.es.ended);
+    expect(clientTexts()).toContain(GIFT.texts.es.ended);
     expect((await notePosts(fetchMock)).some((p) => p['action'] === 'promo' || p['action'] === 'register' || p['action'] === 'note')).toBe(false);
     expect(answer).not.toHaveBeenCalled();
     expect(runModel).not.toHaveBeenCalled();
@@ -3419,7 +3471,7 @@ describe('NOVENA24 promotion', () => {
 
     await say(c, inbound({ id: 'wamid.l1', text: '¿me das el novena 24 porfa?', timestamp: MID_TS }));
 
-    expect(clientTexts()).toContain(PROMO_TEXT.es.won(1));
+    expect(clientTexts()).toContain(GIFT_ES);
     expect(runModel).not.toHaveBeenCalled();
 
     const { ctx: ctx2 } = makeCtx();
@@ -3437,7 +3489,7 @@ describe('NOVENA24 promotion', () => {
 
     await say(c, inbound({ id: 'wamid.en1', text: 'Hi, I want NOVENA24', timestamp: MID_TS }));
 
-    expect(clientTexts()).toContain(PROMO_TEXT.en.won(1));
+    expect(clientTexts()).toContain(GIFT_EN);
     expect(classify).not.toHaveBeenCalled();
     expect(answer).not.toHaveBeenCalled();
     expect(runModel).not.toHaveBeenCalled();
