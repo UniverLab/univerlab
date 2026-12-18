@@ -721,6 +721,75 @@ describe('handleResendRequest', () => {
     );
   });
 
+  it('moves a pending request to a corrected address and restarts the reminders', async () => {
+    const bucket = makeBucket();
+    const { calls, fetch } = makeFetch();
+    const { id } = await createOk(bucket, fetch);
+    // The old inbox already got its first reminder: that follow-up says
+    // nothing about the new one, so the flags restart.
+    const stamped = sidecarOf(bucket, id);
+    stamped['reminder1At'] = new Date(NOW).toISOString();
+    bucket.files.set(`requests/${id}.json`, new TextEncoder().encode(JSON.stringify(stamped)));
+    const before = calls.filter((c) => c.url === 'https://api.resend.com/emails').length;
+    const res = await handleResendRequest(
+      post('/api/sign-resend', JSON.stringify({ id, email: 'ceo@cruton.com.co' }), 'owner-jwt', true),
+      envOf(bucket, fetch),
+      depsOf(fetch),
+    );
+    expect(res.status).toBe(200);
+    const after = sidecarOf(bucket, id);
+    expect(after['signerEmail']).toBe('ceo@cruton.com.co');
+    expect(after['reminder1At']).toBeNull();
+    expect(after['reminder2At']).toBeNull();
+    const invites = calls.filter((c) => c.url === 'https://api.resend.com/emails');
+    expect(invites.length).toBe(before + 1);
+    expect(JSON.parse(String(invites[invites.length - 1].init!.body))).toEqual(
+      expect.objectContaining({ to: ['ceo@cruton.com.co'] }),
+    );
+  });
+
+  it('answers 400 for a malformed replacement email and keeps the old address', async () => {
+    const bucket = makeBucket();
+    const { calls, fetch } = makeFetch();
+    const { id } = await createOk(bucket, fetch);
+    const before = calls.filter((c) => c.url === 'https://api.resend.com/emails').length;
+    const res = await handleResendRequest(
+      post('/api/sign-resend', JSON.stringify({ id, email: 'not-an-email' }), 'owner-jwt', true),
+      envOf(bucket, fetch),
+      depsOf(fetch),
+    );
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: string }).error).toBe('invalid');
+    expect(sidecarOf(bucket, id)['signerEmail']).toBe(SIGNER);
+    expect(calls.filter((c) => c.url === 'https://api.resend.com/emails')).toHaveLength(before);
+  });
+
+  it('answers 409 for a signed request even with a replacement email', async () => {
+    const bucket = makeBucket();
+    const { fetch } = makeFetch();
+    const { id, hash } = await createOk(bucket, fetch);
+    const env = envOf(bucket, fetch);
+    const deps = depsOf(fetch);
+    const signed = await handleSignComplete(
+      post(
+        '/api/sign-complete',
+        JSON.stringify({ id, name: 'María López', idNumber: '12345678', accept: true, hash }),
+        'signer-jwt',
+        true,
+      ),
+      env,
+      deps,
+    );
+    expect(signed.status).toBe(200);
+    const res = await handleResendRequest(
+      post('/api/sign-resend', JSON.stringify({ id, email: 'ceo@cruton.com.co' }), 'owner-jwt', true),
+      env,
+      deps,
+    );
+    expect(res.status).toBe(409);
+    expect(sidecarOf(bucket, id)['signerEmail']).toBe(SIGNER);
+  });
+
   it('answers 410 for an expired request', async () => {
     const bucket = makeBucket();
     const { fetch } = makeFetch();

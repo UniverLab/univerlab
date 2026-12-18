@@ -230,6 +230,19 @@ async function readId(request: Request): Promise<string | null> {
   }
 }
 
+/** The resend body: the request id plus an optional corrected inbox. */
+async function readResendBody(request: Request): Promise<{ id: string | null; newEmail: unknown }> {
+  try {
+    const body = (await request.json()) as Record<string, unknown>;
+    return {
+      id: typeof body['id'] === 'string' ? (body['id'] as string) : null,
+      newEmail: body['email'],
+    };
+  } catch {
+    return { id: null, newEmail: undefined };
+  }
+}
+
 /** POST /api/sign-revoke: the owner cancels a request (FR5). The signer
  *  link then reads as revoked; a signed request can no longer be revoked. */
 export async function handleRevokeRequest(request: Request, env: SignEnv, deps: SignDeps): Promise<Response> {
@@ -254,14 +267,18 @@ export async function handleRevokeRequest(request: Request, env: SignEnv, deps: 
 }
 
 /** POST /api/sign-resend: the owner re-sends the invitation mail (FR5).
- *  Only a pending, unexpired request can be re-sent. */
+ *  Only a pending, unexpired request can be re-sent. An optional `email`
+ *  moves the request to a corrected address first: the contract, the
+ *  signature slot and the expiry stay, only the inbox changes, and the
+ *  reminder flags restart — the follow-up the old inbox got says nothing
+ *  about the new one. */
 export async function handleResendRequest(request: Request, env: SignEnv, deps: SignDeps): Promise<Response> {
   const now = deps.now ?? Date.now;
   const email = await authedEmail(request, env, deps);
   if (!email) return json({ ok: false, error: 'unauthorized' }, 401);
   if (!isOwnerEmail(email, env)) return json({ ok: false, error: 'forbidden' }, 403);
   if (!env.SIGN_DOCS) return json({ ok: false, error: 'unavailable' }, 503);
-  const id = await readId(request);
+  const { id, newEmail } = await readResendBody(request);
   if (!isRequestId(id)) return json({ ok: false, error: 'invalid' }, 400);
   const req = await loadRequest(env.SIGN_DOCS, id);
   if (!req) return json({ ok: false, error: 'missing' }, 404);
@@ -270,18 +287,25 @@ export async function handleResendRequest(request: Request, env: SignEnv, deps: 
   if (req.status !== 'pending' || isExpired(req.createdAt, now())) {
     return json({ ok: false, error: 'expired' }, 410);
   }
+  let target = req;
+  if (newEmail !== undefined && newEmail !== null && newEmail !== '') {
+    if (typeof newEmail !== 'string' || !EMAIL_RE.test(newEmail)) return json({ ok: false, error: 'invalid' }, 400);
+    if (newEmail !== req.signerEmail) {
+      target = { ...req, signerEmail: newEmail, reminder1At: null, reminder2At: null };
+    }
+  }
   const origin = new URL(request.url).origin;
-  const link = `${origin}${req.lang === 'es' ? '/es' : ''}/sign/${req.id}`;
-  const dict = req.lang === 'es' ? es.sign : en.sign;
+  const link = `${origin}${target.lang === 'es' ? '/es' : ''}/sign/${target.id}`;
+  const dict = target.lang === 'es' ? es.sign : en.sign;
   // The booking option travels only while the session is still unbooked:
   // a fresh capability rotates the old mailed link out.
   let bookingLink: string | undefined;
-  let next = req;
-  if (req.bookingTokenHash && !req.bookedAt) {
+  let next = target;
+  if (target.bookingTokenHash && !target.bookedAt) {
     const uuid = deps.uuid ?? newRequestId;
     const token = uuid();
-    bookingLink = bookingUrlFor(origin, req.lang, req.id, token);
-    next = { ...req, bookingTokenHash: await sha256Hex(new TextEncoder().encode(token)) };
+    bookingLink = bookingUrlFor(origin, target.lang, target.id, token);
+    next = { ...target, bookingTokenHash: await sha256Hex(new TextEncoder().encode(token)) };
     try {
       await saveRequest(env.SIGN_DOCS, next);
     } catch {
@@ -291,11 +315,11 @@ export async function handleResendRequest(request: Request, env: SignEnv, deps: 
   await sendMail(
     env,
     inviteMail(dict, {
-      to: req.signerEmail,
-      signerName: req.signerName,
-      title: req.title,
+      to: next.signerEmail,
+      signerName: next.signerName,
+      title: next.title,
       link,
-      lang: req.lang,
+      lang: next.lang,
       ...(bookingLink ? { bookingLink } : {}),
     }),
     deps.fetchImpl,

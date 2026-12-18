@@ -26,6 +26,7 @@ interface OwnerStrings {
   copyLink: string;
   copied: string;
   resend: string;
+  resendEmailPrompt: string;
   revoke: string;
   confirmRevoke: string;
   daysLeft: string;
@@ -138,13 +139,18 @@ export function initOwnerPage(s: OwnerStrings): void {
     }, 2000);
   };
 
-  const postAction = async (path: '/api/sign-resend' | '/api/sign-revoke', id: string, btn: HTMLButtonElement): Promise<void> => {
+  const postAction = async (
+    path: '/api/sign-resend' | '/api/sign-revoke',
+    id: string,
+    btn: HTMLButtonElement,
+    email?: string,
+  ): Promise<void> => {
     btn.disabled = true;
     try {
       const res = await fetch(path, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id }),
+        body: JSON.stringify(email === undefined ? { id } : { id, email }),
       });
       const body = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
       if (!res.ok || !body?.ok) throw new Error(body?.error ?? `HTTP ${res.status}`);
@@ -250,7 +256,13 @@ export function initOwnerPage(s: OwnerStrings): void {
     if (display === 'pending') {
       wrap.append(
         actionButton(s.resend, (btn) => {
-          void postAction('/api/sign-resend', r.id, btn);
+          // The signer may have handed over a bad address: offer it back
+          // editable, and a changed value moves the request before resending.
+          const next = window.prompt(s.resendEmailPrompt, r.signerEmail);
+          if (next === null) return;
+          const email = next.trim();
+          if (email === '') return;
+          void postAction('/api/sign-resend', r.id, btn, email === r.signerEmail ? undefined : email);
         }),
       );
       wrap.append(

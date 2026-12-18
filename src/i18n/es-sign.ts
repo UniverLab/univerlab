@@ -99,6 +99,7 @@ export const sign = {
     copyLink: 'Copiar enlace',
     copied: 'Copiado',
     resend: 'Reenviar',
+    resendEmailPrompt: 'Correo del firmante (puedes corregirlo antes de reenviar):',
     revoke: 'Revocar',
     confirmRevoke: '¿Revocar esta solicitud? El enlace de firma dejará de funcionar.',
     daysLeft: 'quedan {n} días',

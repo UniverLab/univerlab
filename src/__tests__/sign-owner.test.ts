@@ -23,6 +23,7 @@ const STRINGS = {
   copyLink: 'Copy link',
   copied: 'Copied',
   resend: 'Resend',
+  resendEmailPrompt: 'Email?',
   revoke: 'Revoke',
   confirmRevoke: 'Revoke?',
   daysLeft: '{n} days left',
@@ -275,6 +276,28 @@ describe('initOwnerPage actions', () => {
       .mockResolvedValueOnce(okJson({ ok: true, id: ROWS[0].id, link: 'https://x/sign/aaa' }))
       .mockResolvedValueOnce(okJson({ ok: true, requests: [ROWS[0]] }));
     (globalThis as Record<string, unknown>)['fetch'] = fetchMock;
+    (window as unknown as Record<string, unknown>)['prompt'] = jest.fn(() => ROWS[0].signerEmail);
+    initOwnerPage(STRINGS);
+    await flush();
+    const resend = [...w.list.querySelectorAll('button')].find((b) => b.textContent === 'Resend')!;
+    resend.dispatchEvent(new Event('click', { bubbles: true }));
+    await flush();
+    await flush();
+    expect((window as unknown as Record<string, jest.Mock>)['prompt']).toHaveBeenCalledWith('Email?', ROWS[0].signerEmail);
+    expect(fetchMock.mock.calls[1]?.[0]).toBe('/api/sign-resend');
+    expect(JSON.parse(String((fetchMock.mock.calls[1]?.[1] as { body: string }).body))).toEqual({ id: ROWS[0].id });
+    expect(w.list.querySelectorAll('tr')).toHaveLength(1);
+    delete (window as unknown as Record<string, unknown>)['prompt'];
+  });
+
+  it('sends the corrected address when the prompt value changes', async () => {
+    const w = mount();
+    const fetchMock = jest.fn()
+      .mockResolvedValueOnce(okJson({ ok: true, requests: [ROWS[0]] }))
+      .mockResolvedValueOnce(okJson({ ok: true, id: ROWS[0].id, link: 'https://x/sign/aaa' }))
+      .mockResolvedValueOnce(okJson({ ok: true, requests: [ROWS[0]] }));
+    (globalThis as Record<string, unknown>)['fetch'] = fetchMock;
+    (window as unknown as Record<string, unknown>)['prompt'] = jest.fn(() => 'ceo@cruton.com.co');
     initOwnerPage(STRINGS);
     await flush();
     const resend = [...w.list.querySelectorAll('button')].find((b) => b.textContent === 'Resend')!;
@@ -282,8 +305,25 @@ describe('initOwnerPage actions', () => {
     await flush();
     await flush();
     expect(fetchMock.mock.calls[1]?.[0]).toBe('/api/sign-resend');
-    expect(JSON.parse(String((fetchMock.mock.calls[1]?.[1] as { body: string }).body))).toEqual({ id: ROWS[0].id });
-    expect(w.list.querySelectorAll('tr')).toHaveLength(1);
+    expect(JSON.parse(String((fetchMock.mock.calls[1]?.[1] as { body: string }).body))).toEqual({
+      id: ROWS[0].id,
+      email: 'ceo@cruton.com.co',
+    });
+    delete (window as unknown as Record<string, unknown>)['prompt'];
+  });
+
+  it('skips the resend POST when the prompt is dismissed', async () => {
+    const w = mount();
+    const fetchMock = jest.fn().mockResolvedValueOnce(okJson({ ok: true, requests: [ROWS[0]] }));
+    (globalThis as Record<string, unknown>)['fetch'] = fetchMock;
+    (window as unknown as Record<string, unknown>)['prompt'] = jest.fn(() => null);
+    initOwnerPage(STRINGS);
+    await flush();
+    const resend = [...w.list.querySelectorAll('button')].find((b) => b.textContent === 'Resend')!;
+    resend.dispatchEvent(new Event('click', { bubbles: true }));
+    await flush();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    delete (window as unknown as Record<string, unknown>)['prompt'];
   });
 
   it('revokes after confirm and shows the revoked row', async () => {
@@ -328,6 +368,7 @@ describe('initOwnerPage actions', () => {
       .mockResolvedValueOnce(okJson({ ok: true, requests: [ROWS[0]] }))
       .mockResolvedValueOnce(okJson({ ok: false, error: 'expired' }, false));
     (globalThis as Record<string, unknown>)['fetch'] = fetchMock;
+    (window as unknown as Record<string, unknown>)['prompt'] = jest.fn(() => ROWS[0].signerEmail);
     initOwnerPage(STRINGS);
     await flush();
     const resend = [...w.list.querySelectorAll('button')].find((b) => b.textContent === 'Resend')!;
@@ -336,6 +377,7 @@ describe('initOwnerPage actions', () => {
     await flush();
     expect(w.error.textContent).toBe('Upload failed (expired)');
     expect(w.error.hidden).toBe(false);
+    delete (window as unknown as Record<string, unknown>)['prompt'];
   });
 });
 

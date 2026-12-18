@@ -94,6 +94,7 @@ export const sign = {
     copyLink: 'Copy link',
     copied: 'Copied',
     resend: 'Resend',
+    resendEmailPrompt: 'Signer email (you can correct it before resending):',
     revoke: 'Revoke',
     confirmRevoke: 'Revoke this request? The signing link will stop working.',
     daysLeft: '{n} days left',

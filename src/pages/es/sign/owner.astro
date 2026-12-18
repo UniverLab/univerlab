@@ -94,6 +94,7 @@ const a = t.sign;
         data-copy-link={a.copyLink}
         data-copied={a.copied}
         data-resend={a.resend}
+        data-resend-email-prompt={a.resendEmailPrompt}
         data-revoke={a.revoke}
         data-confirm-revoke={a.confirmRevoke}
         data-days-left={a.daysLeft}
@@ -131,6 +132,7 @@ const a = t.sign;
       copyLink: el?.dataset['copyLink'] ?? '',
       copied: el?.dataset['copied'] ?? '',
       resend: el?.dataset['resend'] ?? '',
+      resendEmailPrompt: el?.dataset['resendEmailPrompt'] ?? '',
       revoke: el?.dataset['revoke'] ?? '',
       confirmRevoke: el?.dataset['confirmRevoke'] ?? '',
       daysLeft: el?.dataset['daysLeft'] ?? '',
