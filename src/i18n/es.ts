@@ -5,6 +5,7 @@ import type { Dict } from './en';
 import { experiments } from './es-experiments.ts';
 import { sign } from './es-sign.ts';
 import { admin } from './es-admin.ts';
+import { PRICES, formatCop } from '../lib/prices.ts';
 
 export const es: Dict = {
   meta: {
@@ -807,7 +808,7 @@ export const es: Dict = {
           'Cómo usa su equipo la inteligencia artificial, revisado con rigor',
           'Hallazgos con evidencia · matriz de riesgo · hoja de ruta',
         ],
-        tail: 'Desde USD 400 · página dedicada, informe PDF y repositorio',
+        tail: `Desde USD ${PRICES.audit.usd} · página dedicada, informe PDF y repositorio`,
         link: 'Leer las auditorías',
       },
       install: {
@@ -901,9 +902,9 @@ export const es: Dict = {
       ['Sistemas existentes', 'Evaluar soluciones de IA y automatización, identificar riesgos y encontrar oportunidades concretas de mejora.'],
     ] as [string, string][] },
     tags: { kicker: 'Servicios y precios', items: [
-      ['Consulta', 'USD 45 / hora', 'En Colombia: 150.000 COP / hora', 'Una hora con quienes construyen este laboratorio, para analizar tu idea, problema o proceso. Exploramos alternativas y te ayudamos a identificar una solución técnicamente viable en automatización e inteligencia artificial. Cada respuesta sale de algo que ya construimos, usamos y rompimos en el laboratorio.', 'Pensemos cómo resolverlo'],
-      ['Solución con agentes', 'Desde USD 150', 'En Colombia: desde 550.000 COP', 'Diseñamos e instalamos la solución que tu caso pide: agentes, asistentes de WhatsApp, flujos automatizados e integraciones. Incluye 30 días de soporte contados desde la instalación.', 'Construyamos lo que necesitas'],
-      ['Auditoría', 'Desde USD 400', 'En Colombia: desde 1.500.000 COP', 'Una revisión independiente de tus sistemas de inteligencia artificial y automatización, con evidencia reproducible para cada hallazgo. Identificamos riesgos, verificamos su comportamiento y documentamos hallazgos y oportunidades de mejora, con la hoja de ruta por escrito.', 'Revisemos lo que ya tienes'],
+      ['Consulta', `USD ${PRICES.consultation.usd} / hora`, `En Colombia: ${formatCop(PRICES.consultation.cop, 'es')} COP / hora`, 'Una hora con quienes construyen este laboratorio, para analizar tu idea, problema o proceso. Exploramos alternativas y te ayudamos a identificar una solución técnicamente viable en automatización e inteligencia artificial. Cada respuesta sale de algo que ya construimos, usamos y rompimos en el laboratorio.', 'Pensemos cómo resolverlo'],
+      ['Solución con agentes', `Desde USD ${PRICES.agents.usd}`, `En Colombia: desde ${formatCop(PRICES.agents.cop, 'es')} COP`, 'Diseñamos e instalamos la solución que tu caso pide: agentes, asistentes de WhatsApp, flujos automatizados e integraciones. Incluye 30 días de soporte contados desde la instalación.', 'Construyamos lo que necesitas'],
+      ['Auditoría', `Desde USD ${PRICES.audit.usd}`, `En Colombia: desde ${formatCop(PRICES.audit.cop, 'es')} COP`, 'Una revisión independiente de tus sistemas de inteligencia artificial y automatización, con evidencia reproducible para cada hallazgo. Identificamos riesgos, verificamos su comportamiento y documentamos hallazgos y oportunidades de mejora, con la hoja de ruta por escrito.', 'Revisemos lo que ya tienes'],
     ] as [string, string, string, string, string][] },
     freeCall: { figure: 'Gratis', cond: 'Vemos qué necesitas y si el Banco de trabajo es el lugar indicado.' },
     solutions: {
@@ -933,7 +934,7 @@ export const es: Dict = {
         ['Sesión de recorrido', 'Una sesión para recorrer la solución y dejar a tu equipo usándola.'],
         ['30 días de soporte', 'Soporte durante 30 días contados desde la instalación.'],
       ] as [string, string][] },
-      price: { kicker: 'Precio', text: 'Desde USD 150, con 30 días de soporte contados desde la instalación. El alcance y el precio final quedan por escrito antes de empezar.', cop: 'En Colombia: desde 550.000 COP. El alcance y el precio final quedan por escrito antes de empezar.' },
+      price: { kicker: 'Precio', text: `Desde USD ${PRICES.agents.usd}, con 30 días de soporte contados desde la instalación. El alcance y el precio final quedan por escrito antes de empezar.`, cop: `En Colombia: desde ${formatCop(PRICES.agents.cop, 'es')} COP. El alcance y el precio final quedan por escrito antes de empezar.` },
     },
     how: { kicker: 'Primero entendemos. Después decidimos.', intro: 'No necesitas llegar con una especificación técnica. Cuéntanos qué quieres conseguir y exploraremos contigo el camino más adecuado.', steps: [
       ['Cuéntanos', 'Comparte tu idea, necesidad o problema. Queremos entender el contexto antes de hablar de tecnología.'],
@@ -996,12 +997,12 @@ export const es: Dict = {
       ] as [string, string][] },
       not: { kicker: 'Lo que una auditoría no es', text: 'Una auditoría no es una certificación ni una garantía de seguridad continua. No cotiza ni construye las correcciones. Sus hallazgos siguen privados hasta que apruebes su publicación.' },
       impl: { kicker: 'La implementación, un servicio aparte', paras: [
-        'Construir la solución agéntica que recomienda la auditoría es el servicio de solución agéntica del Banco de trabajo, desde USD 150 (desde 550.000 COP en Colombia): también puedes construirla con el informe o reservar horas de consulta pagadas.',
+        `Construir la solución agéntica que recomienda la auditoría es el servicio de solución agéntica del Banco de trabajo, desde USD ${PRICES.agents.usd} (desde ${formatCop(PRICES.agents.cop, 'es')} COP en Colombia): también puedes construirla con el informe o reservar horas de consulta pagadas.`,
         'Trae 30 días de soporte contados desde la instalación.',
         'No incluye tus suscripciones, tus harnesses ni tus tokens de modelos: son tus propias cuentas y tus propios costos.',
       ] },
       privacy: { kicker: 'Confidencialidad', text: 'Usamos tus datos solo para la auditoría. El informe, las evidencias, tus datos y el repositorio de la auditoría se eliminan 6 meses después de la entrega, o antes si lo pides, salvo una auditoría con autorización de publicación firmada que aún no se publica, que se conserva hasta que se publique o hasta que el proceso de publicación se cierre.', link: 'El detalle está en la política de privacidad →' },
-      price: { kicker: 'Precio', text: 'Desde USD 400. El alcance y el precio final quedan por escrito antes de empezar. Las auditorías y las soluciones agénticas se pagan 50 % a la firma del encargo y 50 % a la entrega.', cop: 'En Colombia: desde 1.500.000 COP. El alcance y el precio final quedan por escrito antes de empezar.' },
+      price: { kicker: 'Precio', text: `Desde USD ${PRICES.audit.usd}. El alcance y el precio final quedan por escrito antes de empezar. Las auditorías y las soluciones agénticas se pagan 50 % a la firma del encargo y 50 % a la entrega.`, cop: `En Colombia: desde ${formatCop(PRICES.audit.cop, 'es')} COP. El alcance y el precio final quedan por escrito antes de empezar.` },
       cardLink: 'Qué revisamos y qué entregamos →',
       offers: { kicker: 'Publicar tu auditoría', founding: {
         title: 'Auditorías fundadoras',

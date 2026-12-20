@@ -4,7 +4,7 @@
 // buzón"). Its red flag is up and a round badge counts while the queue holds
 // unopened mail; both go down when it empties. A click opens the next letter.
 import { getLang, useTranslations } from '../i18n';
-import { experiments } from '../lib/experiments';
+import { liveExperiments } from '../lib/experiments';
 import '../styles/mail.css';
 
 const lang = getLang(Astro.url);
@@ -13,7 +13,8 @@ const t = useTranslations(lang);
 const copy = { ...t.header.mailbox, types: t.today.logbook.types };
 
 // What a lab letter needs at runtime: identity, number and essence colour.
-const exps = experiments.map((e) => ({
+// A live listing: archived experiments leave the mailbox for /archive.
+const exps = liveExperiments.map((e) => ({
   id: e.id,
   name: e.name,
   number: e.number,

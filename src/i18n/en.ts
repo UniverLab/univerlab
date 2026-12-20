@@ -4,6 +4,7 @@
 import { experiments } from './en-experiments.ts';
 import { sign } from './en-sign.ts';
 import { admin } from './en-admin.ts';
+import { PRICES, formatCop } from '../lib/prices.ts';
 
 export const en = {
   meta: {
@@ -813,7 +814,7 @@ export const en = {
           'How your team uses artificial intelligence, reviewed with rigour',
           'Findings with evidence · risk chart · roadmap',
         ],
-        tail: 'From USD 400 · dedicated page, PDF report and repository',
+        tail: `From USD ${PRICES.audit.usd} · dedicated page, PDF report and repository`,
         link: 'Read the audits',
       },
       install: {
@@ -907,9 +908,9 @@ export const en = {
       ['Existing systems', 'Evaluate AI and automation solutions, identify risks and find concrete opportunities for improvement.'],
     ] as [string, string][] },
     tags: { kicker: 'Services and prices', items: [
-      ['Consultation', 'USD 45 / hour', 'COP 150,000 / hour', 'An hour with the people who build this lab, to examine your idea, problem or process. We explore alternatives and help you identify a technically viable automation or artificial intelligence solution. Every answer comes from something we already built, used and broke in the lab.', 'Let’s think it through'],
-      ['Agent solution', 'From USD 150', 'In Colombia: from COP 550,000', 'We design and install the solution your case calls for: agents, WhatsApp assistants, automated flows and integrations. It includes 30 days of support counted from installation.', 'Let’s build what you need'],
-      ['Audit', 'From USD 400', 'In Colombia: from COP 1,500,000', 'An independent review of your automation and artificial intelligence systems, with reproducible evidence for every finding. We identify risks, verify their behavior, and document findings and opportunities for improvement, with the roadmap in writing.', 'Let’s review what you have'],
+      ['Consultation', `USD ${PRICES.consultation.usd} / hour`, `COP ${formatCop(PRICES.consultation.cop, 'en')} / hour`, 'An hour with the people who build this lab, to examine your idea, problem or process. We explore alternatives and help you identify a technically viable automation or artificial intelligence solution. Every answer comes from something we already built, used and broke in the lab.', 'Let’s think it through'],
+      ['Agent solution', `From USD ${PRICES.agents.usd}`, `In Colombia: from COP ${formatCop(PRICES.agents.cop, 'en')}`, 'We design and install the solution your case calls for: agents, WhatsApp assistants, automated flows and integrations. It includes 30 days of support counted from installation.', 'Let’s build what you need'],
+      ['Audit', `From USD ${PRICES.audit.usd}`, `In Colombia: from COP ${formatCop(PRICES.audit.cop, 'en')}`, 'An independent review of your automation and artificial intelligence systems, with reproducible evidence for every finding. We identify risks, verify their behavior, and document findings and opportunities for improvement, with the roadmap in writing.', 'Let’s review what you have'],
     ] as [string, string, string, string, string][] },
     freeCall: { figure: 'Free', cond: 'We look at what you need and whether the Workbench is the right place for it.' },
     solutions: {
@@ -939,7 +940,7 @@ export const en = {
         ['Walkthrough session', 'A session to walk through the solution and leave your team using it.'],
         ['30 days of support', 'Support for 30 days counted from installation.'],
       ] as [string, string][] },
-      price: { kicker: 'Price', text: 'From USD 150, with 30 days of support counted from installation. The scope and the final price are agreed in writing before we start.', cop: 'In Colombia: from COP 550,000. The scope and the final price are agreed in writing before we start.' },
+      price: { kicker: 'Price', text: `From USD ${PRICES.agents.usd}, with 30 days of support counted from installation. The scope and the final price are agreed in writing before we start.`, cop: `In Colombia: from COP ${formatCop(PRICES.agents.cop, 'en')}. The scope and the final price are agreed in writing before we start.` },
     },
     how: { kicker: 'First, we understand. Then, we decide.', intro: 'You don’t need to arrive with a technical specification. Tell us what you want to achieve and we’ll explore the right approach with you.', steps: [
       ['Tell us', 'Share your idea, need or problem. We want to understand the context before discussing technology.'],
@@ -1002,12 +1003,12 @@ export const en = {
       ] as [string, string][] },
       not: { kicker: 'What an audit is not', text: 'An audit is not a certification or a guarantee of continuous security. It does not price or build the fixes. Its findings stay private until you approve publishing.' },
       impl: { kicker: 'The build, a separate service', paras: [
-        "Building the agentic solution the audit recommends is the Workbench's agentic-solution service, from USD 150 (from COP 550,000 in Colombia): you can also build it from the report or book paid consultation hours.",
+        `Building the agentic solution the audit recommends is the Workbench's agentic-solution service, from USD ${PRICES.agents.usd} (from COP ${formatCop(PRICES.agents.cop, 'en')} in Colombia): you can also build it from the report or book paid consultation hours.`,
         'It comes with 30 days of support counted from installation.',
         'It does not include your subscriptions, your harnesses or your model tokens: those are your own accounts and your own costs.',
       ] },
       privacy: { kicker: 'Confidentiality', text: 'We use your data only for the audit. The report, the evidence, your data and the audit repository are deleted 6 months after delivery, or sooner if you ask, except for an audit with a signed publication authorisation that is not yet published, which is kept until it is published or the publication process closes.', link: 'The detail is in the privacy policy →' },
-      price: { kicker: 'Price', text: 'From USD 400. The scope and the final price are agreed in writing before we start. Audits and agentic solutions are paid 50 % when the order is signed and 50 % on delivery.', cop: 'In Colombia: from COP 1,500,000. The scope and the final price are agreed in writing before we start.' },
+      price: { kicker: 'Price', text: `From USD ${PRICES.audit.usd}. The scope and the final price are agreed in writing before we start. Audits and agentic solutions are paid 50 % when the order is signed and 50 % on delivery.`, cop: `In Colombia: from COP ${formatCop(PRICES.audit.cop, 'en')}. The scope and the final price are agreed in writing before we start.` },
       cardLink: 'What we review and what you receive →',
       offers: { kicker: 'Publishing your audit', founding: {
         title: 'Founding audits',
