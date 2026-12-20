@@ -96,6 +96,46 @@ const bookingApi = import.meta.env.PUBLIC_BOOKING_API || 'https://booking.univer
     </section>
 
     <section
+      id="admin-announcements"
+      class="admin-card"
+      data-sse="https://announcements.univerlab.org/events"
+      data-announcements-empty={a.announcementsEmpty}
+      data-th-title={a.thTitle}
+      data-th-state={a.thState}
+      data-th-entries={a.thEntries}
+      data-th-actions={a.thActions}
+      data-entries-line={a.entriesLine}
+      data-schedule={a.schedule}
+      data-publish-ann={a.publishAnn}
+      data-retract={a.retract}
+      data-confirm-retract={a.confirmRetract}
+      data-owner-ok-label={a.ownerOkLabel}
+      data-draft-title={a.draftTitle}
+      data-draft-body={a.draftBody}
+      data-needs-owner-ok={a.needsOwnerOk}
+      data-already-published={a.alreadyPublished}
+      data-published-ok={a.publishedOk}
+      data-scheduled-ok={a.scheduledOk}
+      data-retracted-ok={a.retractedOk}
+      data-load-error={a.loadError}
+      data-action-network={a.actionNetwork}
+      data-action-failed={a.actionFailed}
+      data-action-missing={a.actionMissing}
+    >
+      <h2>{a.announcementsTitle}</h2>
+      <p>{a.announcementsIntro}</p>
+      <p class="sign-error" id="admin-announcements-error" hidden></p>
+      <p id="admin-announcements-empty" hidden>{a.announcementsEmpty}</p>
+      <div id="admin-announcements-preview" hidden></div>
+      <table class="sign-table admin-table">
+        <thead>
+          <tr><th>{a.thTitle}</th><th>{a.thState}</th><th>{a.thEntries}</th><th>{a.thActions}</th></tr>
+        </thead>
+        <tbody id="admin-announcements-rows"></tbody>
+      </table>
+    </section>
+
+    <section
       id="admin-analytics"
       class="admin-card"
       data-analytics-unconfigured={a.analyticsUnconfigured}
@@ -226,7 +266,9 @@ const bookingApi = import.meta.env.PUBLIC_BOOKING_API || 'https://booking.univer
 
   <script>
     import { initAdminPage } from '../../lib/admin/panel-client';
+    import { initAdminAnnouncements } from '../../lib/admin-announcements';
     const el = document.getElementById('admin-audits');
+    const nn = document.getElementById('admin-announcements');
     const up = document.getElementById('admin-upload');
     const an = document.getElementById('admin-analytics');
     // The operator failure codes ride as one JSON attribute; an unreadable
@@ -333,5 +375,29 @@ const bookingApi = import.meta.env.PUBLIC_BOOKING_API || 'https://booking.univer
       },
       { bookingApi: document.getElementById('admin-booking-status')?.dataset['bookingApi'] ?? '' },
     );
+    initAdminAnnouncements({
+      announcementsEmpty: nn?.dataset['announcementsEmpty'] ?? '',
+      thTitle: nn?.dataset['thTitle'] ?? '',
+      thState: nn?.dataset['thState'] ?? '',
+      thEntries: nn?.dataset['thEntries'] ?? '',
+      thActions: nn?.dataset['thActions'] ?? '',
+      entriesLine: nn?.dataset['entriesLine'] ?? '',
+      schedule: nn?.dataset['schedule'] ?? '',
+      publishAnn: nn?.dataset['publishAnn'] ?? '',
+      retract: nn?.dataset['retract'] ?? '',
+      confirmRetract: nn?.dataset['confirmRetract'] ?? '',
+      ownerOkLabel: nn?.dataset['ownerOkLabel'] ?? '',
+      draftTitle: nn?.dataset['draftTitle'] ?? '',
+      draftBody: nn?.dataset['draftBody'] ?? '',
+      needsOwnerOk: nn?.dataset['needsOwnerOk'] ?? '',
+      alreadyPublished: nn?.dataset['alreadyPublished'] ?? '',
+      publishedOk: nn?.dataset['publishedOk'] ?? '',
+      scheduledOk: nn?.dataset['scheduledOk'] ?? '',
+      retractedOk: nn?.dataset['retractedOk'] ?? '',
+      loadError: nn?.dataset['loadError'] ?? '',
+      actionNetwork: nn?.dataset['actionNetwork'] ?? '',
+      actionFailed: nn?.dataset['actionFailed'] ?? '',
+      actionMissing: nn?.dataset['actionMissing'] ?? '',
+    });
   </script>
 </BaseLayout>
