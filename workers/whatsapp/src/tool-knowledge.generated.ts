@@ -88,5 +88,6 @@ export const TOOL_KNOWLEDGE: ToolKnowledgeEntry[] = [
     { slug: "index", title: "facet", url: "https://univerlab.org/facetmedia/docs/" },
     { slug: "licenses", title: "Licences", url: "https://univerlab.org/facetmedia/docs/licenses/" },
     { slug: "preview", title: "facet preview", url: "https://univerlab.org/facetmedia/docs/preview/" },
+    { slug: "review", title: "Review marks", url: "https://univerlab.org/facetmedia/docs/review/" },
   ] },
 ];
