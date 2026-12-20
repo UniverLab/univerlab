@@ -651,6 +651,17 @@ export const es: Dict = {
     copied: 'Copiado',
     hint: 'Cualquier lector RSS sirve — no necesitas una app concreta, solo pega la URL.',
   },
+  statusPage: {
+    kicker: 'Estado',
+    title: 'Estado del laboratorio — versiones vivas de cada experimento',
+    description: 'Cada experimento de UniverLab con su versión y fecha de despliegue, leídos al compilar desde un único archivo versionado del repo.',
+    heading: 'Estado',
+    intro: 'Cada experimento muestra la versión publicada actualmente y la fecha de su despliegue. La tabla se genera al compilar desde un único archivo versionado del repo.',
+    site: 'Sitio',
+    version: 'Versión',
+    deployed: 'Desplegado',
+    unavailable: 'Estado no disponible por ahora.',
+  },
   api: {
     title: 'API de anuncios de UniverLab — endpoints y ejemplos',
     description:

@@ -730,23 +730,6 @@ export async function onRequest(context: {
     const dest = pathname.startsWith('/es/') ? '/es/newspaper/' : '/newspaper/';
     return Response.redirect(new URL(dest + url.search, url.origin).href, 301);
   }
-  // The logbook moved into the newspaper's second page: every status address
-  // redirects permanently there, keeping the query string. The old markdown
-  // twin keeps serving the new twin's address.
-  if (pathname === '/status' || pathname.startsWith('/status/')) {
-    const url = new URL(request.url);
-    // The query string stays a query: it must land before the #lab fragment
-    // or the ?topic=/?roadmap= deep links arrive as fragment text and filter nothing.
-    const twin = pathname === '/status/index.md' || pathname === '/status/index.md/';
-    const dest = twin ? '/newspaper/index.md' : '/newspaper/';
-    return Response.redirect(new URL(dest + url.search + (twin ? '' : '#lab'), url.origin).href, 301);
-  }
-  if (pathname === '/es/status' || pathname.startsWith('/es/status/')) {
-    const url = new URL(request.url);
-    const twin = pathname === '/es/status/index.md' || pathname === '/es/status/index.md/';
-    const dest = twin ? '/es/newspaper/index.md' : '/es/newspaper/';
-    return Response.redirect(new URL(dest + url.search + (twin ? '' : '#lab'), url.origin).href, 301);
-  }
   if (pathname === '/mcp' || pathname.startsWith('/mcp/')) return next();
 
   // The published-audit shell is only ever filled at request time: asked for

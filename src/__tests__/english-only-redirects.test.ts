@@ -36,7 +36,7 @@ const spellings = (n: string) => [`/es/${n} /${n}/ 301`, `/es/${n}/ /${n}/ 301`]
 
 describe('English-only pages are never linked with the /es prefix', () => {
   it('the class today is exactly audit-shell and roadmap', () => {
-    // Status left the class: the logbook is the newspaper's second page now.
+    // Status is a real localized page now (/status + /es/status), not a retiree.
     expect(englishOnly).toEqual(['audit-shell', 'roadmap']);
   });
 
@@ -64,23 +64,6 @@ describe('English-only pages are never linked with the /es prefix', () => {
     expect(src).not.toContain("cmd: '/status'");
     expect(src).not.toContain("base + '/status/'");
     expect(src).not.toContain("base + '/newspaper/#lab'");
-  });
-});
-
-describe('the retired status addresses redirect to the newspaper', () => {
-  const rules = [
-    '/status /newspaper/#lab 301',
-    '/status/ /newspaper/#lab 301',
-    '/status/index.md /newspaper/index.md 301',
-    '/es/status /es/newspaper/#lab 301',
-    '/es/status/ /es/newspaper/#lab 301',
-    '/es/status/index.md /es/newspaper/index.md 301',
-  ];
-  const lines = read('public/_redirects').split('\n').map((l) => l.trim());
-
-  it.each(rules)('%s ships as a static rule and in _redirects', (rule) => {
-    expect(STATIC_RULES).toContain(rule);
-    expect(lines).toContain(rule);
   });
 });
 

@@ -31,12 +31,6 @@
 /today/ /newspaper/ 301
 /es/today /es/newspaper/ 301
 /es/today/ /es/newspaper/ 301
-/status /newspaper/#lab 301
-/status/ /newspaper/#lab 301
-/status/index.md /newspaper/index.md 301
-/es/status /es/newspaper/#lab 301
-/es/status/ /es/newspaper/#lab 301
-/es/status/index.md /es/newspaper/index.md 301
 # /roadmap/ is English-only: the Spanish spelling redirects to it.
 /es/roadmap /roadmap/ 301
 /es/roadmap/ /roadmap/ 301
@@ -96,6 +90,7 @@
 /facetmedia/docs/index.md /facetmedia/docs/ 301
 /facetmedia/docs/licenses.md /facetmedia/docs/licenses/ 301
 /facetmedia/docs/preview.md /facetmedia/docs/preview/ 301
+/facetmedia/docs/review.md /facetmedia/docs/review/ 301
 /ghscaff/docs/apply-mode.md /ghscaff/docs/apply-mode/ 301
 /ghscaff/docs/authentication.md /ghscaff/docs/authentication/ 301
 /ghscaff/docs/cli-reference.md /ghscaff/docs/cli-reference/ 301
@@ -113,6 +108,7 @@
 /gitkit/docs/installation.md /gitkit/docs/installation/ 301
 /gitkit/docs/lock.md /gitkit/docs/lock/ 301
 /gitkit/docs/quickstart.md /gitkit/docs/quickstart/ 301
+/gitkit/docs/signing.md /gitkit/docs/signing/ 301
 /letria/docs/building.md /letria/docs/building/ 301
 /letria/docs/cli-reference.md /letria/docs/cli-reference/ 301
 /letria/docs/configuration.md /letria/docs/configuration/ 301

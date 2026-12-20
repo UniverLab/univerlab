@@ -657,6 +657,17 @@ export const en = {
     copied: 'Copied',
     hint: 'Any RSS reader works — no specific app needed, just paste the URL.',
   },
+  statusPage: {
+    kicker: 'Status',
+    title: 'Lab status — live versions of every UniverLab experiment',
+    description: 'Every UniverLab experiment with its published version and deploy date, read at build time from one versioned file — no value on this page is typed by hand.',
+    heading: 'Status',
+    intro: 'Each experiment below shows the version currently published and the date it deployed. The table is generated at build time from a single versioned file in the repo.',
+    site: 'Site',
+    version: 'Version',
+    deployed: 'Deployed',
+    unavailable: 'Status unavailable right now.',
+  },
   api: {
     title: 'UniverLab announcements API — endpoints and examples',
     description:

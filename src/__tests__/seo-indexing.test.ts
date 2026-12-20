@@ -296,7 +296,7 @@ describe('checked-in public/_redirects', () => {
   });
 
   it('orders the specific retired routes above the es docs catch-all', () => {
-    expect(rules.indexOf('/es/status /status/ 301')).toBeLessThan(rules.indexOf('/es/:id/docs/* /:id/docs/:splat 301'));
+    expect(rules.indexOf('/es/today /es/newspaper/ 301')).toBeLessThan(rules.indexOf('/es/:id/docs/* /:id/docs/:splat 301'));
   });
 
   it('has the canopy loops rename after generation', () => {
@@ -361,7 +361,6 @@ describe('removed Astro.redirect stubs', () => {
   it.each([
     'src/pages/experiments/index.astro',
     'src/pages/es/experiments/index.astro',
-    'src/pages/es/status.astro',
   ])('%s is gone, so no meta-refresh noindex page builds', (p) => {
     // A stub built HTML with <meta name="robots" content="noindex"> and still
     // entered the sitemap — that is the "Excluded by noindex" error. The
@@ -458,7 +457,7 @@ describe('check-seo', () => {
     const dist = distFixture({ '_redirects': '/sitemap.xml /sitemap-index.xml 301\n' });
     try {
       const failures = checkRedirects(dist);
-      expect(failures).toContain('_redirects: missing static rule "/status/ /newspaper/#lab 301"');
+      expect(failures).toContain('_redirects: missing static rule "/today/ /newspaper/ 301"');
       expect(failures).toContain('_redirects: missing docs rename rule "/canopy/docs/loops/ /canopy/docs/graphs/ 301"');
       expect(failures).toContain('_redirects: /gitkit/docs/builds.md is crawled as a URL but has no rule');
     } finally {

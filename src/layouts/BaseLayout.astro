@@ -114,7 +114,7 @@ const enHref = new URL(localizePath(path, 'en'), site).href;
 const esHref = new URL(localizePath(path, 'es'), site).href;
 const showAlts = !isDocs && hasCounterpart(path, other);
 // Whether the pre-paint language script may switch this page at all: only
-// when the other language actually has it. English-only routes (docs, status,
+// when the other language actually has it. English-only routes (docs,
 // roadmap, the 404) answer false — sending them to their /es spelling is a
 // round trip with that path's _redirects rule, a loop that never lands.
 const autoLang = hasCounterpart(path, other);
