@@ -1,0 +1,89 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Postcard from '../../components/Postcard.astro';
+import Watermark from '../../components/Watermark.astro';
+import { useTranslations } from '../../i18n';
+import { loadStatus, statusRowsHtml } from '../../lib/status';
+const t = useTranslations('es');
+const s = t.statusPage;
+const entries = loadStatus();
+const rows = statusRowsHtml(entries);
+---
+<BaseLayout title={s.title} description={s.description} circadian>
+  <Watermark kind="blueprint" />
+  <section class="wrap statuspage">
+    <div class="page-open">
+      <div class="page-open-text">
+        <span class="label">{s.kicker}</span>
+        <h1>{s.heading}</h1>
+        <p class="intro">{s.intro}</p>
+      </div>
+      <Postcard page="status" alt={t.postcards.status} />
+    </div>
+    {entries.length === 0 ? (
+      <p class="empty" role="status">{s.unavailable}</p>
+    ) : (
+      <table class="status-table">
+        <thead>
+          <tr><th scope="col">{s.site}</th><th scope="col">{s.version}</th><th scope="col">{s.deployed}</th></tr>
+        </thead>
+        <tbody set:html={rows} />
+      </table>
+    )}
+  </section>
+</BaseLayout>
+
+<style>
+  .statuspage {
+    max-width: 42rem;
+    padding-block: 4rem 6rem;
+  }
+  .statuspage .label {
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+    display: block;
+    margin-bottom: 1.2rem;
+  }
+  .statuspage h1 {
+    font-family: var(--font-mono);
+    font-size: 1.6rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--ink);
+    margin-bottom: 1rem;
+  }
+  .statuspage .intro {
+    color: var(--ink-dim);
+    font-size: 0.95rem;
+    line-height: 1.6;
+    margin-bottom: 2.5rem;
+    max-width: 42rem;
+  }
+  .status-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+  }
+  .status-table th,
+  .status-table td {
+    text-align: left;
+    padding: 0.6rem 0.75rem;
+    border-bottom: 1px solid var(--line);
+  }
+  .status-table thead th {
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+  }
+  .status-table a {
+    color: var(--ink);
+  }
+  .status-table .mono {
+    font-family: var(--font-mono);
+  }
+</style>

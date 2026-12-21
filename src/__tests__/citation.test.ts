@@ -87,6 +87,20 @@ describe('DOI badge', () => {
     expect(readFileSync(badgePath, 'utf8')).toContain('10.5281/zenodo.23607434');
   });
 
+  it('gitkit declares a self-hosted badge', () => {
+    expect(byId('gitkit').citation?.badge).toBe('/badges/doi-zenodo.25365316.svg');
+    const badgePath = resolve(REPO, 'public/badges/doi-zenodo.25365316.svg');
+    expect(existsSync(badgePath)).toBe(true);
+    expect(readFileSync(badgePath, 'utf8')).toContain('10.5281/zenodo.25365316');
+  });
+
+  it('ghscaff declares a self-hosted badge', () => {
+    expect(byId('ghscaff').citation?.badge).toBe('/badges/doi-zenodo.24182661.svg');
+    const badgePath = resolve(REPO, 'public/badges/doi-zenodo.24182661.svg');
+    expect(existsSync(badgePath)).toBe(true);
+    expect(readFileSync(badgePath, 'utf8')).toContain('10.5281/zenodo.24182661');
+  });
+
   it('no badge is loaded from another origin', () => {
     for (const exp of experiments) {
       if (exp.citation?.badge) {

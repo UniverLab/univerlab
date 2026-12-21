@@ -49,7 +49,7 @@ function esc(s: string): string {
 
 /** Retired addresses the announcements still link: their redirect targets,
  *  byte-for-byte scripts/build-redirects.ts STATIC_RULES. */
-const RETIRED: Record<string, string> = { '/status/': '/newspaper/#lab', '/texforge/': '/letria/' };
+const RETIRED: Record<string, string> = { '/texforge/': '/letria/' };
 
 /** Advertise the final URL: a same-site page link takes its trailing slash
  *  and a retired address resolves to its redirect target, so an indexable
@@ -75,7 +75,7 @@ function linkify(text: string): string {
   });
 }
 
-/** The mission-date label, byte-for-byte the status page's format. */
+/** The mission-date label for a logbook instant: `YYYY · Sol NNN · HH:MM UTC`. */
 function logDate(iso: string): string {
   const d = new Date(iso);
   const y = d.getFullYear();

@@ -5,6 +5,8 @@ import Machine from '../components/Machine.astro';
 import { byId } from '../lib/experiments';
 import { bookTarget } from '../lib/book-target';
 import { contactEmail } from '../lib/site-about';
+import { PRICES } from '../lib/prices';
+import { workbenchServiceNode } from '../lib/structured-data';
 import { getLang, localizePath, useTranslations } from '../i18n';
 const lang = getLang(Astro.url);
 const t = useTranslations(lang);
@@ -13,6 +15,19 @@ const b = t.book;
 const WHATSAPP = 'https://wa.me/573053892323';
 const waHref = `${WHATSAPP}?text=${encodeURIComponent(w.ctaMessage)}`;
 const bookHref = bookTarget(lang);
+// Machine-readable offers from the single price origin — the same PRICES the
+// visible price lines compose from, so the rich result cannot drift.
+const site = Astro.site ?? new URL('https://univerlab.org');
+const structuredData = [workbenchServiceNode(site, {
+  lang, name: w.title, description: w.description,
+  pagePath: localizePath('/workbench', lang),
+  items: [
+    { key: 'consultation', path: localizePath('/workbench', lang) },
+    { key: 'agents', path: localizePath('/workbench/solutions', lang) },
+    { key: 'audit', path: localizePath('/workbench/audits', lang) },
+  ],
+  prices: PRICES,
+})];
 // Build configuration with a local default: the production workflow passes
 // the real values (see .github/workflows/deploy-site.yml).
 const api = import.meta.env.PUBLIC_BOOKING_API || 'https://booking.univerlab.org';
@@ -45,7 +60,7 @@ const proof = w.proof.items.map((id) => ({
   tagline: (t.experiments as Record<string, { tagline: string }>)[id].tagline,
 }));
 ---
-<BaseLayout title={w.title} description={w.description} ogImage={lang === 'es' ? '/og/workbench-es.png' : '/og/workbench.png'} circadian>
+<BaseLayout title={w.title} description={w.description} ogImage={lang === 'es' ? '/og/workbench-es.png' : '/og/workbench.png'} circadian structuredData={structuredData}>
 {/* Inlined so the page ships no CSS chunk: every chunk is linked site-wide
     and counted on the budgeted pages, and this design must not move them. */}
 <style is:inline>

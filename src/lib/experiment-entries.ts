@@ -1,6 +1,10 @@
 /** The entry list of /experiments — one row per registry experiment, in registry (EXP) order.
- *  Pure data: the view renders it, the jest test checks it. */
-import { experiments, isArchived, type ExperimentId, type Status } from './experiments';
+ *  Pure data: the view renders it, the jest test checks it.
+ *
+ *  `includeArchived: false` lists only live experiments — the homepage grid,
+ *  where archived experiments never appear (they live on /archive). The
+ *  default keeps every registry row for the full encyclopedia data shape. */
+import { experiments, isArchived, liveExperiments, type ExperimentId, type Status } from './experiments';
 
 export interface EntryModel {
   id: ExperimentId;
@@ -22,9 +26,15 @@ export function visibleInTab(status: Status, tab: string): boolean {
   return tab === status || (tab === 'active' && status === 'beta');
 }
 
-/** `localize` maps a root path to the page's language (localizePath in the view). */
-export function entryModels(localize: (path: string) => string): EntryModel[] {
-  return experiments.map((exp) => {
+/** `localize` maps a root path to the page's language (localizePath in the view).
+ *  Pass `{ includeArchived: false }` for a live listing (the homepage grid):
+ *  archived experiments leave every live listing for /archive. */
+export function entryModels(
+  localize: (path: string) => string,
+  opts?: { includeArchived?: boolean },
+): EntryModel[] {
+  const source = opts?.includeArchived === false ? liveExperiments : experiments;
+  return source.map((exp) => {
     const archived = isArchived(exp);
     const anchor = exp.number.toLowerCase();
     return {

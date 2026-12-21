@@ -2,7 +2,7 @@
  * Mission-date UI helpers: the hover/focus tooltip for every <time[data-mission]>
  * and the /date command-palette translator. Loaded once from BaseLayout.
  */
-import { translateMissionDate } from './mission-time';
+import { formatSolLabel, translateMissionDate } from './mission-time';
 import { iconSvg } from './icon-svg';
 import { copy } from './icons';
 
@@ -99,6 +99,11 @@ export function openDateTranslator(closePalette: () => void, lang: string): void
   var existing = document.querySelector('.date-translator');
   if (existing) { existing.remove(); return; }
   var es = lang === 'es';
+  // The example mission date is computed from the origin (mission-time),
+  // never a hardcoded `Sol NNN`: the placeholder always shows a valid
+  // example for the current year.
+  var now = new Date();
+  var example = now.getFullYear() + ' · ' + formatSolLabel(now.toISOString());
   var overlay = document.createElement('div');
   overlay.className = 'date-translator';
   overlay.innerHTML =
@@ -106,7 +111,7 @@ export function openDateTranslator(closePalette: () => void, lang: string): void
       '<div class="date-input-row">' +
         '<span class="cmd-prefix">/</span>' +
         '<input class="cmd-input date-t-input" type="text" spellcheck="false" autocomplete="off" placeholder="' +
-          (es ? '2026 \u00b7 Sol 282 \u2026 o 2026-10-09' : '2026 \u00b7 Sol 282 \u2026 or 2026-10-09') + '" />' +
+          example + (es ? ' \u2026 o 2026-10-09' : ' \u2026 or 2026-10-09') + '" />' +
         '<button class="date-t-close" type="button" aria-label="Close">&times;</button>' +
       '</div>' +
       '<div class="date-t-results"></div>' +

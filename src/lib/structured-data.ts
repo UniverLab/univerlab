@@ -15,6 +15,7 @@
  */
 import type { Experiment } from './experiments';
 import { TIKTOK_URL, YOUTUBE_URL } from './social';
+import { PRICES, type PriceKey, type Prices } from './prices';
 
 /** Canonical URLs are trailing-slash (`trailingSlash` in astro.config.mjs), so
  *  an id minted from a page URL is normalized before anything hashes against
@@ -140,8 +141,7 @@ export function experimentAppNode(o: {
  * page file's own last commit — the same `%cI` the sitemap's `lastmod` reads
  * — and is omitted entirely when git has no honest answer (shallow clone,
  * untracked file), never filled with the build clock.
- */
-export function webSiteNode(
+ */export function webSiteNode(
   site: URL,
   o: { description: string; inLanguage: string; dateModified?: string | null },
 ): Record<string, unknown> {
@@ -154,5 +154,41 @@ export function webSiteNode(
     inLanguage: o.inLanguage,
     ...(o.dateModified ? { dateModified: o.dateModified } : {}),
     publisher: { '@type': 'Organization', name: 'UniverLab', url: site.href },
+  };
+}
+
+/**
+ * A Workbench service page's machine-readable offers. Prices come from the
+ * single origin (`PRICES`), never from the page copy, so the rich result
+ * cannot drift from the visible price lines (which compose from the same
+ * origin). Copy (`name`, `description`) stays in the i18n dictionaries and
+ * arrives as parameters — this module never hardcodes user-visible text.
+ */
+export function workbenchServiceNode(
+  site: URL,
+  o: {
+    lang: 'en' | 'es';
+    name: string;
+    description: string;
+    pagePath: string;
+    items: { key: PriceKey; path: string }[];
+    prices?: Prices;
+  },
+): Record<string, unknown> {
+  const prices = o.prices ?? PRICES;
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Service',
+    name: o.name,
+    description: o.description,
+    url: new URL(o.pagePath, site).href,
+    inLanguage: o.lang,
+    provider: { '@type': 'Organization', '@id': orgId(site), name: 'UniverLab', url: site.href },
+    offers: o.items.map(({ key, path }) => ({
+      '@type': 'Offer',
+      price: String(prices[key].usd),
+      priceCurrency: 'USD',
+      url: new URL(path, site).href,
+    })),
   };
 }

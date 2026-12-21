@@ -434,31 +434,22 @@ describe('middleware — legacy /today/ addresses redirect permanently', () => {
   });
 });
 
-describe('middleware — retired /status/ addresses redirect permanently', () => {
-  it.each([
-    ['/status', 'https://univerlab.org/newspaper/#lab'],
-    ['/status/', 'https://univerlab.org/newspaper/#lab'],
-    ['/es/status', 'https://univerlab.org/es/newspaper/#lab'],
-    ['/es/status/', 'https://univerlab.org/es/newspaper/#lab'],
-    ['/status/index.md', 'https://univerlab.org/newspaper/index.md'],
-    ['/es/status/index.md', 'https://univerlab.org/es/newspaper/index.md'],
-  ])('%s 301s to %s', async (from, to) => {
-    const ctx = context(from, 'text/html');
+describe('middleware — /status/ is a live page, never a redirect', () => {
+  it.each(['/status', '/status/', '/es/status', '/es/status/'])(
+    '%s passes through to the static page', async (from) => {
+      const ctx = context(from, 'text/html');
 
-    const res = await onRequest(ctx);
+      const res = await onRequest(ctx);
 
-    expect(res.status).toBe(301);
-    expect(res.headers.get('Location')).toBe(to);
-    expect(asMock(ctx.next)).not.toHaveBeenCalled();
-  });
+      expect(res.status).toBe(200);
+      expect(asMock(ctx.next)).toHaveBeenCalled();
+    },
+  );
 
-  it('keeps the query string across the redirect', async () => {
+  it('keeps the query string on the way through', async () => {
     const res = await onRequest(context('/status/?topic=canopy', 'text/html'));
 
-    expect(res.status).toBe(301);
-    // The query string stays a query: it must precede the #lab fragment or
-    // the deep-link filters (?topic=, ?roadmap=) would land inside the hash.
-    expect(res.headers.get('Location')).toBe('https://univerlab.org/newspaper/?topic=canopy#lab');
+    expect(res.status).toBe(200);
   });
 
   it('the markdown twin carries both pages', async () => {

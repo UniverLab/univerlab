@@ -16,13 +16,14 @@ const statusMark: Record<string, string> = {
   archived: '†',
 };
 
-const entries = entryModels((path) => localizePath(path, lang));
+// The homepage grid is a live listing: archived experiments never appear here,
+// they live on /archive under "Built and archived".
+const entries = entryModels((path) => localizePath(path, lang), { includeArchived: false });
 const expCopy = (id: string) => t.experiments[id as keyof typeof t.experiments];
 ---
 <nav class="thumbs" aria-label={enc.tabs.aria}>
   <button type="button" data-f="active" aria-pressed="true">{enc.tabs.active}</button>
   <button type="button" data-f="research" aria-pressed="false">{enc.tabs.research}</button>
-  <button type="button" data-f="archived" aria-pressed="false">{enc.tabs.archived}</button>
 </nav>
 
 <div class="entries">

@@ -649,8 +649,8 @@ describe('finalEntryHref', () => {
     expect(finalEntryHref('/roadmap/?lane=now')).toBe('/roadmap/?lane=now');
   });
 
-  it('resolves the retired status address to its redirect target', () => {
-    expect(finalEntryHref('https://univerlab.org/status')).toBe('https://univerlab.org/newspaper/#lab');
+  it('leaves the live status address on its page, adding the trailing slash', () => {
+    expect(finalEntryHref('https://univerlab.org/status')).toBe('https://univerlab.org/status/');
   });
 
   it('resolves the retired texforge address to letria', () => {
@@ -669,7 +669,7 @@ describe('finalEntryHref', () => {
       },
     ];
     const html = logbookPageHtml(stale, 'en');
-    expect(html).toContain('href="https://univerlab.org/newspaper/#lab"');
+    expect(html).toContain('href="https://univerlab.org/status/"');
     expect(html).toContain('href="https://univerlab.org/archive/#exp-005"');
     expect(html).not.toContain('href="https://univerlab.org/status"');
     expect(html).not.toContain('href="https://univerlab.org/archive#exp-005"');

@@ -2,8 +2,10 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Watermark from '../components/Watermark.astro';
 import Machine from '../components/Machine.astro';
-import { getLang, useTranslations } from '../i18n';
+import { getLang, localizePath, useTranslations } from '../i18n';
 import { bookTarget } from '../lib/book-target';
+import { PRICES } from '../lib/prices';
+import { workbenchServiceNode } from '../lib/structured-data';
 const lang = getLang(Astro.url);
 const t = useTranslations(lang);
 const w = t.workbench;
@@ -11,8 +13,17 @@ const s = w.solutions;
 const WHATSAPP = 'https://wa.me/573053892323';
 const waHref = `${WHATSAPP}?text=${encodeURIComponent(w.ctaMessage)}`;
 const bookHref = bookTarget(lang);
+// Machine-readable offer from the single price origin — the same PRICES the
+// visible price line composes from, so the rich result cannot drift.
+const site = Astro.site ?? new URL('https://univerlab.org');
+const structuredData = [workbenchServiceNode(site, {
+  lang, name: s.title, description: s.description,
+  pagePath: localizePath('/workbench/solutions', lang),
+  items: [{ key: 'agents', path: localizePath('/workbench/solutions', lang) }],
+  prices: PRICES,
+})];
 ---
-<BaseLayout title={s.title} description={s.description} circadian>
+<BaseLayout title={s.title} description={s.description} circadian structuredData={structuredData}>
 {/* Inlined so the page ships no CSS chunk: every chunk is linked site-wide
     and counted on the budgeted pages, and this design must not move them. */}
 <style is:inline>
