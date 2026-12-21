@@ -37,7 +37,7 @@ const bookingApi = import.meta.env.PUBLIC_BOOKING_API || 'https://booking.univer
       <div class="admin-card">
         <h2>{a.bookingTitle}</h2>
         <p class="admin-stat" id="admin-booking-status" role="status" data-booking-api={bookingApi}></p>
-        <p><a href={bookTarget('en')}>{a.openBooking}</a></p>
+        <p><a href={`https://univerlab.org${bookTarget('en')}`}>{a.openBooking}</a></p>
       </div>
       <div class="admin-card">
         <h2>{a.analyticsTitle}</h2>

@@ -80,11 +80,11 @@ function accessEnv(extra?: Record<string, unknown>) {
   };
 }
 
-function context(pathname: string, opts?: { token?: string; envExtra?: Record<string, unknown> }) {
+function context(pathname: string, opts?: { token?: string; envExtra?: Record<string, unknown>; host?: string }) {
   const headers: Record<string, string> = { Accept: 'text/html' };
   if (opts?.token) headers['Cf-Access-Jwt-Assertion'] = opts.token;
   return {
-    request: new Request(`https://univerlab.org${pathname}`, { headers }),
+    request: new Request(`https://${opts?.host ?? 'univerlab.org'}${pathname}`, { headers }),
     env: {
       ASSETS: { fetch: jest.fn(assetsFetch) },
       SIGN_DOCS: makeSignDocs(),
@@ -214,12 +214,25 @@ describe('old sidecars', () => {
 });
 
 describe('owner console gate', () => {
-  it('lets an owner token from the second AUD through to the console', async () => {
+  it('answers the site 404 page on the root domain even for an owner token', async () => {
     const token = await mint({ key: signKey, aud: OWNER_AUD, email: OWNER });
-    const ctx = context('/sign/owner/', { token });
+    for (const pathname of ['/admin/', '/es/admin/', '/sign/owner/', '/es/sign/owner/']) {
+      const ctx = context(pathname, { token });
+      const res = await onRequest(ctx);
+      expect(res.status).toBe(404);
+      expect(ctx.next).not.toHaveBeenCalled();
+      expect(await res.text()).toContain('Page not found');
+    }
+  });
+
+  it('lets an owner token from the second AUD through to the console on the admin host', async () => {
+    const token = await mint({ key: signKey, aud: OWNER_AUD, email: OWNER });
+    const ctx = context('/sign/owner/', { token, host: 'admin.univerlab.org' });
     const res = await onRequest(ctx);
     expect(ctx.next).toHaveBeenCalled();
     expect(res.status).toBe(200);
+    expect(res.headers.get('X-Robots-Tag')).toBe('noindex, nofollow');
+    expect(res.headers.get('Cache-Control')).toBe('no-store');
   });
 
   it.each([['/sign/owner/'], ['/es/sign/owner/'], ['/sign-shell/'], ['/audit-shell/']])(
