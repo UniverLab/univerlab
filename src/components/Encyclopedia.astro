@@ -47,14 +47,8 @@ const canopyVersion = loadStatus().find((s) => s.id === 'canopy')?.version;
         <article class="mono-plate" id={entry.anchor} data-exp={entry.id}>
           <div class="mono-fig">
             <a class="plate-link" href={entry.href} aria-label={enc.use.open.replace('{name}', exp.name)}>
-              {entry.id === 'canopy' && (
-                <video class="plate-motion" autoplay loop muted playsinline poster="/bench/clips/canopy.webp" aria-hidden="true">
-                  <source src="/bench/clips/canopy.mp4" type="video/mp4" />
-                </video>
-              )}
               <Machine id={entry.id} ink="theme" height="var(--plate-h)" />
             </a>
-            <noscript><style>.mono-fig .plate-motion{display:none}.mono-fig .plate-link .machine{display:block}</style></noscript>
           </div>
           <div class="mono-body">
             <h3 class="hw"><a class="hw-link" href={entry.href}><b>{exp.name}</b><span class="ipa" lang="und-fonipa">{exp.ipa}</span><span class="mark" title={statusName}>{mark}</span></a></h3>
@@ -236,12 +230,6 @@ const canopyVersion = loadStatus().find((s) => s.id === 'canopy')?.version;
   /* Lámina I · flagship monograph plate: engraving left, text right. */
   .mono-plate { display: grid; grid-template-columns: minmax(16rem, 25rem) minmax(0, 1fr); gap: 2rem; align-items: center; }
   .mono-fig { --plate-h: clamp(220px, 24vw, 310px); }
-  .plate-motion { display: block; width: 100%; max-height: var(--plate-h); object-fit: cover; }
-  .mono-plate[data-exp='canopy'] .plate-link :global(.machine) { display: none; }
-  @media (prefers-reduced-motion: reduce) {
-    .plate-motion { display: none; }
-    .mono-plate[data-exp='canopy'] .plate-link :global(.machine) { display: block; }
-  }
   .mono-body, .feature-body { min-width: 0; }
   .plate-link, .card-link, .feature-link { display: block; text-decoration: none; }
   .mono-fig :global(.machine img), .feature-link :global(.machine img) { height: auto; max-height: var(--plate-h); max-width: 100%; }

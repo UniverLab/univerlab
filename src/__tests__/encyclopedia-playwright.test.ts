@@ -147,7 +147,7 @@ describe('homepage encyclopedia plates in the browser', () => {
     }
   }, 120000);
 
-  it.each(PAGES)('page %s shows the animated flagship plate with soft tier separators', async (page) => {
+  it.each(PAGES)('page %s shows the static theme-aware flagship plate with soft tier separators', async (page) => {
     if (!DIST_READY) {
       console.warn('skipping: dist/ not built');
       return;
@@ -176,11 +176,18 @@ describe('homepage encyclopedia plates in the browser', () => {
           await tab.waitForTimeout(300);
           const result = await tab.evaluate(() => {
             const canopy = document.querySelector('.bands [data-exp="canopy"] .mono-fig');
-            const video = canopy?.querySelector('video.plate-motion') as HTMLVideoElement | null;
-            const source = video?.querySelector('source');
             const machine = canopy?.querySelector('.machine') as HTMLElement | null;
-            const videoStyle = video ? getComputedStyle(video) : null;
-            const machineStyle = machine ? getComputedStyle(machine) : null;
+            const dayPic = canopy?.querySelector('picture.machine-day') as HTMLElement | null;
+            const nightPic = canopy?.querySelector('picture.machine-night') as HTMLElement | null;
+            const visibleImg = Array.from(canopy?.querySelectorAll('.machine img') ?? []).find(
+              (img) => {
+                const pic = img.closest('picture');
+                return !!pic && getComputedStyle(pic).display !== 'none';
+              },
+            ) as HTMLImageElement | undefined;
+            const machineImgs = Array.from(canopy?.querySelectorAll('.machine img') ?? []);
+            const figBg = canopy ? getComputedStyle(canopy).backgroundColor : null;
+            const machineRect = machine?.getBoundingClientRect() ?? null;
             const seps = Array.from(document.querySelectorAll('.bands .tier-sep'));
             const sepBorders = seps.map((el) => getComputedStyle(el).borderTopWidth);
             const sepTexts = seps.map((el) => el.textContent?.trim());
@@ -195,16 +202,18 @@ describe('homepage encyclopedia plates in the browser', () => {
               '.bands [data-exp="astro-denoise"] video',
             );
             return {
-              hasVideo: !!video,
-              autoplay: video?.autoplay ?? false,
-              loop: video?.loop ?? false,
-              muted: video?.muted ?? false,
-              playsInline: video?.playsInline ?? false,
-              poster: video?.getAttribute('poster') ?? null,
-              sourceSrc: source?.getAttribute('src') ?? null,
-              videoVisible: !!videoStyle && videoStyle.display !== 'none',
-              machineHidden: !!machineStyle && machineStyle.display === 'none',
-              maxHeight: videoStyle?.maxHeight ?? null,
+              hasVideo: !!canopy?.querySelector('video'),
+              hasMachine: !!machine,
+              machineVisible:
+                !!machine &&
+                getComputedStyle(machine).display !== 'none' &&
+                (machineRect?.height ?? 0) > 0,
+              dayDisplay: dayPic ? getComputedStyle(dayPic).display : null,
+              nightDisplay: nightPic ? getComputedStyle(nightPic).display : null,
+              visibleSrc: visibleImg?.currentSrc || visibleImg?.getAttribute('src') || null,
+              imgCount: machineImgs.length,
+              figBg,
+              maxHeight: visibleImg ? getComputedStyle(visibleImg).maxHeight : null,
               hrs: document.querySelectorAll('.bands hr').length,
               sepCount: seps.length,
               sepBorders,
@@ -215,15 +224,23 @@ describe('homepage encyclopedia plates in the browser', () => {
               researchVideo: !!researchVideo,
             };
           });
-          expect(result.hasVideo).toBe(true);
-          expect(result.autoplay).toBe(true);
-          expect(result.loop).toBe(true);
-          expect(result.muted).toBe(true);
-          expect(result.playsInline).toBe(true);
-          expect(result.poster).toBe('/bench/clips/canopy.webp');
-          expect(result.sourceSrc).toBe('/bench/clips/canopy.mp4');
-          expect(result.videoVisible).toBe(true);
-          expect(result.machineHidden).toBe(true);
+          // Static theme-aware engraving: no raster clip, machine always visible.
+          expect(result.hasVideo).toBe(false);
+          expect(result.hasMachine).toBe(true);
+          expect(result.machineVisible).toBe(true);
+          expect(result.imgCount).toBeGreaterThanOrEqual(1);
+          if (mode === 'day') {
+            expect(result.dayDisplay).not.toBe('none');
+            expect(result.nightDisplay).toBe('none');
+            expect(result.visibleSrc).toContain('canopy-day');
+          } else {
+            expect(result.nightDisplay).not.toBe('none');
+            expect(result.dayDisplay).toBe('none');
+            expect(result.visibleSrc).toContain('canopy-night');
+          }
+          // No opaque baked background on the figure: transparent so the
+          // circadian parchment/chalkboard shows through.
+          expect(result.figBg === 'transparent' || /rgba\([^)]*,\s*0\s*\)/.test(result.figBg ?? '')).toBe(true);
           // The flagship plate resolves inside the new clamp at desktop width.
           if (viewport.width === 1440) {
             const px = parseFloat(result.maxHeight ?? '');
@@ -244,7 +261,8 @@ describe('homepage encyclopedia plates in the browser', () => {
           await context.close();
         }
       }
-      // Emulated reduced motion: the static Machine engraving shows instead.
+      // Emulated reduced motion: the static engraving is unaffected — still
+      // no video, machine still visible.
       for (const page2 of [page]) {
         const context = await browser.newContext({
           viewport: { width: 1440, height: 900 },
@@ -255,15 +273,14 @@ describe('homepage encyclopedia plates in the browser', () => {
         await tab.waitForTimeout(300);
         const result = await tab.evaluate(() => {
           const canopy = document.querySelector('.bands [data-exp="canopy"] .mono-fig');
-          const video = canopy?.querySelector('video.plate-motion') as HTMLElement | null;
           const machineImg = canopy?.querySelector('.machine img') as HTMLElement | null;
           return {
-            videoDisplay: video ? getComputedStyle(video).display : null,
+            hasVideo: !!canopy?.querySelector('video'),
             machineDisplay: machineImg ? getComputedStyle(machineImg).display : null,
             machineVisible: !!machineImg && machineImg.getBoundingClientRect().height > 0,
           };
         });
-        expect(result.videoDisplay).toBe('none');
+        expect(result.hasVideo).toBe(false);
         expect(result.machineDisplay).not.toBe('none');
         expect(result.machineVisible).toBe(true);
         await context.close();

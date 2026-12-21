@@ -226,19 +226,18 @@ describe('experiments encyclopedia rules', () => {
 });
 
 describe('experiments encyclopedia plate', () => {
-  it('gives the flagship an animated plate with a static Machine fallback, research stays calm', () => {
+  it('gives the flagship a static theme-aware Machine engraving, research stays calm', () => {
     expect(VIEW).toContain('<Machine');
     expect(VIEW).toContain('ink="theme"');
     // The plates are the large engravings, sized by --plate-h.
     expect(VIEW).toContain('height="var(--plate-h)"');
-    // Canopy alone animates: muted looping clip with a poster, Machine kept
-    // as the reduced-motion and no-JS fallback.
-    expect(VIEW).toContain('<video class="plate-motion"');
-    expect(VIEW).toContain('poster="/bench/clips/canopy.webp"');
-    expect(VIEW).toContain('<source src="/bench/clips/canopy.mp4" type="video/mp4" />');
-    expect(VIEW).toContain('aria-hidden="true"');
-    expect(VIEW).toContain('prefers-reduced-motion: reduce');
-    expect(VIEW).toContain('<noscript>');
+    // The Canopy plate is the transparent theme-aware engraving: no raster
+    // clip with a baked background, so it follows the circadian day/night ink.
+    expect(VIEW).not.toContain('<video class="plate-motion"');
+    expect(VIEW).not.toContain('canopy.mp4');
+    expect(VIEW).not.toContain('canopy.webp');
+    expect(VIEW).not.toContain('prefers-reduced-motion: reduce');
+    expect(VIEW).not.toContain('<noscript>');
     // The flagship plate is larger; research keeps its calm engraving scale.
     expect(VIEW).toContain('clamp(220px, 24vw, 310px)');
     expect(VIEW).toContain('.feature-link { --plate-h: clamp(150px, 13vw, 190px); }');
