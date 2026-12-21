@@ -169,18 +169,19 @@ describe('experiments encyclopedia pronunciation and second sense', () => {
     expect(hw![0].indexOf('class="ipa"')).toBeLessThan(hw![0].indexOf('class="mark"'));
   });
 
-  it('renders the figurative sense as the second sense under the research thesis', () => {
-    // The research feature card carries the thesis (tagline) plus the
-    // figurative sense right below it.
+  it('renders the figurative sense as the second sense under the research definition', () => {
+    // The research feature card carries the numbered definition (tagline as
+    // sense 1) plus the figurative sense right below it.
     const feature = VIEW.match(/<article class="feature"[\s\S]*?<\/article>/);
     expect(feature).toBeTruthy();
     const block = feature![0];
-    expect(block).toContain('<p class="thesis">{ec.tagline}</p>');
+    expect(block).toContain('{enc.definitionNumber}');
+    expect(block).toContain('{ec.tagline}');
     expect(block).toContain('<p class="def fig">');
     expect(block).toContain('{enc.definitionNumber2}');
     expect(block).toContain('{enc.figLabel}');
     expect(block).toContain('{ec.figure}');
-    expect(block.indexOf('<p class="thesis">')).toBeLessThan(block.indexOf('<p class="def fig">'));
+    expect(block.indexOf('{ec.tagline}')).toBeLessThan(block.indexOf('<p class="def fig">'));
     // The second sense stays set smaller and dimmer as a secondary line.
     expect(VIEW).toContain('.def.fig { font-size: 0.92em; color: var(--bench-line-soft); margin-top: 0.15rem; }');
   });
@@ -252,35 +253,72 @@ describe('experiments encyclopedia plate', () => {
     expect(es.encyclopedia.use.open).toBe('Abrir {name}');
   });
 
-  it('lays the flagship out as a full-width two-column monograph plate', () => {
+  it('lays the flagship out as a left-engraving monograph plate with no essence accents', () => {
     expect(VIEW).toMatch(
-      /\.mono-plate \{[^}]*grid-template-columns: minmax\(0, 1fr\) minmax\(14rem, 22rem\);/,
+      /\.mono-plate \{[^}]*grid-template-columns: minmax\(14rem, 22rem\) minmax\(0, 1fr\);/,
     );
-    // The engraving keeps the lab's own canopy colour token.
-    expect(VIEW).toContain('style={`--canopy: ${exp.essenceHex}`}');
+    // The engraving sits left of the text: fig before body in the same article.
+    const plate = VIEW.match(/<article class="mono-plate"[\s\S]*?<\/article>/);
+    expect(plate).toBeTruthy();
+    expect(plate![0].indexOf('class="mono-fig"')).toBeLessThan(plate![0].indexOf('class="mono-body"'));
+    // No chromatic tokens anywhere in the view.
+    expect(VIEW).not.toContain('--canopy');
+    expect(VIEW).not.toContain('--tier-essence');
+    expect(VIEW).not.toContain('essenceHex');
+    expect(VIEW).not.toMatch(/border-top: 3px solid/);
     expect(byId('canopy').essenceHex).toBe('#00a9a0');
   });
 
-  it('lays Tomo I out as a three-column card grid with one essence rule per card', () => {
-    expect(VIEW).toContain('grid-template-columns: repeat(3, minmax(0, 1fr))');
-    expect(VIEW).toContain('style={`--tier-essence: ${exp.essenceHex}`}');
-    expect(VIEW).toMatch(/\.card \{[^}]*border-top: 3px solid var\(--tier-essence\);/);
+  it('renders the flagship entry voice as a numbered dictionary definition', () => {
+    const plate = VIEW.match(/<article class="mono-plate"[\s\S]*?<\/article>/)!;
+    expect(plate[0]).toContain('<span class="ety" set:html={ec.etymology} />');
+    expect(plate[0]).toContain('{enc.definitionNumber}');
+    expect(plate[0]).toContain('{ec.tagline}');
+    expect(plate[0]).toContain('{enc.definitionNumber2}');
+    expect(plate[0]).toContain('{enc.figLabel}');
+    expect(plate[0]).toContain('{ec.figure}');
   });
 
-  it('lays the research band out as a horizontal feature card with the ¶ mark', () => {
+  it('lays Tomo I out as a three-column card grid separated by hairlines, not color bars', () => {
+    expect(VIEW).toContain('grid-template-columns: repeat(3, minmax(0, 1fr))');
+    expect(VIEW).toMatch(/\.card \+ \.card \{[^}]*border-left: 1px solid var\(--bench-line-soft\);/);
+    expect(VIEW).not.toMatch(/\.card \{[^}]*border-top/);
+    // Below 56.25rem the columns collapse with bottom hairlines instead.
+    expect(VIEW).toMatch(/\.card \{[^}]*border-bottom: 1px solid var\(--bench-line-soft\);/);
+    // Each card renders the numbered definition plus its plate link.
+    const card = VIEW.match(/<article class="card"[\s\S]*?<\/article>/);
+    expect(card).toBeTruthy();
+    expect(card![0]).toContain('<span class="ety" set:html={ec.etymology} />');
+    expect(card![0]).toContain('{enc.definitionNumber}');
+    expect(card![0]).toContain('{ec.tagline}');
+    expect(card![0]).toContain('<a href={entry.href}>{enc.use.plate}</a>');
+  });
+
+  it('lays the research band out as an engraved plate with the ¶ mark and no color bar', () => {
     expect(VIEW).toMatch(
       /\.feature \{[^}]*grid-template-columns: minmax\(14rem, 22rem\) minmax\(0, 1fr\);/,
     );
+    expect(VIEW).not.toMatch(/\.feature \{[^}]*border-top/);
     expect(VIEW).toContain('>¶</span>');
+    const feature = VIEW.match(/<article class="feature"[\s\S]*?<\/article>/)!;
+    expect(feature[0]).toContain('<span class="ety" set:html={ec.etymology} />');
+    expect(feature[0]).toContain('{enc.definitionNumber}');
+    expect(feature[0]).toContain('{enc.definitionNumber2}');
+    expect(feature[0]).toContain('{ec.figure}');
     expect(byId('astro-denoise').essenceHex).toBe('#a78bfa');
   });
 
-  it('lays the appendix out as one-line ledger rows with hairlines', () => {
-    expect(VIEW).toMatch(/\.row \{[^}]*border-bottom: 1px solid var\(--bench-line-soft\);/);
+  it('lays the appendix out as a quiet two-column typographic index with no dots or pills', () => {
+    expect(VIEW).toMatch(/\.ledger \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
     expect(VIEW).toContain('class="row-desc"');
     // Each row shows the registry EXP number from the experiment, not the
     // entry model (which carries no number field).
     expect(VIEW).toContain('<span class="row-num">{exp.number}</span>');
+    // Headword plus status glyph, no colored dot and no status pill or arrow.
+    expect(VIEW).not.toContain('class="dot"');
+    expect(VIEW).not.toContain('.dot');
+    expect(VIEW).not.toContain('row-status');
+    expect(VIEW).not.toContain('row-link');
     // Rows wrap cleanly instead of overflowing on narrow screens.
     expect(VIEW).toMatch(/\.row-desc \{[^}]*overflow-wrap: anywhere;/);
   });
@@ -292,14 +330,15 @@ describe('experiments encyclopedia plate', () => {
     expect(VIEW).not.toContain('num-frame');
   });
 
-  it('sets the flagship thesis large on a 60ch measure', () => {
-    expect(VIEW).toContain('font-size: 20px; line-height: 1.4; max-width: 60ch');
+  it('sets the dictionary definition on a 60ch measure with breathing room between tiers', () => {
+    expect(VIEW).toContain('font-size: 18px; line-height: 1.55; max-width: 60ch');
+    expect(VIEW).toMatch(/\.rule \{[^}]*margin: 32px 0;/);
   });
 
   it('stacks every two-column band at phone width and keeps the install chip on one scrollable line', () => {
     // The bands must actually collapse the two columns, not merely exist.
     expect(VIEW).toMatch(
-      /@media \(max-width: 40rem\) \{\s*\.mono-plate, \.feature \{ grid-template-columns: 1fr; gap: 14px; \}/,
+      /@media \(max-width: 40rem\) \{\s*\.mono-plate, \.feature \{ grid-template-columns: minmax\(0, 1fr\); gap: 14px; \}/,
     );
     expect(VIEW).toContain('.chip { white-space: nowrap; overflow-x: auto; overflow-wrap: normal; }');
   });
