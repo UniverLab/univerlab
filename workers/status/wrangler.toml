@@ -5,12 +5,11 @@ compatibility_date = "2025-01-01"
 [triggers]
 crons = ["*/5 * * * *"]
 
-# Rolling 24h check history (288 samples) + `latest` key. The namespace id is
-# provisioned in UniverLab/infra (Terraform); the placeholder below is replaced
-# at deploy time with the real id.
+# Rolling 24h check history (288 samples) + `latest` key. The namespace is
+# provisioned in UniverLab/infra (stacks/storage, output status_checks_kv_id).
 [[kv_namespaces]]
 binding = "STATUS_KV"
-id = "00000000000000000000000000000000"
+id = "1fa98c86418f41d08a68cf1c1951dbce"
 
 # Internal Workers probed over their GET /health endpoints.
 [[services]]
