@@ -249,6 +249,127 @@ describe('schedule and retract', () => {
   });
 });
 
+describe('worker failure paths', () => {
+  const draft = {
+    action: 'publish',
+    roadmap_id: 'r1',
+    title: 'Hello',
+    body: 'World',
+    title_es: 'Hola',
+    body_es: 'Mundo',
+    owner_ok: true,
+  };
+  const publish = (fetchImpl: typeof fetch) =>
+    handleAnnounceAction(
+      authed('/api/admin-announcements', { method: 'POST', body: JSON.stringify(draft) }),
+      env,
+      { ...deps, fetchImpl }
+    );
+  const linkedAs = (count: number) => ({
+    'https://announcements.test/roadmap/r1?private=1': () =>
+      workerJson({ item: item({ entries: { count, last_date: null, last_id: null } }) }),
+  });
+
+  it('answers 409 when the worker rejects the publish as duplicate', async () => {
+    const { fetchImpl } = stubWorker({
+      ...linkedAs(0),
+      'https://announcements.test/': () => workerJson({ error: 'dup' }, 400),
+    });
+    const res = await publish(fetchImpl);
+    expect(res.status).toBe(409);
+    expect(await res.text()).toContain('already_published');
+  });
+
+  it('answers 502 when the worker publish fails or is unreachable', async () => {
+    const failing = stubWorker({
+      ...linkedAs(0),
+      'https://announcements.test/': () => workerJson({ error: 'boom' }, 500),
+    });
+    const failed = await publish(failing.fetchImpl);
+    expect(failed.status).toBe(502);
+    expect(await failed.text()).toContain('failed');
+
+    const down = stubWorker(linkedAs(0));
+    const unreachable = await publish(down.fetchImpl);
+    expect(unreachable.status).toBe(502);
+    expect(await unreachable.text()).toContain('unavailable');
+  });
+
+  it('publishes with a null entry id when the worker answer is not JSON', async () => {
+    const odd = stubWorker({
+      ...linkedAs(0),
+      'https://announcements.test/': () =>
+        new Response('not json', { status: 201, headers: { 'Content-Type': 'application/json' } }),
+    });
+    const res = await publish(odd.fetchImpl);
+    expect(res.status).toBe(201);
+    expect(JSON.parse(await res.text())).toMatchObject({ entry_id: null });
+  });
+
+  it('publishes with a null entry id when the worker answer carries no id', async () => {
+    const noid = stubWorker({
+      ...linkedAs(0),
+      'https://announcements.test/': () => workerJson({ title: 'Hello' }, 201),
+    });
+    const res = await publish(noid.fetchImpl);
+    expect(res.status).toBe(201);
+    expect(JSON.parse(await res.text())).toMatchObject({ entry_id: null });
+  });
+
+  it('answers 502/404 when the retract delete fails, misses, or is unreachable', async () => {
+    const failing = stubWorker({ 'https://announcements.test/e9': () => workerJson({}, 500) });
+    const failed = await handleAnnounceAction(
+      authed('/api/admin-announcements', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'retract', roadmap_id: 'r1', entry_id: 'e9' }),
+      }),
+      env,
+      { ...deps, fetchImpl: failing.fetchImpl }
+    );
+    expect(failed.status).toBe(502);
+
+    const missing = stubWorker({ 'https://announcements.test/e9': () => workerJson({}, 404) });
+    const gone = await handleAnnounceAction(
+      authed('/api/admin-announcements', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'retract', roadmap_id: 'r1', entry_id: 'e9' }),
+      }),
+      env,
+      { ...deps, fetchImpl: missing.fetchImpl }
+    );
+    expect(gone.status).toBe(404);
+
+    const down = stubWorker({});
+    const unreachable = await handleAnnounceAction(
+      authed('/api/admin-announcements', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'retract', roadmap_id: 'r1', entry_id: 'e9' }),
+      }),
+      env,
+      { ...deps, fetchImpl: down.fetchImpl }
+    );
+    expect(unreachable.status).toBe(502);
+  });
+
+  it('answers 502/404 when the archive patch fails, misses, or is unreachable', async () => {
+    const call = (fetchImpl: typeof fetch) =>
+      handleAnnounceAction(
+        authed('/api/admin-announcements', {
+          method: 'POST',
+          body: JSON.stringify({ action: 'retract', roadmap_id: 'r1' }),
+        }),
+        env,
+        { ...deps, fetchImpl }
+      );
+    const failing = stubWorker({ 'https://announcements.test/roadmap/r1': () => workerJson({}, 500) });
+    expect((await call(failing.fetchImpl)).status).toBe(502);
+    const missing = stubWorker({ 'https://announcements.test/roadmap/r1': () => workerJson({}, 404) });
+    expect((await call(missing.fetchImpl)).status).toBe(404);
+    const down = stubWorker({});
+    expect((await call(down.fetchImpl)).status).toBe(502);
+  });
+});
+
 describe('client bundle and entries line', () => {
   it('carries no worker token string', () => {
     const source = readFileSync(resolve(__dirname, '../lib/admin-announcements.ts'), 'utf8');
