@@ -45,11 +45,11 @@ interface Coupon {
   cut: 'bench' | 'loupe';
 }
 
-/** The four standing offers, in reading order: the free first call, then
- *  the three audit offers. All copy comes from the Workbench dictionary.
- *  A zero founding count drops the founding coupon; null keeps it, so a
- *  number the edge could not read never removes a live offer. */
-function coupons(lang: PaperCouponLang, foundingLeft?: number | null): Coupon[] {
+/** The three standing offers, in reading order: the free first call, then
+ *  the two audit offers. All copy comes from the Workbench dictionary.
+ *  `foundingLeft` is kept so edge and client callers do not change: the
+ *  founding offer is gone, so the count no longer affects the coupons. */
+function coupons(lang: PaperCouponLang, _foundingLeft?: number | null): Coupon[] {
   const t = today(lang);
   const p = prefix(lang);
   const wb = dict(lang).workbench;
@@ -63,13 +63,8 @@ function coupons(lang: PaperCouponLang, foundingLeft?: number | null): Coupon[] 
   const auditsHref = `${p}/workbench/audits/`;
   const auditsLink = t.ads.audits.link;
   const offers = wb.audits.offers;
-  const founding: Coupon[] =
-    foundingLeft === 0
-      ? []
-      : [{ figure: percentFigure(offers.founding.text), cond: offers.founding.text, href: auditsHref, link: auditsLink, cut: 'loupe' }];
   return [
     call,
-    ...founding,
     { figure: percentFigure(offers.public.text), cond: offers.public.text, href: auditsHref, link: auditsLink, cut: 'loupe' },
     { figure: percentFigure(offers.reaudit.text), cond: offers.reaudit.text, href: auditsHref, link: auditsLink, cut: 'loupe' },
   ];

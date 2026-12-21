@@ -59,6 +59,27 @@ describe('workbench-solutions', () => {
     expect(es.workbench.solutions.lede).toContain('solución agéntica');
   });
 
+  it('the design and install copy speaks in the first person singular', () => {
+    expect(es.workbench.solutions.description).toContain('Diseño e instalo');
+    expect(en.workbench.solutions.description).toContain('I design and install');
+    expect(es.workbench.solutions.lede).toContain('Diseño e instalo');
+    expect(en.workbench.solutions.lede).toContain('I design and install');
+    const esHow = es.workbench.solutions.how.steps.map(([, b]) => b).join(' ');
+    const enHow = en.workbench.solutions.how.steps.map(([, b]) => b).join(' ');
+    expect(esHow).toContain('Diseño el flujo');
+    expect(esHow).toContain('Construyo la solución');
+    expect(esHow).toContain('La instalo donde la vas a usar');
+    expect(enHow).toContain('I design the flow');
+    expect(enHow).toContain('I build the solution');
+    expect(enHow).toContain('I install it where you will use it');
+    const words = (JSON.stringify(es.workbench.solutions) + JSON.stringify(en.workbench.solutions)).toLowerCase().split(/[^\p{L}]+/u);
+    for (const pronoun of ['we', 'us', 'our', 'ours']) {
+      expect(words).not.toContain(pronoun);
+    }
+    expect(es.workbench.solutions.cardLink).toContain('Qué construyo y qué recibes');
+    expect(en.workbench.solutions.cardLink).toContain('What I build and what you receive');
+  });
+
   it('how the work goes: call, written scope, design, build, installation with support', () => {
     expect(es.workbench.solutions.how.steps.map(([t]) => t)).toEqual([
       'Llamada gratis',

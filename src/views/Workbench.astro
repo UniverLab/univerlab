@@ -24,6 +24,7 @@ const structuredData = [workbenchServiceNode(site, {
   items: [
     { key: 'consultation', path: localizePath('/workbench', lang) },
     { key: 'agents', path: localizePath('/workbench/solutions', lang) },
+    { key: 'auditDiagnostic', path: localizePath('/workbench/audits', lang) },
     { key: 'audit', path: localizePath('/workbench/audits', lang) },
   ],
   prices: PRICES,
@@ -83,6 +84,12 @@ const proof = w.proof.items.map((id) => ({
   .wb-figure { margin: 0; }
   .wb-machine { justify-self: center; width: min(22rem, 100%); }
   .wb-tags { display: grid; grid-template-columns: 1fr; gap: 1.2rem; padding-block: 2rem; border-block: 1px solid var(--line); margin-top: 3rem; }
+  .wb-doors { display: grid; grid-template-columns: 1fr; gap: 1.2rem; margin-top: 2rem; }
+  @media (min-width: 48rem) { .wb-doors { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .wb-door { background: var(--bg-raise); border: 1px solid var(--line); padding: 1.4rem 1.2rem 1.1rem; display: flex; flex-direction: column; text-decoration: none; }
+  .wb-door b { font-family: var(--font-serif); font-weight: 400; font-size: 1.25rem; color: var(--ink); }
+  .wb-door span { color: var(--ink-dim); font-size: 1rem; line-height: 1.6; margin-top: 0.5rem; }
+  .wb-door .wb-more { margin-top: auto; padding-top: 0.5rem; }
   .wb-needs { margin-top: 3rem; }
   .wb-needs h2 { font-family: var(--font-serif); font-weight: 400; font-size: clamp(1.5rem, 3vw, 2rem); line-height: 1.1; margin: 0.6rem 0 0; text-wrap: balance; max-width: 44rem; }
   .wb-needs ul { list-style: none; margin: 1.4rem 0 0; padding: 0; display: grid; gap: 1.2rem; }
@@ -94,23 +101,20 @@ const proof = w.proof.items.map((id) => ({
   .wb-kinds { list-style: none; margin: 0.7rem 0 0; padding: 0; display: grid; gap: 0.3rem; }
   .wb-kinds li { font-size: 0.9rem; color: var(--ink-dim); line-height: 1.5; }
   .wb-kinds li::before { content: '— '; color: var(--accent); }
-  .wb-tag .wb-card-link, .wb-tag .wb-founding { margin-top: auto; padding-top: 0.5rem; }
+  .wb-tag .wb-card-link { margin-top: auto; padding-top: 0.5rem; }
   .wb-tag h2 { font-family: var(--font-mono); font-weight: 500; font-size: 0.75rem; letter-spacing: 0.12em; text-transform: uppercase; margin: 0; color: var(--accent); }
   .wb-tag .wb-price { font-family: var(--font-serif); font-size: 1.75rem; line-height: 1; margin: 0.5rem 0 0.25rem; }
   .wb-price-cop { font-family: var(--font-mono); font-size: .75rem; color: var(--ink-dim); margin: .15rem 0 .25rem; }
   .wb-tag .wb-sub { font-family: var(--font-mono); font-size: .75rem; color: var(--ink-dim); margin: .15rem 0 .25rem; }
   .wb-tag p { margin: 0.5rem 0 0; font-size: 1rem; color: var(--ink-dim); line-height: 1.6; }
   .wb-more { font-family: var(--font-mono); font-size: 0.82rem; color: var(--accent); }
-  .wb-founding { display: grid; gap: 0.35rem; }
-  .wb-left { display: block; min-height: 1.6em; font-family: var(--font-mono); font-size: 0.82rem; color: var(--accent); }
   /* Narrow three-column fit, placed after every base rule it tightens: the
      specificity is equal, so an earlier placement loses the cascade and never
      applies. Measured with the shipped fonts, the narrowest three-column card
      (768px viewport) shows ~200px of text: the 1.75rem prices measure up to
      199.8px and wrap, so they take the phone size with nowrap; the COP line
-     fits on one line only at 0.65rem; and the filled founding line takes two
-     lines, so the empty reserve there covers two. */
-  @media (min-width: 48rem) { .wb-tag { padding-inline: 0.9rem; } .wb-tag .wb-price { font-size: 1.5rem; white-space: nowrap; } .wb-price-cop { font-size: 0.65rem; } .wb-left { min-height: 3.2em; } }
+     fits on one line only at 0.65rem. */
+  @media (min-width: 48rem) { .wb-tag { padding-inline: 0.9rem; } .wb-tag .wb-price { font-size: 1.5rem; white-space: nowrap; } .wb-price-cop { font-size: 0.65rem; } }
   .wb-block { margin-top: 3rem; }
   .wb-steps { list-style: none; padding: 0; margin: 1.4rem 0 0; display: grid; gap: 1.4rem; counter-reset: step; }
   .wb-steps li { counter-increment: step; padding-left: 2.6rem; position: relative; }
@@ -219,6 +223,10 @@ const proof = w.proof.items.map((id) => ({
         <Machine id="workbench" ink="theme" height="260px" class="wb-machine" />
       </figure>
     </header>
+    <section class="wb-doors" aria-label={w.doors.kicker}>
+      <a class="wb-door" href={localizePath('/workbench/solutions', lang)}><b>{w.doors.business[0]}</b><span>{w.doors.business[1]}</span><span class="wb-more">{w.solutions.cardLink}</span></a>
+      <a class="wb-door" href={localizePath('/workbench/audits', lang)}><b>{w.doors.technical[0]}</b><span>{w.doors.technical[1]}</span><span class="wb-more">{w.audits.cardLink}</span></a>
+    </section>
     <section class="wb-block wb-needs">
       <h2>{w.needs.title}</h2>
       <p class="wb-intro">{w.needs.intro}</p>
@@ -230,7 +238,7 @@ const proof = w.proof.items.map((id) => ({
     </section>
     <section class="wb-tags" aria-label={w.tags.kicker}>
       {w.tags.items.map(([title, price, note, body, sub], i) => (
-        <div class="wb-tag"><h2>{title}</h2><p class="wb-sub">{sub}</p><div class="wb-price">{price}</div>{lang === 'es' && note && <div class="wb-price-cop">{note}</div>}<p>{body}</p>{i === 1 && <ul class="wb-kinds">{w.solutions.kinds.items.map(([kind]) => (<li>{kind}</li>))}</ul>}{i === 1 && <p class="wb-card-link"><a class="wb-more" href={localizePath('/workbench/solutions', lang)}>{w.solutions.cardLink}</a></p>}{i === 2 && <p class="wb-founding"><a class="wb-more" href={localizePath('/workbench/audits', lang)}>{w.audits.cardLink}</a><span id="founding-left" class="wb-left"></span></p>}</div>
+        <div class="wb-tag"><h2>{title}</h2><p class="wb-sub">{sub}</p><div class="wb-price">{price}</div>{lang === 'es' && note && <div class="wb-price-cop">{note}</div>}<p>{body}</p>{i === 1 && <ul class="wb-kinds">{w.solutions.kinds.items.map(([kind]) => (<li>{kind}</li>))}</ul>}{i === 1 && <p class="wb-card-link"><a class="wb-more" href={localizePath('/workbench/solutions', lang)}>{w.solutions.cardLink}</a></p>}{i === 2 && <p class="wb-card-link"><a class="wb-more" href={localizePath('/workbench/audits', lang)}>{w.audits.cardLink}</a></p>}</div>
       ))}
     </section>
     <section class="wb-block">
