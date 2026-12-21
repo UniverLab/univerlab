@@ -48,14 +48,19 @@ describe('workbench', () => {
     }
   });
 
-  it('the lede names the lab hands, the agent craft and the no-background-needed promise', () => {
-    expect(en.workbench.intro).toContain('The hands that built this lab');
-    expect(es.workbench.intro).toContain('Las manos que construyeron este laboratorio');
+  it('the lede names the solo lab, the agent craft and the no-background-needed promise', () => {
+    expect(en.workbench.intro).toContain('This lab is me');
+    expect(es.workbench.intro).toContain('Este laboratorio soy yo');
     expect(en.workbench.intro).toContain('AI agents and automation');
     expect(es.workbench.intro).toContain('agentes de inteligencia artificial y automatización');
     expect(en.workbench.intro).toContain('written notes and a clear next step');
     expect(es.workbench.intro).toContain('notas escritas y el siguiente paso claro');
     expect(VIEW).toContain('{w.intro}');
+  });
+
+  it('the headline turns the visitor idea into an agent in the first person', () => {
+    expect(es.workbench.head).toContain('Lo convierto en un agente que funciona');
+    expect(en.workbench.head).toContain('I turn it into an agent that works');
   });
 
   it('the primary button books the free call, with a shorter phone label', () => {
@@ -119,17 +124,17 @@ describe('workbench', () => {
     expect(es.workbench.tags.items[1][2]).toContain('En Colombia');
     expect(es.workbench.tags.items[1][2]).toContain('550.000 COP');
     expect(en.workbench.tags.items[1][2]).toContain('COP 550,000');
-    expect(en.workbench.tags.items[2][1]).toContain('USD 400');
-    expect(es.workbench.tags.items[2][1]).toContain('USD 400');
+    expect(en.workbench.tags.items[2][1]).toContain('USD 650');
+    expect(es.workbench.tags.items[2][1]).toContain('USD 650');
     expect(es.workbench.tags.items[2][2]).toContain('En Colombia');
-    expect(es.workbench.tags.items[2][2]).toContain('1.500.000 COP');
-    expect(en.workbench.tags.items[2][2]).toContain('COP 1,500,000');
+    expect(es.workbench.tags.items[2][2]).toContain('2.500.000 COP');
+    expect(en.workbench.tags.items[2][2]).toContain('COP 2,500,000');
     expect(en.workbench.tags.items[0][3]).toContain('technically viable');
     expect(es.workbench.tags.items[0][3]).toContain('técnicamente viable');
-    expect(en.workbench.tags.items[0][3]).toContain('built, used and broke');
-    expect(es.workbench.tags.items[0][3]).toContain('construimos, usamos y rompimos');
-    expect(en.workbench.tags.items[1][3]).toContain('design and install');
-    expect(es.workbench.tags.items[1][3]).toContain('Diseñamos e instalamos');
+    expect(en.workbench.tags.items[0][3]).toContain('I already built, used and broke');
+    expect(es.workbench.tags.items[0][3]).toContain('construí, usé y rompí');
+    expect(en.workbench.tags.items[1][3]).toContain('I design and install');
+    expect(es.workbench.tags.items[1][3]).toContain('Diseño e instalo');
     expect(en.workbench.tags.items[1][3]).toContain('WhatsApp');
     expect(es.workbench.tags.items[1][3]).toContain('WhatsApp');
     expect(en.workbench.tags.items[1][3]).toContain('30 days of support counted from installation');
@@ -138,12 +143,14 @@ describe('workbench', () => {
     expect(es.workbench.tags.items[2][3]).toContain('oportunidades de mejora');
     expect(en.workbench.tags.items[2][3]).toContain('reproducible evidence');
     expect(es.workbench.tags.items[2][3]).toContain('evidencia reproducible');
+    expect(en.workbench.tags.items[2][3]).toContain('Rapid diagnostic or full audit');
+    expect(es.workbench.tags.items[2][3]).toContain('Diagnóstico rápido o auditoría completa');
     expect(en.workbench.tags.items.map(([t]) => t)).toEqual(['Consultation', 'Agent solution', 'Audit']);
     expect(es.workbench.tags.items.map(([t]) => t)).toEqual(['Consulta', 'Solución con agentes', 'Auditoría']);
-    expect(en.workbench.tags.items.map(([, , , , s]) => s)).toEqual(['Let’s think it through', 'Let’s build what you need', 'Let’s review what you have']);
-    expect(es.workbench.tags.items.map(([, , , , s]) => s)).toEqual(['Pensemos cómo resolverlo', 'Construyamos lo que necesitas', 'Revisemos lo que ya tienes']);
-    expect(en.workbench.tags.items[1][3]).toContain('design and install');
-    expect(es.workbench.tags.items[1][3]).toContain('Diseñamos e instalamos');
+    expect(en.workbench.tags.items.map(([, , , , s]) => s)).toEqual(['I work through your case with you', 'I build what you need', 'I review what you have']);
+    expect(es.workbench.tags.items.map(([, , , , s]) => s)).toEqual(['Analizo tu caso contigo', 'Construyo lo que necesitas', 'Reviso lo que ya tienes']);
+    expect(en.workbench.tags.items[1][3]).toContain('I design and install');
+    expect(es.workbench.tags.items[1][3]).toContain('Diseño e instalo');
     // The ownership terms left the card: no repository, subscription,
     // harness, token or cost word survives on the agentic card.
     expect(en.workbench.tags.items[1][3]).not.toMatch(/repositor|scripci|harness|token|cost/i);
@@ -230,12 +237,12 @@ describe('workbench', () => {
     for (const dict of [en.workbench, es.workbench]) {
       expect(dict.how.steps).toHaveLength(4);
     }
-    expect(en.workbench.how.kicker).toContain('First, we understand. Then, we decide.');
-    expect(es.workbench.how.kicker).toContain('Primero entendemos. Después decidimos.');
+    expect(en.workbench.how.kicker).toContain('First I understand. Then you decide.');
+    expect(es.workbench.how.kicker).toContain('Primero entiendo. Después decides.');
     expect(en.workbench.how.intro).toContain('technical specification');
     expect(es.workbench.how.intro).toContain('especificación técnica');
-    expect(en.workbench.how.steps.map(([t]) => t)).toEqual(['Tell us', 'Explore', 'Propose', 'Build']);
-    expect(es.workbench.how.steps.map(([t]) => t)).toEqual(['Cuéntanos', 'Exploramos', 'Proponemos', 'Construimos']);
+    expect(en.workbench.how.steps.map(([t]) => t)).toEqual(['Tell me', 'Explore', 'Propose', 'Build']);
+    expect(es.workbench.how.steps.map(([t]) => t)).toEqual(['Cuéntame', 'Exploro', 'Propongo', 'Construyo']);
     expect(VIEW).toContain('{w.how.intro}');
   });
 
@@ -330,18 +337,64 @@ describe('workbench', () => {
     expect(VIEW).not.toMatch(/scroll-snap|grid-auto-columns|grid-auto-flow/);
   });
 
-  it('the founding counter keeps its reserve and the narrow three-column cards keep their fit', () => {
-    expect(VIEW).not.toMatch(/\.wb-left:empty/);
-    expect(VIEW).toContain('@media (min-width: 48rem) { .wb-tag { padding-inline: 0.9rem; } .wb-tag .wb-price { font-size: 1.5rem; white-space: nowrap; } .wb-price-cop { font-size: 0.65rem; } .wb-left { min-height: 3.2em; } }');
+  it('no founding counter survives on the page and the narrow three-column cards keep their fit', () => {
+    expect(VIEW).not.toContain('founding-left');
+    expect(VIEW).not.toContain('wb-founding');
+    expect(VIEW).not.toMatch(/\.wb-left/);
+    expect(VIEW).toContain('@media (min-width: 48rem) { .wb-tag { padding-inline: 0.9rem; } .wb-tag .wb-price { font-size: 1.5rem; white-space: nowrap; } .wb-price-cop { font-size: 0.65rem; } }');
   });
 
   it('the fit rules come after the base rules they tighten, or the cascade drops them', () => {
     const fit = VIEW.indexOf('@media (min-width: 48rem) { .wb-tag { padding-inline: 0.9rem; }');
     expect(fit).toBeGreaterThan(-1);
-    for (const base of ['.wb-tag { background: var(--bg-raise)', '.wb-tag .wb-price { font-family', '.wb-price-cop { font-family', '.wb-left { display: block']) {
+    for (const base of ['.wb-tag { background: var(--bg-raise)', '.wb-tag .wb-price { font-family', '.wb-price-cop { font-family', '.wb-more { font-family']) {
       expect(VIEW.indexOf(base)).toBeGreaterThan(-1);
       expect(fit).toBeGreaterThan(VIEW.indexOf(base));
     }
+  });
+
+  it('the page opens with the two-door split and the consultation below the doors', () => {
+    expect(VIEW).toContain('wb-doors');
+    expect(VIEW).toContain('{w.doors.kicker}');
+    expect(VIEW).toContain('{w.doors.business[0]}');
+    expect(VIEW).toContain('{w.doors.technical[0]}');
+    expect(VIEW).toContain("localizePath('/workbench/solutions', lang)");
+    expect(VIEW).toContain("localizePath('/workbench/audits', lang)");
+    expect(VIEW).toContain('{w.solutions.cardLink}');
+    expect(VIEW).toContain('{w.audits.cardLink}');
+    expect(es.workbench.doors.business[0]).toBe('Negocios y operaciones');
+    expect(en.workbench.doors.business[0]).toBe('Business and operations');
+    expect(es.workbench.doors.technical[0]).toBe('Equipos técnicos e ingeniería');
+    expect(en.workbench.doors.technical[0]).toBe('Technical teams and engineering');
+    // The business door speaks operations with no harness, graph or cosmic terms.
+    expect(JSON.stringify(es.workbench.doors.business)).not.toMatch(/harness|grafo|canopy|cósmico/i);
+    expect(JSON.stringify(en.workbench.doors.business)).not.toMatch(/harness|graph|canopy|cosmic/i);
+    // The two doors render above the fold: hero, then doors, then the cards.
+    expect(VIEW.indexOf('<section class="wb-doors"')).toBeLessThan(VIEW.indexOf('<section class="wb-tags"'));
+    expect(VIEW.indexOf('</header>')).toBeLessThan(VIEW.indexOf('<section class="wb-doors"'));
+    // The 1-on-1 consultation card sits below the two doors.
+    expect(es.workbench.tags.items[0][1]).toContain('USD 45');
+    expect(en.workbench.tags.items[0][1]).toContain('USD 45');
+  });
+
+  it('the machine-readable offers compose from the single price origin without drift', () => {
+    expect(VIEW).toContain('auditDiagnostic');
+    expect(VIEW).toContain('workbenchServiceNode');
+  });
+
+  it('the workbench and booking copy speaks in the first person singular', () => {
+    for (const dict of [en.workbench, es.workbench, en.book, es.book]) {
+      const words = JSON.stringify(dict).toLowerCase().split(/[^\p{L}]+/u);
+      for (const pronoun of ['we', 'us', 'our', 'ours']) {
+        expect(words).not.toContain(pronoun);
+      }
+    }
+    const esJson = JSON.stringify(es.workbench) + JSON.stringify(es.book);
+    for (const plural of ['construimos', 'usamos', 'rompimos', 'exploramos', 'diseñamos', 'instalamos', 'identificamos', 'verificamos', 'documentamos', 'proponemos', 'implementamos', 'trabajamos', 'aprendemos', 'hacemos', 'ofrecemos', 'decidimos', 'entendemos', 'nuestr', 'quienes construy', 'te ayudamos', 'podemos ayudar', 'damos acceso']) {
+      expect(esJson.toLowerCase()).not.toContain(plural);
+    }
+    expect(es.workbench.intro).toContain('exploro el caso contigo');
+    expect(en.workbench.intro).toContain('I explore the case with you');
   });
 
   it('no bare Spanish "banco" survives in the workbench copy', () => {

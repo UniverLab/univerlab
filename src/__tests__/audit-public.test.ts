@@ -678,26 +678,28 @@ describe('published audit renderer', () => {
 });
 
 describe('published audit dictionaries, view and terms', () => {
-  it('both languages carry the same offers with founding spots the operator updates', async () => {
+  it('both languages carry the same opt-in offers with no founding spots', async () => {
     const { en } = await import('../i18n/en');
     const { es } = await import('../i18n/es');
     expect(Object.keys(en.workbench.audits.offers).sort()).toEqual(Object.keys(es.workbench.audits.offers).sort());
+    expect(Object.keys(en.workbench.audits.offers).sort()).toEqual(['kicker', 'public', 'reaudit', 'rules', 'zenodoNote']);
     for (const offers of [en.workbench.audits.offers, es.workbench.audits.offers]) {
-      expect(offers.founding.spots).toBe(5);
-      expect(offers.rules).toHaveLength(4);
-      for (const t of [offers.founding.title, offers.public.title, offers.reaudit.title]) {
+      expect(offers.rules).toHaveLength(3);
+      for (const t of [offers.public.title, offers.reaudit.title]) {
         expect(t.length).toBeGreaterThan(0);
       }
     }
-    expect(es.workbench.audits.offers.founding.title).toContain('fundadoras');
     expect(en.workbench.audits.offers.reaudit.title).toContain('Re-audit');
+    expect(es.workbench.audits.offers.public.title).toMatch(/voluntaria/i);
   });
 
-  it('the audits view always renders the founding offer with a live-count slot', () => {
+  it('the audits view renders the tiers and the opt-in offers with no founding slot', () => {
     const view = readFileSync(resolve(__dirname, '..', 'views', 'WorkbenchAudits.astro'), 'utf8');
-    expect(view).not.toContain('a.offers.founding.spots > 0');
-    expect(view).toContain('data-founding-body');
-    expect(view).toContain('id="founding-left"');
+    expect(view).not.toContain('founding');
+    expect(view).not.toContain('data-founding-body');
+    expect(view).not.toContain('id="founding-left"');
+    expect(view).toContain('a.tiers.kicker');
+    expect(view).toContain('a.tiersNote');
     expect(view).toContain('a.offers.public.title');
     expect(view).toContain('a.offers.reaudit.title');
     for (const rule of ['a.offers.rules', 'a.offers.kicker']) expect(view).toContain(rule);
@@ -723,19 +725,22 @@ describe('published audit dictionaries, view and terms', () => {
     expect(esSection.paras[4]).toMatch(/puede retirar su página en cualquier momento, pero el depósito permanente sigue publicado/);
     const { en } = await import('../i18n/en');
     const { es } = await import('../i18n/es');
-    const offersText = [en, es].map((d) => [d.workbench.audits.offers.founding.text, d.workbench.audits.offers.public.text, ...d.workbench.audits.offers.rules].join(' ')).join(' ');
+    const offersText = [en, es].map((d) => [d.workbench.audits.offers.public.text, d.workbench.audits.offers.reaudit.text, ...d.workbench.audits.offers.rules].join(' ')).join(' ');
     const publishedText = [...enSection.paras, ...esSection.paras].join(' ');
     for (const text of [offersText, publishedText]) {
       expect(text).not.toMatch(/12 months|12 meses|refund|devolución/);
     }
-    expect(en.workbench.audits.offers.rules[1]).toMatch(/15 calendar days/);
-    expect(es.workbench.audits.offers.rules[1]).toMatch(/15 días/);
-    expect(en.workbench.audits.offers.rules[1]).toMatch(/signed publication authorisation/);
-    expect(es.workbench.audits.offers.rules[1]).toMatch(/autorización de publicación firmada/);
-    expect(en.workbench.audits.offers.founding.text).toMatch(/50 % of the price[\s\S]*delivery payment/);
-    expect(en.workbench.audits.offers.public.text).toMatch(/20 % of the price[\s\S]*delivery payment/);
-    expect(es.workbench.audits.offers.founding.text).toMatch(/50 % del precio[\s\S]*pago de entrega/);
-    expect(es.workbench.audits.offers.public.text).toMatch(/20 % del precio[\s\S]*pago de entrega/);
+    for (const text of [offersText]) {
+      expect(text).not.toMatch(/15 calendar days|15 días/);
+      expect(text).not.toMatch(/published anyway|se publica de todos modos/);
+      expect(text).not.toMatch(/founding|fundador/i);
+    }
+    expect(en.workbench.audits.offers.rules[0]).toMatch(/private by default/);
+    expect(es.workbench.audits.offers.rules[0]).toMatch(/privada por defecto/);
+    expect(en.workbench.audits.offers.rules[1]).toMatch(/25 % of the price[\s\S]*delivery payment/);
+    expect(es.workbench.audits.offers.rules[1]).toMatch(/25 % del precio[\s\S]*pago de entrega/);
+    expect(en.workbench.audits.offers.public.text).toMatch(/delivery payment carries a 25 %/);
+    expect(es.workbench.audits.offers.public.text).toMatch(/pago de entrega lleva 25 %/);
     expect(privacyEn.sections.flatMap((s) => s.paras).join(' ')).toContain('public address');
     expect(privacyEs.sections.flatMap((s) => s.paras).join(' ')).toContain('dirección pública');
   });

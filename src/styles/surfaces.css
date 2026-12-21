@@ -170,7 +170,12 @@ html[data-surface='paper'] .demo-frame {
   box-shadow: none;
 }
 html[data-surface='paper'] .exp .demo-cap .label {
-  color: var(--ink-faint);
+  color: var(--ink-dim);
+}
+:root[data-surface='paper'] .hero > .demo-hero figcaption,
+:root[data-surface='paper'] .exp .demo-hero .demo-cap,
+:root[data-surface='paper'] .exp .demo-hero .demo-cap .label {
+  color: var(--ink-dim);
 }
 
 /* Parchment canvas with cream section bands (Antimetal layout law): the three
@@ -973,7 +978,7 @@ html[data-surface='industrial'] .fan li:nth-child(7) .step-name { color: color-m
 :root[data-surface='paper'] .hero {
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(16rem, .85fr);
-  grid-template-areas: 'eyebrow eyebrow' 'mark visual' 'title visual' 'koan visual' 'lede visual' 'thread visual' 'actions visual' 'install install' 'banner banner';
+  grid-template-areas: 'eyebrow eyebrow' 'mark visual' 'title visual' 'koan visual' 'lede visual' 'thread visual' 'actions visual' 'seal visual' 'install install' 'banner banner' 'demo demo';
   align-items: center; gap: .8rem 2rem; padding-block: 2rem 3rem; text-align: left;
 }
 :root[data-surface='paper'] .hero > .num { grid-area: eyebrow; }
@@ -992,6 +997,13 @@ html[data-surface='industrial'] .fan li:nth-child(7) .step-name { color: color-m
    full measure, starting on the same left edge as the lede. `min-width` and
    `justify-self` are what stop the unbreakable <pre> from widening the grid. */
 :root[data-surface='paper'] .hero > .banner { grid-area: banner; justify-self: stretch; min-width: 0; max-width: 100%; }
+/* The DOI/Version/License seal sits below the actions in the left column —
+   without its own area the grid auto-places it above the title. */
+:root[data-surface='paper'] .hero > .seal { grid-area: seal; justify-self: start; }
+/* The recorded demo spans both columns on its own row below the install bar,
+   clear of the HeroPlate engraving behind the upper text/visual band. */
+:root[data-surface='paper'] .hero > .demo-hero,
+:root[data-surface='paper'] .hero > .demo-col { grid-area: demo; width: 100%; max-width: 56rem; margin-inline: auto; margin-top: 2rem; }
 :root[data-surface='paper'] .install-head { border: 0; }
 :root[data-surface='paper'] .cmd { border: 1px dashed #a8a7a1; background: #f7f6f3; }
 :root[data-surface='paper'] .actions .btn { border: 0; border-radius: 9999px; background: #1a1614; color: #f4f4e7; padding: .78rem 1.55rem; font: 500 .875rem/1.4 var(--font-body); }
@@ -1134,8 +1146,12 @@ html[data-surface='industrial']:root { --bg-raise: #12101e; }
 }
 :root[data-surface='observatory'] .ascii-motif { color: var(--astro-denoise); }
 
+@media (min-width: 40rem) {
+  :root[data-surface='paper'] .hero-plate { inset-block: 1rem auto; height: min(calc(100% - 2rem), 560px); }
+}
 @media (max-width: 52rem) {
-  :root[data-surface='paper'] .hero { width: min(100% - 2 * var(--space), 76rem); grid-template-columns: minmax(0,1fr); grid-template-areas: 'eyebrow' 'mark' 'title' 'koan' 'lede' 'thread' 'visual' 'actions' 'install' 'banner'; text-align: center; }
+  :root[data-surface='paper'] .hero { width: min(100% - 2 * var(--space), 76rem); grid-template-columns: minmax(0,1fr); grid-template-areas: 'eyebrow' 'mark' 'title' 'koan' 'lede' 'thread' 'visual' 'actions' 'seal' 'install' 'banner' 'demo'; text-align: center; }
+  :root[data-surface='paper'] .hero > .seal { justify-self: center; justify-content: center; }
   :root[data-surface='paper'] .hero > * { min-width: 0; }
   :root[data-surface='paper'] .galley-proof { width: min(100%, 18rem); overflow: hidden; }
   :root[data-surface='paper'] .hero > .lede { margin-inline: auto; }

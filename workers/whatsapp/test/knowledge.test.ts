@@ -6,9 +6,10 @@ test('spanish knowledge quotes pesos for a Colombian number and dollars otherwis
   for (const s of [
     '150.000 COP',
     '550.000 COP',
-    '1.500.000 COP',
-    'Cuéntanos',
-    'Proponemos',
+    '2.500.000 COP',
+    '5.800.000 COP',
+    'Cuéntame',
+    'Propongo',
     '30 días de soporte',
     '24 horas',
     'Ley 1480 de 2011',
@@ -19,64 +20,66 @@ test('spanish knowledge quotes pesos for a Colombian number and dollars otherwis
     expect(co).toContain(s);
   }
   expect(co).not.toContain('USD 45');
-  expect(co).not.toContain('USD 400');
   const abroad = knowledge('es', '14155552671');
   expect(abroad).toContain('USD 45');
   expect(abroad).toContain('USD 150');
-  expect(abroad).toContain('USD 400');
+  expect(abroad).toContain('USD 650');
+  expect(abroad).toContain('USD 1500');
   expect(abroad).not.toContain('150.000 COP');
-  expect(abroad).not.toContain('1.500.000 COP');
+  expect(abroad).not.toContain('2.500.000 COP');
 });
 
 test('knowledge without a phone number defaults to dollars', () => {
   const k = knowledge('es');
   expect(k).toContain('USD 45');
   expect(k).toContain('USD 150');
-  expect(k).toContain('USD 400');
+  expect(k).toContain('USD 650');
+  expect(k).toContain('USD 1500');
   expect(k).not.toContain('150.000 COP');
-  expect(k).not.toContain('1.500.000 COP');
+  expect(k).not.toContain('2.500.000 COP');
 });
 
-test('both languages carry the publishing offers from the same dictionaries', () => {
+test('both languages carry the opt-in publishing offers from the same dictionaries', () => {
   const es = knowledge('es', '573001234567');
   for (const s of [
-    'Auditorías fundadoras',
-    'Audita en público',
+    'Publicación voluntaria',
     'Reauditoría',
-    '50 %',
-    '20 %',
+    '25 %',
     '30 % menos',
     'no se acumulan',
+    'privada por defecto',
   ]) {
     expect(es).toContain(s);
   }
+  expect(es).not.toMatch(/fundador/i);
   const en = knowledge('en', '14155552671');
   for (const s of [
-    'Founding audits',
-    'Audit in public',
+    'Voluntary publishing',
     'Re-audit',
-    '50 %',
-    '20 %',
+    '25 %',
     '30 % less',
     'do not stack',
+    'private by default',
   ]) {
     expect(en).toContain(s);
   }
+  expect(en).not.toMatch(/founding/i);
 });
 
 test('english knowledge quotes pesos for a Colombian number and dollars otherwise', () => {
   const co = knowledge('en', '+573001234567');
   expect(co).toContain('COP 150,000');
   expect(co).toContain('COP 550,000');
-  expect(co).toContain('COP 1,500,000');
+  expect(co).toContain('COP 2,500,000');
+  expect(co).toContain('COP 5,800,000');
   expect(co).not.toContain('USD 45');
-  expect(co).not.toContain('USD 400');
   const abroad = knowledge('en', '14155552671');
   for (const s of [
     'USD 45',
     'USD 150',
-    'USD 400',
-    'Tell us',
+    'USD 650',
+    'USD 1500',
+    'Tell me',
     'Propose',
     '30 days of support',
     'Right of retraction',
@@ -87,26 +90,20 @@ test('english knowledge quotes pesos for a Colombian number and dollars otherwis
     expect(abroad).toContain(s);
   }
   expect(abroad).not.toContain('COP 150,000');
-  expect(abroad).not.toContain('COP 1,500,000');
+  expect(abroad).not.toContain('COP 2,500,000');
 });
 
-test('knowledge shows the live founding count, drops the offer at zero, keeps it when unreadable', () => {
-  const withCount = knowledge('es', '573001234567', 3);
-  expect(withCount).toContain('Auditorías fundadoras');
-  expect(withCount).toContain('Quedan 3 de 5');
-  const enCount = knowledge('en', '14155552671', 3);
-  expect(enCount).toContain('Founding audits');
-  expect(enCount).toContain('3 of 5 left');
-  const taken = knowledge('es', '573001234567', 0);
-  expect(taken).not.toContain('Auditorías fundadoras');
-  expect(taken).toContain('Audita en público');
+test('knowledge carries no founding offer whatever the live count is', () => {
   for (const lang of ['es', 'en'] as const) {
+    const counted = knowledge(lang, '14155552671', 3);
+    const taken = knowledge(lang, '14155552671', 0);
     const unknown = knowledge(lang, '14155552671', null);
-    expect(unknown).toContain(lang === 'es' ? 'Auditorías fundadoras' : 'Founding audits');
-    expect(unknown).not.toContain('Quedan');
-    expect(unknown).not.toContain('of 5 left');
     const legacy = knowledge(lang, '14155552671');
-    expect(legacy).toContain(lang === 'es' ? 'Auditorías fundadoras' : 'Founding audits');
+    expect(counted).toBe(taken);
+    expect(taken).toBe(unknown);
+    expect(unknown).toBe(legacy);
+    expect(counted).not.toMatch(/founding|fundador/i);
+    expect(counted).toContain(lang === 'es' ? 'Publicación voluntaria' : 'Voluntary publishing');
   }
 });
 
@@ -120,11 +117,11 @@ test('knowledge keeps the 50/50 payment with no fee surcharge', () => {
 
 test('knowledge calls the offer by its card name, never an agentic flow', () => {
   const es = knowledge('es', '573001234567');
-  expect(es).toContain('Construyamos lo que necesitas');
+  expect(es).toContain('Construyo lo que necesitas');
   expect(es).not.toContain('flujo agéntico');
   expect(es).not.toContain('flujos agénticos');
   const en = knowledge('en', '14155552671');
-  expect(en).toContain('Let’s build what you need');
+  expect(en).toContain('I build what you need');
   expect(en).not.toContain('agentic flow');
 });
 

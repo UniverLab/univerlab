@@ -59,15 +59,16 @@ Different problems, one method: take work that lives in fragile, manual procedur
 - [Graphs](https://univerlab.org/canopy/docs/graphs/index.md): The DAG graph engine — specs, nodes, edges, gates and lifecycle. Canopy documentation — A graph engine for AI coding agents — every harness, one workflow.
 - [Template Variables](https://univerlab.org/canopy/docs/graphs-templates/index.md): Placeholders in agent prompts and check commands. Canopy documentation — A graph engine for AI coding agents — every harness, one workflow.
 - [Ensembles](https://univerlab.org/canopy/docs/graphs-ensembles/index.md): Parallel, cascade, round-robin and random member groups, crews, and availability. Canopy documentation — A graph engine for AI coding agents — every harness
-- [Isolation](https://univerlab.org/canopy/docs/graphs-isolation/index.md): Sandboxes, concurrency, and named mutexes. Canopy documentation — A graph engine for AI coding agents — every harness, one workflow.
+- [Isolation](https://univerlab.org/canopy/docs/graphs-isolation/index.md): Concurrency, named mutexes, and the removed sandbox mode. Canopy documentation — A graph engine for AI coding agents — every harness, one workflow.
 - [Hooks and Queues](https://univerlab.org/canopy/docs/graphs-hooks-and-queues/index.md): Event-keyed hooks, the standalone spec backlog, and spec queues. Canopy documentation — A graph engine for AI coding agents — every harness, one workflow.
 - [Sharing Graphs](https://univerlab.org/canopy/docs/graphs-sharing/index.md): Export and import, validate before you share, and install a graph. Canopy documentation — A graph engine for AI coding agents — every harness, one workflow.
 - [Node Documents](https://univerlab.org/canopy/docs/graphs-nodes/index.md): Reusable node documents: install, list, add, remove, and read-only enforcement. Canopy documentation — A graph engine for AI coding agents — every harness, one
 - [Graph Operations](https://univerlab.org/canopy/docs/graphs-operations/index.md): Archive and restore, node run history, the event log, and engine tuning. Canopy documentation — A graph engine for AI coding agents — every harness, one
 - [RAG Pipeline](https://univerlab.org/canopy/docs/rag/index.md): Local-first semantic search over your own documents. Canopy documentation — A graph engine for AI coding agents — every harness, one workflow.
-- [MCP Tools](https://univerlab.org/canopy/docs/mcp-tools/index.md): All 39 MCP tools exposed by the canopy daemon, by category. Canopy documentation — A graph engine for AI coding agents — every harness, one workflow.
+- [MCP Tools](https://univerlab.org/canopy/docs/mcp-tools/index.md): All 42 MCP tools exposed by the canopy daemon, by category. Canopy documentation — A graph engine for AI coding agents — every harness, one workflow.
 - [CLI Reference](https://univerlab.org/canopy/docs/cli-reference/index.md): Every canopy command and flag. Canopy documentation — A graph engine for AI coding agents — every harness, one workflow.
 - [Network and Privacy](https://univerlab.org/canopy/docs/network-and-privacy/index.md): Every outbound connection canopy makes, and how to turn each one off. Canopy documentation — A graph engine for AI coding agents — every harness, one workflow.
+- [Global Harness PIL Snippet](https://univerlab.org/canopy/docs/global-harness-pil/index.md): Canonical project-intelligence protocol snippet and where the owner installs it per harness. Canopy documentation — A graph engine for AI coding agents — every
 - [graphs-execution](https://univerlab.org/canopy/docs/graphs-execution/index.md): graphs-execution Canopy documentation — A graph engine for AI coding agents — every harness, one workflow. Part of the UniverLab open-source engineering lab.
 - [Release notes](https://univerlab.org/canopy/docs/release-notes/index.md): Notable changes to Canopy. Canopy documentation — A graph engine for AI coding agents — every harness, one workflow. Part of the UniverLab open-source
 
@@ -89,12 +90,13 @@ Different problems, one method: take work that lives in fragile, manual procedur
 - [Gitkit](https://univerlab.org/gitkit/docs/index.md): Set up a git repo the way you actually work — hooks, .gitignore, .gitattributes and git config in one guided flow. GitKit documentation — Guided git repository
 - [Installation](https://univerlab.org/gitkit/docs/installation/index.md): Install gitkit with the quick installer, cargo, or from GitHub Releases. GitKit documentation — Guided git repository setup — hooks, ignores, attributes, and
 - [Quick Start](https://univerlab.org/gitkit/docs/quickstart/index.md): The wizard, the status overview, and clone-and-configure in one command. GitKit documentation — Guided git repository setup — hooks, ignores, attributes, and
-- [Hooks](https://univerlab.org/gitkit/docs/hooks/index.md): Built-in hooks (conventional commits, no-body messages, AI trailer rejection, secret detection, branch naming, invisible Unicode detection, user-defined message
+- [Hooks](https://univerlab.org/gitkit/docs/hooks/index.md): Built-in hooks (conventional commits, push-range validation, no-body messages, AI trailer rejection, secret detection, branch naming, invisible Unicode
 - [Ignore & Attributes](https://univerlab.org/gitkit/docs/ignore-and-attributes/index.md): Generate .gitignore from templates and apply .gitattributes presets. GitKit documentation — Guided git repository setup — hooks, ignores, attributes, and config
 - [Lock](https://univerlab.org/gitkit/docs/lock/index.md): Block commits locally and reversibly for the duration of an agent session. GitKit documentation — Guided git repository setup — hooks, ignores, attributes, and
 - [Config Presets](https://univerlab.org/gitkit/docs/config-presets/index.md): Curated git config presets with scope control and idempotency detection. GitKit documentation — Guided git repository setup — hooks, ignores, attributes, and
 - [Builds](https://univerlab.org/gitkit/docs/builds/index.md): Save a repo configuration once and re-apply it to any project. GitKit documentation — Guided git repository setup — hooks, ignores, attributes, and config in
 - [CLI Reference](https://univerlab.org/gitkit/docs/cli-reference/index.md): Every gitkit command and flag. GitKit documentation — Guided git repository setup — hooks, ignores, attributes, and config in one flow.
+- [SSH commit signing](https://univerlab.org/gitkit/docs/signing/index.md): Set up SSH commit signing with gitkit sign setup. GitKit documentation — Guided git repository setup — hooks, ignores, attributes, and config in one flow.
 
 ### ghScaff
 
@@ -123,6 +125,7 @@ Different problems, one method: take work that lives in fragile, manual procedur
 - [Command reference](https://univerlab.org/facetmedia/docs/commands/index.md): Every facet verb, its flags and its human and --json output. facetMedia documentation — Creation tools for agents, each in its own pinned environment, with
 - [The --json contract](https://univerlab.org/facetmedia/docs/contract/index.md): The JSON envelope every facet command prints, its error codes and exit statuses. facetMedia documentation — Creation tools for agents, each in its own pinned
 - [facet preview](https://univerlab.org/facetmedia/docs/preview/index.md): How facet shows an asset to an agent as data and to a person through its viewer. facetMedia documentation — Creation tools for agents, each in its own pinned
+- [Review marks](https://univerlab.org/facetmedia/docs/review/index.md): Record a person's correction marks beside an asset and resolve them from an agent. facetMedia documentation — Creation tools for agents, each in its own pinned
 - [Licences](https://univerlab.org/facetmedia/docs/licenses/index.md): How models with terms are accepted once, explicitly, before facet uses them. facetMedia documentation — Creation tools for agents, each in its own pinned
 - [Adding a package](https://univerlab.org/facetmedia/docs/adding-a-package/index.md): How to write a registry package: its manifest, runner, skill and tests. facetMedia documentation — Creation tools for agents, each in its own pinned
 # END GENERATED by scripts/build-llms.ts

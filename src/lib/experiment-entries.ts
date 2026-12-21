@@ -4,7 +4,7 @@
  *  `includeArchived: false` lists only live experiments — the homepage grid,
  *  where archived experiments never appear (they live on /archive). The
  *  default keeps every registry row for the full encyclopedia data shape. */
-import { experiments, isArchived, liveExperiments, type ExperimentId, type Status } from './experiments';
+import { experiments, isArchived, liveExperiments, type ExperimentId, type HomeTier, type Status } from './experiments';
 
 export interface EntryModel {
   id: ExperimentId;
@@ -12,6 +12,8 @@ export interface EntryModel {
   anchor: string;
   status: Status;
   archived: boolean;
+  /** Homepage editorial tier; absent for archived entries, which never render on the homepage. */
+  homeTier?: HomeTier;
   /** Live → the experiment's own page; archived → its line on /archive. */
   href: string;
   /** Unix install command, if the experiment ships a binary. */
@@ -42,6 +44,7 @@ export function entryModels(
       anchor,
       status: exp.status,
       archived,
+      homeTier: exp.homeTier,
       // The spec's literal form is /archive/#exp-00n: keep localize's trailing slash.
       href: archived ? `${localize('/archive')}#${anchor}` : localize(`/${exp.id}`),
       install: exp.install?.unix,

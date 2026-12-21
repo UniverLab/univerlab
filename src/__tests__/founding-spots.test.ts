@@ -1,4 +1,12 @@
 /** @jest-environment node */
+/**
+ * The retired founding offer: the Workbench pages carry no founding slot, so
+ * the edge answers every page untouched. The KV helpers, the route table and
+ * the coupon renderers keep working: the coupons are the three standing
+ * offers (free call, voluntary publishing, re-audit) whatever the live count
+ * is. The copy asserts the new two-tier audit prices, the strictly opt-in
+ * Zenodo rule and the singular voice.
+ */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
@@ -11,40 +19,15 @@ import {
 } from '../lib/founding-spots';
 import { fillFoundingHtml, foundingRoute, rewriteFoundingSpots } from '../../functions/founding-spots';
 import { labPageHtml, labPageMarkdown } from '../lib/lab-page';
+import { PRICES } from '../lib/prices';
 import { en } from '../i18n/en';
 import { es } from '../i18n/es';
 
-const AUDITS_HTML =
-  '<ol class="wba-deliver"><li><b>Founding</b>' +
-  '<span data-founding-body>The first 5 audits</span>' +
-  '<span id="founding-left" class="wba-left"></span></li></ol>';
 const CARD_HTML =
-  '<p class="wb-founding"><a class="wb-more" href="/workbench/audits">card</a>' +
-  '<span id="founding-left" class="wb-left"></span></p>';
-
-/** workerd's HTMLRewriter is not in Node: this stub records what the
- *  rewrite asks it to write, like the newspaper middleware tests. */
-class FakeHTMLRewriter {
-  writes: Record<string, string> = {};
-  on(selector: string, handler: { element: (el: { setInnerContent: (c: string) => void }) => void }) {
-    handler.element({
-      setInnerContent: (c: string) => {
-        this.writes[selector] = c;
-      },
-    });
-    return this;
-  }
-  transform(res: Response) {
-    return res;
-  }
-}
+  '<p class="wb-card-link"><a class="wb-more" href="/workbench/audits">card</a></p>';
 
 const okFetch = (body: unknown) =>
   (async () => new Response(JSON.stringify(body), { status: 200 })) as unknown as typeof fetch;
-
-afterEach(() => {
-  delete (globalThis as { HTMLRewriter?: unknown }).HTMLRewriter;
-});
 
 describe('parseFoundingLeft', () => {
   it('accepts integers 0..5 as strings or numbers', () => {
@@ -122,118 +105,107 @@ describe('foundingRoute', () => {
   });
 });
 
-describe('fillFoundingHtml on the audits page', () => {
-  it('shows the live count next to the offer without touching its body', () => {
-    const out = fillFoundingHtml(AUDITS_HTML, 'en', 3);
-    expect(out).toContain('3 of 5 left');
-    expect(out).toContain('The first 5 audits');
-  });
-  it('marks the offer as taken at zero and clears the count', () => {
-    const out = fillFoundingHtml(AUDITS_HTML, 'en', 0);
-    expect(out).toContain(en.workbench.audits.offers.founding.taken);
-    expect(out).not.toContain('The first 5 audits');
-    expect(out).toContain('<span id="founding-left" class="wba-left"></span>');
-  });
-  it('clears the slot and keeps the body when the count is unreadable', () => {
-    const out = fillFoundingHtml(AUDITS_HTML, 'es', null);
-    expect(out).toContain('<span id="founding-left" class="wba-left"></span>');
-    expect(out).toContain('The first 5 audits');
-  });
-  it('writes the Spanish line in Spanish', () => {
-    expect(fillFoundingHtml(AUDITS_HTML, 'es', 4)).toContain('Quedan 4 de 5');
+describe('fillFoundingHtml with the offer retired', () => {
+  it('passes every page through untouched whatever the count is', () => {
+    for (const left of [4, 0, null]) {
+      expect(fillFoundingHtml(CARD_HTML, 'en', left)).toBe(CARD_HTML);
+      expect(fillFoundingHtml(CARD_HTML, 'es', left)).toBe(CARD_HTML);
+    }
   });
 });
 
-describe('fillFoundingHtml on the workbench card', () => {
-  it('names the card with its live count, and clears it when unreadable', () => {
-    const out = fillFoundingHtml(CARD_HTML, 'es', 2);
-    expect(out).toContain(es.workbench.audits.cardLink);
-    expect(out).toContain('Quedan 2 de 5');
-    expect(fillFoundingHtml(CARD_HTML, 'en', null)).toContain(
-      '<span id="founding-left" class="wb-left"></span>',
-    );
+describe('rewriteFoundingSpots with the offer retired', () => {
+  it('answers the page untouched without reading the count', async () => {
+    const out = await rewriteFoundingSpots(new Response(CARD_HTML, { status: 200 }), 'en', okFetch({ left: 1, total: 5 }));
+    expect(await out.text()).toBe(CARD_HTML);
   });
-});
-
-describe('rewriteFoundingSpots', () => {
-  it('fills the slot through the regex path when no HTMLRewriter exists', async () => {
-    const res = new Response(AUDITS_HTML, { status: 200 });
-    const out = await rewriteFoundingSpots(res, 'en', okFetch({ left: 1, total: 5 }));
-    expect(await out.text()).toContain('1 of 5 left');
-  });
-  it('serves the page untouched when the count cannot be read', async () => {
-    const res = new Response(AUDITS_HTML, { status: 200 });
+  it('answers the page untouched when the count cannot be read', async () => {
     const out = await rewriteFoundingSpots(
-      res,
+      new Response(CARD_HTML, { status: 200 }),
       'es',
       okFetch({ left: 'x', total: FOUNDING_TOTAL }),
     );
-    expect(await out.text()).toBe(AUDITS_HTML);
-  });
-  it('drives the edge rewriter with the live count and the taken line', async () => {
-    const seen: FakeHTMLRewriter[] = [];
-    (globalThis as { HTMLRewriter?: unknown }).HTMLRewriter = class extends FakeHTMLRewriter {
-      constructor() {
-        super();
-        seen.push(this);
-      }
-    };
-    await rewriteFoundingSpots(new Response(AUDITS_HTML, { status: 200 }), 'es', okFetch({ left: 2, total: 5 }));
-    expect(seen[0].writes['#founding-left']).toBe('Quedan 2 de 5');
-    await rewriteFoundingSpots(new Response(AUDITS_HTML, { status: 200 }), 'en', okFetch({ left: 0, total: 5 }));
-    expect(seen[1].writes['[data-founding-body]']).toBe(en.workbench.audits.offers.founding.taken);
+    expect(await out.text()).toBe(CARD_HTML);
   });
 });
 
-describe('lab page coupons with a live count', () => {
+describe('lab page coupons with the founding offer retired', () => {
   const one = [
     {
       id: 'e1', date: '2026-10-06T01:09:26.735Z', title: 'Newest', body: 'First.',
       type: 'launch', topic: 'canopy', link: null,
     },
   ];
-  it('drops only the founding coupon at zero, in HTML and markdown', () => {
-    // The coupons ride the classifieds as ads, so the count needs entries;
-    // an unreadable feed prints the one unavailable line with no coupons.
-    const html = labPageHtml(one, 'en', { foundingLeft: 0 });
-    expect(html.match(/class="coupon"/g)).toHaveLength(3);
-    expect(html).not.toContain('The first 5 audits');
-    expect(html).toContain('Any other audit gets 20 % of the price');
-    const md = labPageMarkdown([], 'en', { unavailable: true, foundingLeft: 0 });
-    expect(md).not.toContain('The first 5 audits');
-  });
-  it('keeps all four coupons when the count is unreadable', () => {
-    const html = labPageHtml(one, 'en', { foundingLeft: null });
-    expect(html.match(/class="coupon"/g)).toHaveLength(4);
-    expect(html).toContain('The first 5 audits');
+  it('prints the three standing coupons whatever the live count is', () => {
+    for (const foundingLeft of [4, 0, null]) {
+      const html = labPageHtml(one, 'en', { foundingLeft });
+      expect(html.match(/class="coupon"/g)).toHaveLength(3);
+      expect(html).not.toContain('The first 5 audits');
+      expect(html).toContain('25 %');
+      expect(html).toContain('30 %');
+    }
   });
   it('prints no coupons with the unavailable line', () => {
     const html = labPageHtml([], 'en', { unavailable: true, foundingLeft: null });
     expect(html).toContain('lab-empty');
     expect(html).not.toContain('class="coupon"');
   });
+  it('twins the three coupons as plain markdown lines with links', () => {
+    const md = labPageMarkdown(one, 'en', { foundingLeft: 0 });
+    expect(md).not.toContain('The first 5 audits');
+    expect(md).toContain('25 %');
+  });
 });
 
-describe('founding offer markers and copy', () => {
-  it('both languages carry the left, taken and card lines', () => {
-    for (const d of [en, es]) {
-      expect(d.workbench.audits.offers.founding.spots).toBe(FOUNDING_TOTAL);
-      expect(d.workbench.audits.offers.founding.left).toContain('{n}');
-      expect(d.workbench.audits.offers.founding.taken.length).toBeGreaterThan(0);
-      expect(d.workbench.audits.offers.founding.card).toContain('{left}');
-    }
-    expect(es.workbench.audits.offers.founding.left).toContain('Quedan');
-    expect(en.workbench.audits.offers.founding.left).toContain('left');
-  });
-  it('the views carry the live-count slots the edge fills', () => {
+describe('retired founding offer markers and copy', () => {
+  it('no workbench view carries a founding slot', () => {
     const audits = readFileSync(resolve(__dirname, '..', 'views', 'WorkbenchAudits.astro'), 'utf8');
-    for (const marker of ['data-founding-body', 'id="founding-left"', 'wba-left']) {
-      expect(audits).toContain(marker);
+    for (const marker of ['data-founding-body', 'id="founding-left"', 'wba-left', 'wb-left', 'wb-founding']) {
+      expect(audits).not.toContain(marker);
     }
-    expect(audits).not.toContain('a.offers.founding.spots > 0');
     const workbench = readFileSync(resolve(__dirname, '..', 'views', 'Workbench.astro'), 'utf8');
-    for (const marker of ['wb-founding', 'id="founding-left"', 'wb-left']) {
-      expect(workbench).toContain(marker);
+    for (const marker of ['id="founding-left"', 'wb-left', 'wb-founding']) {
+      expect(workbench).not.toContain(marker);
+    }
+  });
+  it('the workbench card links the audits page with no live count', () => {
+    const workbench = readFileSync(resolve(__dirname, '..', 'views', 'Workbench.astro'), 'utf8');
+    expect(workbench).toContain("localizePath('/workbench/audits', lang)");
+    expect(workbench).toContain('{w.audits.cardLink}');
+  });
+  it('both languages carry the two audit tiers from the single price origin', () => {
+    expect(PRICES.auditDiagnostic).toEqual({ usd: 650, cop: 2_500_000 });
+    expect(PRICES.audit).toEqual({ usd: 1_500, cop: 5_800_000 });
+    for (const d of [en, es]) {
+      expect(d.workbench.audits.tiers.items).toHaveLength(2);
+      expect(d.workbench.audits.tiers.items[0][1]).toContain(`USD ${PRICES.auditDiagnostic.usd}`);
+      expect(d.workbench.audits.tiers.items[1][1]).toContain(`USD ${PRICES.audit.usd}`);
+      expect(Object.keys(d.workbench.audits.offers).sort()).toEqual(['kicker', 'public', 'reaudit', 'rules', 'zenodoNote']);
+    }
+  });
+  it('Zenodo publication is strictly opt-in with a 25 % discount and no forced text', () => {
+    for (const d of [en, es]) {
+      expect(d.workbench.audits.offers.public.text).toContain('25 %');
+      expect(d.workbench.audits.offers.rules[0]).toMatch(/private by default|privada por defecto/);
+    }
+    const copy = JSON.stringify(en.workbench.audits) + JSON.stringify(es.workbench.audits);
+    expect(copy).not.toMatch(/15 d/);
+    expect(copy).not.toMatch(/se publica de todos modos/);
+    expect(copy).not.toMatch(/published anyway/);
+    expect(copy).not.toMatch(/founding/i);
+    expect(copy).not.toMatch(/50 % (del precio|of the price)/);
+    expect(copy).not.toMatch(/20 % (del precio|of the price)/);
+  });
+  it('the retired-offer copy speaks in the first person singular', () => {
+    for (const d of [en, es]) {
+      const words = (JSON.stringify(d.workbench.audits) + JSON.stringify(d.book)).toLowerCase().split(/[^\p{L}]+/u);
+      for (const pronoun of ['we', 'us', 'our', 'ours']) {
+        expect(words).not.toContain(pronoun);
+      }
+    }
+    const esScope = JSON.stringify(es.workbench.audits) + JSON.stringify(es.book);
+    for (const plural of ['construimos', 'hacemos', 'ofrecemos', 'decidimos', 'nuestr', 'quienes construy', 'te ayudamos']) {
+      expect(esScope.toLowerCase()).not.toContain(plural);
     }
   });
 });

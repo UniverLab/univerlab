@@ -20,6 +20,7 @@ const rows = statusRowsHtml(entries);
       </div>
       <Postcard page="status" alt={t.postcards.status} />
     </div>
+    <p class="live-banner" role="note">{s.liveBanner} <a href="https://status.univerlab.org/">{s.liveLink} ↗</a></p>
     {entries.length === 0 ? (
       <p class="empty" role="status">{s.unavailable}</p>
     ) : (
@@ -61,6 +62,17 @@ const rows = statusRowsHtml(entries);
     line-height: 1.6;
     margin-bottom: 2.5rem;
     max-width: 42rem;
+  }
+  .live-banner {
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    color: var(--ink-dim);
+    border: 1px solid var(--line);
+    padding: 0.8rem 1rem;
+    margin-bottom: 2rem;
+  }
+  .live-banner a {
+    color: var(--ink);
   }
   .status-table {
     width: 100%;

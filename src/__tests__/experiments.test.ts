@@ -142,6 +142,32 @@ describe('experiments.ts', () => {
     });
   });
 
+  describe('homepage tiers', () => {
+    it('should assign every live experiment to exactly one homepage tier', () => {
+      // Given: The homepage encyclopedia's four editorial tiers
+      // When: We read each live experiment's tier
+      // Then: Flagship, system, research and instrument cover every live experiment
+      expect(byId('canopy').homeTier).toBe('flagship');
+      expect(byId('letria').homeTier).toBe('system');
+      expect(byId('facetmedia').homeTier).toBe('system');
+      expect(byId('demostage').homeTier).toBe('system');
+      expect(byId('astro-denoise').homeTier).toBe('research');
+      expect(byId('gitkit').homeTier).toBe('instrument');
+      expect(byId('ghscaff').homeTier).toBe('instrument');
+      expect(byId('quorum').homeTier).toBe('instrument');
+    });
+
+    it('should leave archived experiments untiered and off the live homepage tiers', () => {
+      // Given: cadSpec, archived and living on /archive
+      // When: We read its tier
+      // Then: It carries none, so no live tier can pick it up
+      expect(byId('cadspec').homeTier).toBeUndefined();
+      expect(byId('cadspec').status).toBe('archived');
+      const tiered = experiments.filter((exp) => exp.homeTier !== undefined).map((exp) => exp.id);
+      expect(tiered).not.toContain('cadspec');
+    });
+  });
+
   describe('license — SPDX pin per repo (2026-11-12, breaks on relicense)', () => {
     // Grounded in the live LICENSE files fetched 2026-11-12 (see the spec
     // reviewer's notes): Rust crates are dual MIT OR Apache-2.0, everything

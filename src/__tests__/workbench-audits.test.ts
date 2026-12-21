@@ -23,10 +23,13 @@ describe('workbench-audits', () => {
       for (const step of dict.how.steps) expect(step).toHaveLength(2);
       expect(dict.deliver.items).toHaveLength(5);
       for (const item of dict.deliver.items) expect(item).toHaveLength(2);
+      expect(dict.tiers.items).toHaveLength(2);
+      for (const item of dict.tiers.items) expect(item).toHaveLength(4);
       expect(dict.impl.paras).toHaveLength(3);
       expect(typeof dict.scopeNote).toBe('string');
       expect(typeof dict.not.kicker).toBe('string');
       expect(typeof dict.not.text).toBe('string');
+      expect(typeof dict.tiersNote).toBe('string');
     }
   });
 
@@ -51,7 +54,7 @@ describe('workbench-audits', () => {
       'Uso real',
       'Criterio técnico y Agent Experience',
     ]);
-    expect(en.workbench.audits.scopeNote).toMatch(/agreed in writing before we start/);
+    expect(en.workbench.audits.scopeNote).toMatch(/agreed in writing before I start/);
     expect(es.workbench.audits.scopeNote).toMatch(/por escrito antes de empezar/);
   });
 
@@ -199,20 +202,20 @@ describe('workbench-audits', () => {
     expect(en.workbench.audits.how.steps[6][0]).toMatch(/Delivery/);
   });
 
-  it('the audit card sits last with its price and names the review of what exists', () => {
+  it('the audit card sits last with its diagnostic floor price and names the review of what exists', () => {
     for (const dict of [en.workbench.tags, es.workbench.tags]) {
       expect(dict.items).toHaveLength(3);
     }
     expect(es.workbench.tags.items[1][1]).toBe('Desde USD 150');
     expect(en.workbench.tags.items[1][1]).toBe('From USD 150');
-    expect(es.workbench.tags.items[2][1]).toBe('Desde USD 400');
-    expect(en.workbench.tags.items[2][1]).toBe('From USD 400');
+    expect(es.workbench.tags.items[2][1]).toBe('Desde USD 650');
+    expect(en.workbench.tags.items[2][1]).toBe('From USD 650');
     expect(es.workbench.tags.items[2][3]).not.toMatch(/diseñamos e instalamos/);
     expect(en.workbench.tags.items[2][3]).not.toMatch(/design and install/);
     expect(es.workbench.tags.items[2][1]).not.toMatch(/150/);
     expect(en.workbench.tags.items[1][1]).not.toMatch(/400/);
-    expect(es.workbench.tags.items[2][3]).toMatch(/Identificamos riesgos/);
-    expect(en.workbench.tags.items[2][3]).toMatch(/We identify risks/);
+    expect(es.workbench.tags.items[2][3]).toMatch(/Identifico riesgos/);
+    expect(en.workbench.tags.items[2][3]).toMatch(/I identify risks/);
     expect(es.workbench.tags.items[2][3]).toMatch(/evidencia reproducible/);
     expect(en.workbench.tags.items[2][3]).toMatch(/reproducible evidence/);
     expect(es.workbench.tags.items[2][3]).toMatch(/oportunidades de mejora/);
@@ -231,8 +234,8 @@ describe('workbench-audits', () => {
   });
 
   it('the workbench audit card links the audits page', () => {
-    expect(es.workbench.audits.cardLink).toContain('Qué revisamos y qué entregamos');
-    expect(en.workbench.audits.cardLink).toContain('What we review and what you receive');
+    expect(es.workbench.audits.cardLink).toContain('Qué reviso y qué recibes');
+    expect(en.workbench.audits.cardLink).toContain('What I review and what you receive');
     expect(CARD).toContain('w.audits.cardLink');
     expect(CARD).toContain("localizePath('/workbench/audits', lang)");
     expect(CARD).toContain('i === 2');
@@ -272,30 +275,90 @@ describe('workbench-audits', () => {
     }
   });
 
-  it('the price leads with USD 400 and keeps the peso line for Colombia', () => {
-    expect(es.workbench.audits.price.text).toContain('USD 400');
-    expect(en.workbench.audits.price.text).toContain('USD 400');
-    expect(es.workbench.audits.price.text).not.toContain('1.500.000 COP');
-    expect(en.workbench.audits.price.text).not.toContain('1,500,000');
-    expect(es.workbench.audits.price.cop).toContain('1.500.000 COP');
-    expect(en.workbench.audits.price.cop).toContain('1,500,000');
+  it('the two tiers lead with USD 650 and USD 1500 and keep the peso lines for Colombia', () => {
+    const [esDiag, esFull] = es.workbench.audits.tiers.items;
+    const [enDiag, enFull] = en.workbench.audits.tiers.items;
+    expect(esDiag[0]).toBe('Diagnóstico');
+    expect(enDiag[0]).toBe('Diagnostic');
+    expect(esFull[0]).toBe('Auditoría completa');
+    expect(enFull[0]).toBe('Full audit');
+    expect(esDiag[1]).toContain('USD 650');
+    expect(enDiag[1]).toContain('USD 650');
+    expect(esDiag[1]).not.toContain('2.500.000 COP');
+    expect(enDiag[1]).not.toContain('2,500,000');
+    expect(esDiag[2]).toContain('2.500.000 COP');
+    expect(enDiag[2]).toContain('2,500,000');
+    expect(esFull[1]).toContain('USD 1500');
+    expect(enFull[1]).toContain('USD 1500');
+    expect(esFull[1]).not.toContain('5.800.000 COP');
+    expect(enFull[1]).not.toContain('5,800,000');
+    expect(esFull[2]).toContain('5.800.000 COP');
+    expect(enFull[2]).toContain('5,800,000');
+    // The diagnostic is report plus evidence with no later verification.
+    expect(esDiag[3]).toMatch(/sin verificación posterior/);
+    expect(enDiag[3]).toMatch(/no later verification/);
+    expect(esDiag[3]).toMatch(/evidencia reproducible/);
+    expect(enDiag[3]).toMatch(/reproducible evidence/);
+    // The full tier carries the isolated copy, the page, the PDF, the
+    // checksum repository and the verification within six months.
+    expect(esFull[3]).toMatch(/6 meses/);
+    expect(enFull[3]).toMatch(/6 months/);
+    expect(esFull[3]).toMatch(/checksum/);
+    expect(enFull[3]).toMatch(/checksum/);
     expect(es.workbench.audits.impl.paras.join(' ')).toContain('USD 150');
     expect(en.workbench.audits.impl.paras.join(' ')).toContain('USD 150');
     expect(es.workbench.audits.impl.paras.join(' ')).toContain('550.000 COP');
     expect(en.workbench.audits.impl.paras.join(' ')).toContain('550,000');
     expect(es.workbench.audits.impl.paras.join(' ')).toContain('30 días de soporte');
     expect(en.workbench.audits.impl.paras.join(' ')).toContain('30 days of support');
-    expect(en.workbench.audits.price.text).toContain('50 %');
-    expect(en.workbench.audits.price.text).not.toMatch(/fees|commissions|comisiones|PayPal|paid by the client|paga el cliente/i);
-    expect(es.workbench.audits.price.text).toContain('50 %');
-    expect(es.workbench.audits.price.text).not.toMatch(/fees|commissions|comisiones|PayPal|paid by the client|paga el cliente/i);
+    expect(en.workbench.audits.tiersNote).toContain('50 %');
+    expect(en.workbench.audits.tiersNote).not.toMatch(/fees|commissions|comisiones|PayPal|paid by the client|paga el cliente/i);
+    expect(es.workbench.audits.tiersNote).toContain('50 %');
+    expect(es.workbench.audits.tiersNote).not.toMatch(/fees|commissions|comisiones|PayPal|paid by the client|paga el cliente/i);
   });
 
   it('the peso line renders as a smaller Spanish-only note', () => {
     expect(VIEW).toContain('wba-price-cop');
     expect(VIEW).toContain("lang === 'es'");
-    expect(VIEW).toContain('a.price.cop');
+    expect(VIEW).toContain('a.tiers.items');
+    expect(VIEW).toContain('a.tiersNote');
+    expect(VIEW).toContain('wba-tier');
     expect(VIEW).toContain('.wba-price-cop');
+  });
+
+  it('publishing is strictly opt-in, private by default, with a 25 % discount', () => {
+    for (const offers of [en.workbench.audits.offers, es.workbench.audits.offers]) {
+      expect(Object.keys(offers).sort()).toEqual(['kicker', 'public', 'reaudit', 'rules', 'zenodoNote']);
+      expect(offers.public.title.length).toBeGreaterThan(0);
+      expect(offers.public.text).toContain('25 %');
+      expect(offers.rules).toHaveLength(3);
+    }
+    expect(en.workbench.audits.offers.public.text).toMatch(/you decide to publish/);
+    expect(es.workbench.audits.offers.public.text).toMatch(/decides publicar/);
+    expect(en.workbench.audits.offers.rules[0]).toMatch(/private by default/);
+    expect(es.workbench.audits.offers.rules[0]).toMatch(/privada por defecto/);
+    expect(en.workbench.audits.offers.rules[1]).toMatch(/25 %/);
+    expect(es.workbench.audits.offers.rules[1]).toMatch(/25 %/);
+    expect(en.workbench.audits.offers.zenodoNote).toMatch(/cannot be removed/);
+    expect(es.workbench.audits.offers.zenodoNote).toMatch(/no se puede retirar/);
+    const copy = JSON.stringify(en.workbench.audits) + JSON.stringify(es.workbench.audits);
+    expect(copy).not.toMatch(/15 d/);
+    expect(copy).not.toMatch(/se publica de todos modos/);
+    expect(copy).not.toMatch(/published anyway/);
+    expect(copy).not.toMatch(/founding/i);
+    expect(copy).not.toMatch(/50 % (del precio|of the price|de descuento|discount)/);
+    expect(copy).not.toMatch(/20 % (del precio|of the price|de descuento|discount)/);
+  });
+
+  it('the view retired the founding offer and renders both tiers', () => {
+    expect(VIEW).not.toContain('founding');
+    expect(VIEW).not.toContain('data-founding-body');
+    expect(VIEW).not.toContain('founding-left');
+    expect(VIEW).toContain('a.tiers.kicker');
+    expect(VIEW).toContain('a.offers.public.title');
+    expect(VIEW).toContain('a.offers.reaudit.title');
+    expect(VIEW).toContain('a.offers.zenodoNote');
+    expect(VIEW).toContain('a.offers.rules');
   });
 
   it('the page styles sit inside the layout, so the first frame paints styled', () => {

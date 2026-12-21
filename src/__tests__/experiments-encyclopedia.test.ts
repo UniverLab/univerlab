@@ -6,8 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { experiments, byId, isArchived } from '../lib/experiments';
-import { DEFAULT_TAB, entryModels, visibleInTab } from '../lib/experiment-entries';
-import { plate } from '../lib/machines';
+import { entryModels } from '../lib/experiment-entries';
 import { en } from '../i18n/en';
 import { es } from '../i18n/es';
 
@@ -81,44 +80,65 @@ describe('experiments encyclopedia entry list', () => {
     }
   });
 
-  it('carries the tab labels and the key in both languages', () => {
+  it('carries the four tier labels and a key without the archived mark in both languages', () => {
     for (const dict of [en, es]) {
-      expect((dict.encyclopedia.tabs as { all?: unknown }).all).toBeUndefined();
-      expect(dict.encyclopedia.tabs.active).toBeTruthy();
-      expect(dict.encyclopedia.tabs.research).toBeTruthy();
-      expect(dict.encyclopedia.tabs.archived).toBeTruthy();
-      expect(dict.encyclopedia.key).toMatch(/§.*¶.*†/);
+      expect((dict.encyclopedia as { tabs?: unknown }).tabs).toBeUndefined();
+      expect(dict.encyclopedia.tiers.flagship).toBeTruthy();
+      expect(dict.encyclopedia.tiers.system).toBeTruthy();
+      expect(dict.encyclopedia.tiers.research).toBeTruthy();
+      expect(dict.encyclopedia.tiers.instrument).toBeTruthy();
+      expect(dict.encyclopedia.key).toMatch(/§.*¶/);
+      expect(dict.encyclopedia.key).not.toMatch(/†/);
+      expect(dict.encyclopedia.archiveNote).toMatch(/EXP-005/);
+      expect(dict.encyclopedia.use.version).toContain('{v}');
+      expect(dict.encyclopedia.use.verify).toBeTruthy();
     }
   });
 
-  it('opens on Active with no All filter', () => {
-    expect(VIEW).not.toContain('data-f="all"');
-    expect(VIEW).toContain('data-f="active" aria-pressed="true"');
-    expect(DEFAULT_TAB).toBe('active');
+  it('describes live systems, research and instruments without claiming archived entries are listed', () => {
+    for (const dict of [en, es]) {
+      expect(dict.encyclopedia.intro).toBeTruthy();
+      expect(dict.encyclopedia.intro).not.toMatch(/archiv/i);
+    }
   });
 
-  it('renders the Active list without JS', () => {
-    expect(VIEW).toContain('hidden={!show}');
-    expect(VIEW).toContain('const show = visibleInTab(status, DEFAULT_TAB)');
-    expect(visibleInTab('active', 'active')).toBe(true);
-    expect(visibleInTab('beta', 'active')).toBe(true);
-    expect(visibleInTab('research', 'active')).toBe(false);
-    expect(visibleInTab('archived', 'active')).toBe(false);
-    expect(visibleInTab('archived', 'archived')).toBe(true);
+  it('groups the live entries into the four homepage tiers', () => {
+    const live = entryModels((path) => path, { includeArchived: false });
+    const tierOf = (id: string) => live.find((e) => e.id === id)?.homeTier;
+    expect(tierOf('canopy')).toBe('flagship');
+    expect(tierOf('letria')).toBe('system');
+    expect(tierOf('facetmedia')).toBe('system');
+    expect(tierOf('demostage')).toBe('system');
+    expect(tierOf('astro-denoise')).toBe('research');
+    expect(tierOf('gitkit')).toBe('instrument');
+    expect(tierOf('ghscaff')).toBe('instrument');
+    expect(tierOf('quorum')).toBe('instrument');
+    // cadSpec stays archived: excluded from the live listing and untiered.
+    expect(live.find((e) => e.id === 'cadspec')).toBeUndefined();
+    expect(entryModels((path) => path).find((e) => e.id === 'cadspec')?.homeTier).toBeUndefined();
   });
 
-  it('selects the filter of an anchored hidden entry', () => {
-    expect(VIEW).toContain('data-exp={entry.id}');
-    expect(VIEW).toContain('location.hash');
-    // The entry's own status becomes the filter — except beta, which shows
-    // under Active because there is no beta tab to press.
-    expect(VIEW).toContain("f = s === 'beta' ? 'active' : (s || f);");
+  it('renders every band with no tab filters and no hidden entries', () => {
+    expect(VIEW).not.toContain('data-f=');
+    expect(VIEW).not.toContain('DEFAULT_TAB');
+    expect(VIEW).not.toContain('visibleInTab');
+    expect(VIEW).not.toContain('hidden={!show}');
+    expect(VIEW).not.toContain('aria-pressed');
+    expect(VIEW).not.toMatch(/setAttribute\('hidden'/);
   });
 
-  it('keeps a malformed anchor hash from aborting the script', () => {
-    // A hash carrying a selector metacharacter throws on querySelector; the
-    // lookup is guarded so the copy buttons further down still bind.
-    expect(VIEW).toContain('catch { t = null; }');
+  it('shows astro-denoise in the default homepage HTML with no click', () => {
+    // The research band renders its entries unconditionally: no tab to press,
+    // no hidden attribute to clear, just the tier filter on the entry models.
+    expect(VIEW).toContain("byTier('research')");
+    expect(VIEW).toContain('>¶</span>');
+    expect(VIEW).not.toContain('location.hash');
+  });
+
+  it('keeps cadspec off every live tier and links it to the archive instead', () => {
+    expect(VIEW).not.toContain('cadspec');
+    expect(VIEW).toContain("{enc.archiveNote}");
+    expect(VIEW).toContain("localizePath('/archive', lang)");
   });
 });
 
@@ -141,26 +161,28 @@ describe('experiments encyclopedia pronunciation and second sense', () => {
     expect(VIEW).toContain('class="ipa"');
     expect(VIEW).toContain('lang="und-fonipa"');
     expect(VIEW).toContain('{exp.ipa}');
-    // It sits between the headword and the status mark, inside the same h2.
-    const hw = VIEW.match(/<h2 class="hw">.*<\/h2>/);
+    // It sits between the headword and the status mark, inside the same heading.
+    const hw = VIEW.match(/<h3 class="hw">.*?<\/h3>/);
     expect(hw).toBeTruthy();
     expect(hw![0]).toContain('<span class="ipa" lang="und-fonipa">{exp.ipa}</span>');
     expect(hw![0].indexOf('</b>')).toBeLessThan(hw![0].indexOf('class="ipa"'));
     expect(hw![0].indexOf('class="ipa"')).toBeLessThan(hw![0].indexOf('class="mark"'));
   });
 
-  it('renders the figurative sense as the second numbered sense after the first definition', () => {
-    expect(VIEW).toContain('<p class="def fig">');
-    expect(VIEW).toContain('{enc.definitionNumber2}');
-    expect(VIEW).toContain('{enc.figLabel}');
-    expect(VIEW).toContain('{ec.figure}');
-    const first = VIEW.indexOf('<p class="def">');
-    const second = VIEW.indexOf('<p class="def fig">');
-    expect(first).toBeGreaterThan(-1);
-    expect(second).toBeGreaterThan(first);
-    expect(second - first).toBeLessThan(600);
-    // Both senses share the .def style so they read as one entry, the second
-    // set smaller and dimmer as a secondary line.
+  it('renders the figurative sense as the second sense under the research definition', () => {
+    // The research feature card carries the numbered definition (tagline as
+    // sense 1) plus the figurative sense right below it.
+    const feature = VIEW.match(/<article class="feature"[\s\S]*?<\/article>/);
+    expect(feature).toBeTruthy();
+    const block = feature![0];
+    expect(block).toContain('{enc.definitionNumber}');
+    expect(block).toContain('{ec.tagline}');
+    expect(block).toContain('<p class="def fig">');
+    expect(block).toContain('{enc.definitionNumber2}');
+    expect(block).toContain('{enc.figLabel}');
+    expect(block).toContain('{ec.figure}');
+    expect(block.indexOf('{ec.tagline}')).toBeLessThan(block.indexOf('<p class="def fig">'));
+    // The second sense stays set smaller and dimmer as a secondary line.
     expect(VIEW).toContain('.def.fig { font-size: 0.92em; color: var(--bench-line-soft); margin-top: 0.15rem; }');
   });
 
@@ -173,50 +195,64 @@ describe('experiments encyclopedia pronunciation and second sense', () => {
 });
 
 describe('experiments encyclopedia view', () => {
-  it('renders the entry list by mapping over entryModels, not a hand-written list', () => {
+  it('renders the bands by mapping over entryModels, not a hand-written list', () => {
     expect(VIEW).toContain('entryModels(');
-    expect(VIEW).toContain('entries.map((entry)');
+    expect(VIEW).toContain("byTier('flagship')");
+    expect(VIEW).toContain("byTier('system')");
+    expect(VIEW).toContain("byTier('research')");
+    expect(VIEW).toContain("byTier('instrument')");
   });
 
-  it('gives each article its anchor id and status', () => {
-    expect(VIEW).toMatch(/<article class="entry" id=\{entry\.anchor\} data-status=\{status\} hidden=\{!show\} data-exp=\{entry\.id\}>/);
+  it('gives each tier article its anchor id and experiment id', () => {
+    expect(VIEW).toContain('<article class="mono-plate" id={entry.anchor} data-exp={entry.id}');
+    expect(VIEW).toContain('<article class="card" id={entry.anchor} data-exp={entry.id}');
+    expect(VIEW).toContain('<article class="feature" id={entry.anchor} data-exp={entry.id}');
+    expect(VIEW).toContain('<li class="row" id={entry.anchor} data-exp={entry.id}');
   });
 
-  it('hides non-matching entries with the hidden attribute and keeps aria-pressed on the tabs', () => {
-    expect(VIEW).toContain("setAttribute('hidden'");
-    expect(VIEW).toContain("setAttribute('aria-pressed'");
+  it('separates the four bands with breathing room and fleurons, never tabs', () => {
+    expect(VIEW).not.toContain('<hr class="rule" />');
+    expect(VIEW.match(/<div class="tier-sep" aria-hidden="true"><span>⁂<\/span><\/div>/g)?.length).toBe(3);
+    expect(VIEW).toMatch(/\.tier-sep \{[^}]*margin: 34px 0;/);
+    expect(VIEW).not.toContain('<nav class="thumbs"');
   });
 });
 
 describe('experiments encyclopedia rules', () => {
-  it('frames the entry list with the double rule and leaves the body top bare', () => {
+  it('frames the bands with the double rule and leaves the body top bare', () => {
     expect(VIEW).not.toMatch(/\.enc \{[^}]*border-top/);
-    expect(VIEW).toMatch(/\.entries \{[^}]*border-top: 3px double var\(--bench-line\);/);
+    expect(VIEW).toMatch(/\.bands \{[^}]*border-top: 3px double var\(--bench-line\);/);
   });
 });
 
 describe('experiments encyclopedia plate', () => {
-  it('draws each entry from the Machine component in themed ink, not a video clip', () => {
+  it('gives the flagship a static theme-aware Machine engraving, research stays calm', () => {
     expect(VIEW).toContain('<Machine');
     expect(VIEW).toContain('ink="theme"');
-    // The plate is the large engraving, sized by --plate-h so the machine and
-    // the archived number frame always share one height.
+    // The plates are the large engravings, sized by --plate-h.
     expect(VIEW).toContain('height="var(--plate-h)"');
-    expect(VIEW).toContain('clamp(150px, 13vw, 190px)');
-    expect(VIEW).not.toContain('clamp(180px, 19vw, 260px)');
-    expect(VIEW).not.toContain('<video');
+    // The Canopy plate is the transparent theme-aware engraving: no raster
+    // clip with a baked background, so it follows the circadian day/night ink.
+    expect(VIEW).not.toContain('<video class="plate-motion"');
+    expect(VIEW).not.toContain('canopy.mp4');
+    expect(VIEW).not.toContain('canopy.webp');
+    expect(VIEW).not.toContain('prefers-reduced-motion: reduce');
+    expect(VIEW).not.toContain('<noscript>');
+    // The flagship plate is larger; research keeps its calm engraving scale.
+    expect(VIEW).toContain('clamp(220px, 24vw, 310px)');
+    expect(VIEW).toContain('.feature-link { --plate-h: clamp(150px, 13vw, 190px); }');
     expect(VIEW).not.toContain('IntersectionObserver');
   });
 
-  it('sits the plate inside the entry link with an open-the-entry label', () => {
-    const plate = VIEW.match(/<div class="plate">[\s\S]*?<\/div>/);
-    expect(plate).toBeTruthy();
-    const block = plate![0];
+  it('sits the flagship plate inside the entry link with an open-the-entry label', () => {
+    const fig = VIEW.match(/<div class="mono-fig">[\s\S]*?<\/div>/);
+    expect(fig).toBeTruthy();
+    const block = fig![0];
     const anchor = block.indexOf('<a class="plate-link" href={entry.href}');
     const machine = block.indexOf('<Machine');
     const close = block.indexOf('</a>');
     expect(anchor).toBeGreaterThan(-1);
-    // Every entry's machine, archived ones included, sits inside the anchor.
+    // The flagship engraving sits inside the anchor.
     expect(machine).toBeGreaterThan(anchor);
     expect(close).toBeGreaterThan(machine);
     expect(block).toContain("aria-label={enc.use.open.replace('{name}', exp.name)}");
@@ -225,94 +261,139 @@ describe('experiments encyclopedia plate', () => {
     expect(es.encyclopedia.use.open).toBe('Abrir {name}');
   });
 
-  it('lays the entries out as a single column of plate-beside-body rows', () => {
-    // One entry per row in exp order: no multi-column flow.
-    expect(VIEW).not.toContain('columns: 2 340px');
-  });
-
-  it('separates the entries by space, never by a rule', () => {
-    // Neither this view nor status.astro's global `.entry` may draw a line.
-    expect(VIEW).not.toMatch(/\.(entry|plate) \{[^}]*border-bottom/);
-    expect(VIEW).toMatch(/\.entry \{[^}]*border: 0;/);
-    expect(VIEW).toContain('padding-block: 1.25rem');
-  });
-
-  it('leaves no phantom board row under the entry body', () => {
-    // status.astro's global `grid-template-rows: auto auto` would add an empty
-    // second row (and its 2.5rem row-gap) below every entry body.
-    expect(VIEW).toMatch(/\.entry \{[^}]*grid-template-rows: none;/);
-  });
-
-  it('centres the text block against a smaller plate from 900px up', () => {
+  it('lays the flagship out as a left-engraving monograph plate with no essence accents', () => {
     expect(VIEW).toMatch(
-      /@media \(min-width: 900px\) \{\s*\.entry \{ grid-template-columns: minmax\(10rem, 13rem\) minmax\(0, 1fr\); align-items: center; \}/,
+      /\.mono-plate \{[^}]*grid-template-columns: minmax\(16rem, 25rem\) minmax\(0, 1fr\);/,
     );
-    expect(VIEW).toContain('--plate-h: clamp(150px, 13vw, 190px)');
+    expect(VIEW).toMatch(/\.mono-fig \{[^}]*--plate-h: clamp\(220px, 24vw, 310px\);/);
+    // The engraving sits left of the text: fig before body in the same article.
+    const plate = VIEW.match(/<article class="mono-plate"[\s\S]*?<\/article>/);
+    expect(plate).toBeTruthy();
+    expect(plate![0].indexOf('class="mono-fig"')).toBeLessThan(plate![0].indexOf('class="mono-body"'));
+    // No chromatic tokens anywhere in the view.
+    expect(VIEW).not.toContain('--canopy');
+    expect(VIEW).not.toContain('--tier-essence');
+    expect(VIEW).not.toContain('essenceHex');
+    expect(VIEW).not.toMatch(/border-top: 3px solid/);
+    expect(byId('canopy').essenceHex).toBe('#00a9a0');
   });
 
-  it('gives the archived entry its own covered plate, dimmed like the rest of the entry', () => {
-    // cadSpec is put away: its drafting table under a dust cloth replaces the
-    // old dotted EXP-number frame, at the same plate size as every machine.
+  it('renders the flagship entry voice as a numbered dictionary definition', () => {
+    const plate = VIEW.match(/<article class="mono-plate"[\s\S]*?<\/article>/)!;
+    expect(plate[0]).toContain('<span class="ety" set:html={ec.etymology} />');
+    expect(plate[0]).toContain('{enc.definitionNumber}');
+    expect(plate[0]).toContain('{ec.tagline}');
+    expect(plate[0]).toContain('{enc.definitionNumber2}');
+    expect(plate[0]).toContain('{enc.figLabel}');
+    expect(plate[0]).toContain('{ec.figure}');
+  });
+
+  it('lays Tomo I out as a spaced three-column card grid with no rules or color bars', () => {
+    expect(VIEW).toContain('grid-template-columns: repeat(3, minmax(0, 1fr))');
+    expect(VIEW).toMatch(/\.cards \{[^}]*gap: 2\.5rem;/);
+    expect(VIEW).not.toContain('border-left');
+    expect(VIEW).not.toMatch(/\.card \{[^}]*border-top/);
+    expect(VIEW).not.toMatch(/\.card \{[^}]*border-bottom/);
+    // Each card renders the numbered definition plus its plate link.
+    const card = VIEW.match(/<article class="card"[\s\S]*?<\/article>/);
+    expect(card).toBeTruthy();
+    expect(card![0]).toContain('<span class="ety" set:html={ec.etymology} />');
+    expect(card![0]).toContain('{enc.definitionNumber}');
+    expect(card![0]).toContain('{ec.tagline}');
+    expect(card![0]).toContain('<a href={entry.href}>{enc.use.plate}</a>');
+  });
+
+  it('lays the research band out as an engraved plate with the ¶ mark and no color bar', () => {
+    expect(VIEW).toMatch(
+      /\.feature \{[^}]*grid-template-columns: minmax\(14rem, 22rem\) minmax\(0, 1fr\);/,
+    );
+    expect(VIEW).not.toMatch(/\.feature \{[^}]*border-top/);
+    expect(VIEW).toContain('>¶</span>');
+    const feature = VIEW.match(/<article class="feature"[\s\S]*?<\/article>/)!;
+    expect(feature[0]).toContain('<span class="ety" set:html={ec.etymology} />');
+    expect(feature[0]).toContain('{enc.definitionNumber}');
+    expect(feature[0]).toContain('{enc.definitionNumber2}');
+    expect(feature[0]).toContain('{ec.figure}');
+    expect(byId('astro-denoise').essenceHex).toBe('#a78bfa');
+  });
+
+  it('lays the appendix out as a quiet two-column typographic index with no dots or pills', () => {
+    expect(VIEW).toMatch(/\.ledger \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
+    expect(VIEW).toContain('class="row-desc"');
+    // Each row shows the registry EXP number from the experiment, not the
+    // entry model (which carries no number field).
+    expect(VIEW).toContain('<span class="row-num">{exp.number}</span>');
+    // Headword plus status glyph, no colored dot and no status pill or arrow.
+    expect(VIEW).not.toContain('class="dot"');
+    expect(VIEW).not.toContain('.dot');
+    expect(VIEW).not.toContain('row-status');
+    expect(VIEW).not.toContain('row-link');
+    // Rows wrap cleanly instead of overflowing on narrow screens.
+    expect(VIEW).toMatch(/\.row-desc \{[^}]*overflow-wrap: anywhere;/);
+    // The ledger keeps no top or bottom rules: an open two-column index.
+    expect(VIEW).not.toMatch(/\.ledger \{[^}]*border-top/);
+    expect(VIEW).not.toMatch(/\.ledger \{[^}]*border-bottom/);
+    expect(VIEW).not.toMatch(/\.row \{[^}]*border-bottom/);
+  });
+
+  it('carries no .entry hooks, so no global board rule can pin these bands', () => {
+    // status.astro ships global `.entry` board styles; this view uses its own
+    // band/card/feature/row classes, so none of them can leak in.
+    expect(VIEW).not.toContain('.entry');
     expect(VIEW).not.toContain('num-frame');
-    expect(VIEW).not.toContain('entry.archived ? (');
-    expect(plate('cadspec', 'day').h).toBe(plate('quorum', 'day').h);
-    expect(plate('cadspec', 'night').h).toBe(plate('quorum', 'night').h);
-    expect(VIEW).toContain('.entry[data-status="archived"] { opacity: 0.7; }');
-    expect(VIEW).toMatch(/\.plate-link \{[^}]*text-decoration: none;/);
   });
 
-  it('sets the definition at 18px on a 60ch measure now the body has room', () => {
+  it('sets the dictionary definition on a 60ch measure with breathing room between tiers', () => {
     expect(VIEW).toContain('font-size: 18px; line-height: 1.55; max-width: 60ch');
+    expect(VIEW).toMatch(/\.tier-sep \{[^}]*margin: 34px 0;/);
   });
 
-  it('keeps status.astro’s global board rule from pinning this body to a second row', () => {
-    // status.astro ships `.entry .entry-body { grid-area: 2/1/auto/-1 }` globally;
-    // this scoped reset (higher specificity) is what keeps body beside plate.
-    expect(VIEW).toContain('.entry .entry-body { grid-column: auto; grid-row: auto; }');
-  });
-
-  it('puts the plate on top at phone width with a 200px machine height', () => {
-    expect(VIEW).toContain('--machine-h-phone: 200px');
-    // The phone rule must actually collapse the two columns, not merely exist.
+  it('stacks every two-column band at phone width and keeps the install chip on one scrollable line', () => {
+    // The bands must actually collapse the two columns, not merely exist.
     expect(VIEW).toMatch(
-      /@media \(max-width: 40rem\) \{\s*\.entry \{ grid-template-columns: 1fr; gap: 14px; \}/,
+      /@media \(max-width: 40rem\) \{\s*\.mono-plate, \.feature \{ grid-template-columns: minmax\(0, 1fr\); gap: 14px; \}/,
     );
+    expect(VIEW).toContain('.chip { white-space: nowrap; overflow-x: auto; overflow-wrap: normal; }');
   });
 });
 
 describe('experiments encyclopedia links under each entry', () => {
-  it('renders a links block holding the plate link then the repo link', () => {
+  it('renders a flagship links block holding the plate link then the repo link', () => {
     const blocks = VIEW.match(/<p class="links">[\s\S]*?<\/p>/);
     expect(blocks).toBeTruthy();
     const block = blocks![0];
     expect(block).toContain('href={entry.href}');
-    expect(block).toContain('{linkLabel}');
+    expect(block).toContain('{enc.use.plate}');
     // Plate first, repo second.
-    expect(block.indexOf('entry.href')).toBeLessThan(block.indexOf('href={repo}'));
-    expect(block).toMatch(/href=\{repo\}.*target="_blank".*rel="noopener noreferrer"/s);
+    expect(block.indexOf('entry.href')).toBeLessThan(block.indexOf('href={exp.github}'));
+    expect(block).toMatch(/href=\{exp\.github\}.*target="_blank".*rel="noopener noreferrer"/s);
     expect(block).toContain('enc.use.repo');
     expect(block).toContain('aria-hidden="true"');
   });
 
-  it('keeps the plate link out of the .use row', () => {
-    const useBlock = VIEW.match(/<div class="use">[\s\S]*?<\/div>/);
-    expect(useBlock).toBeTruthy();
-    expect(useBlock![0]).not.toContain('entry.href');
+  it('keeps the install chip in its own install row, out of the links row', () => {
+    const installBlock = VIEW.match(/<p class="install">[\s\S]*?<\/p>/);
+    expect(installBlock).toBeTruthy();
+    expect(installBlock![0]).toContain('{installCmd}');
+    const linksBlock = VIEW.match(/<p class="links">[\s\S]*?<\/p>/)!;
+    expect(linksBlock[0]).not.toContain('entry.install');
+    // The verify link points at the tool's installation notes.
+    expect(installBlock![0]).toContain('{enc.use.verify}');
+    expect(installBlock![0]).toContain('href={exp.docsInstall}');
   });
 
   it('labels the entry link Learn more in both languages', () => {
     expect(en.encyclopedia.use.plate).toBe('Learn more →');
     expect(es.encyclopedia.use.plate).toBe('Saber más →');
-    // The links row renders that value as its first link, archive label kept for archived entries.
-    expect(VIEW).toContain('const linkLabel = entry.archived ? enc.use.archive : enc.use.plate;');
-    expect(VIEW).toContain('<a href={entry.href}>{linkLabel}</a>');
+    // The flagship links row renders that value as its first link.
+    expect(VIEW).toContain('<a href={entry.href}>{enc.use.plate}</a>');
   });
 
   it('makes the entry name a link to the same entry', () => {
-    const hw = VIEW.match(/<h2 class="hw">.*<\/h2>/);
+    const hw = VIEW.match(/<h3 class="hw">.*?<\/h3>/);
     expect(hw).toBeTruthy();
     const link = hw![0].match(
-      /<h2 class="hw"><a class="hw-link" href=\{entry\.href\}>([\s\S]*?)<\/a><\/h2>/,
+      /<h3 class="hw"><a class="hw-link" href=\{entry\.href\}>([\s\S]*?)<\/a><\/h3>/,
     );
     expect(link).toBeTruthy();
     expect(link![1]).toContain('<b>{exp.name}</b>');

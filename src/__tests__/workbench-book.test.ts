@@ -73,6 +73,23 @@ describe('workbench-book copy', () => {
     expect(json).not.toMatch(/\bIA\b/);
   });
 
+  it('the booking copy speaks in the first person singular', () => {
+    expect(es.book.intro).toContain('contarme qué necesitas');
+    expect(es.book.intro).toContain('puedo ayudarte');
+    expect(en.book.intro).toContain('tell me what you need');
+    expect(en.book.intro).toContain('whether I can help');
+    expect(es.book.fallbackText).toBe('Escríbeme y yo agendo tu llamada gratis:');
+    expect(en.book.fallbackText).toBe('Write to me and I book your free call:');
+    expect(es.book.success.invite).toContain('Te envío');
+    expect(en.book.success.invite).toContain('I sent');
+    for (const dict of [en.book, es.book]) {
+      const words = JSON.stringify(dict).toLowerCase().split(/[^\p{L}]+/u);
+      for (const pronoun of ['we', 'us', 'our', 'ours']) {
+        expect(words).not.toContain(pronoun);
+      }
+    }
+  });
+
   it('the booking copy uses the free-call wording', () => {
     expect(es.book.label).toBe('LA CONVERSACIÓN GRATIS');
     expect(es.book.h1).toBe('Empieza por una conversación gratis.');
@@ -134,9 +151,9 @@ describe('workbench-book view', () => {
     expect(VIEW).toContain('mailto:');
     expect(VIEW).toContain('contactEmail');
     expect(en.book.fallbackTitle).toBe('Book your free call on WhatsApp or email:');
-    expect(en.book.fallbackText).toBe('Write to the lab and a person books your free call:');
+    expect(en.book.fallbackText).toBe('Write to me and I book your free call:');
     expect(es.book.fallbackTitle).toBe('Agenda tu llamada gratis por WhatsApp o correo:');
-    expect(es.book.fallbackText).toBe('Escríbenos y una persona agenda tu llamada gratis:');
+    expect(es.book.fallbackText).toBe('Escríbeme y yo agendo tu llamada gratis:');
     expect(en.book.fallbackText).not.toContain('cannot load');
     expect(es.book.fallbackText).not.toContain('no carga');
   });

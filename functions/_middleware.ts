@@ -350,6 +350,29 @@ export function auditAllowed(doc: AuditDocument, email: string): boolean {
 const SIGN_SHELL_RE = /^\/sign-shell\/?$/;
 const SIGN_OWNER_RE = /^\/(sign\/owner|admin)\/?$/;
 const SIGN_OWNER_ES_RE = /^\/es\/(sign\/owner|admin)\/?$/;
+
+/** The owner hub answers only on its own host: `admin.univerlab.org` in
+ *  production, a loopback name while developing locally. */
+export function isAdminHost(url: URL): boolean {
+  const host = url.hostname.toLowerCase();
+  return host === 'admin.univerlab.org' || host === 'localhost' || host === '127.0.0.1';
+}
+
+/** Every answer from the admin host stays out of indexes and caches. */
+const ADMIN_NO_INDEX: Record<string, string> = { 'X-Robots-Tag': 'noindex, nofollow', 'Cache-Control': 'no-store' };
+
+/** Owner-only pages and APIs: the hub and consoles plus the admin APIs. */
+function isOwnerPath(pathname: string): boolean {
+  return SIGN_OWNER_RE.test(pathname) || SIGN_OWNER_ES_RE.test(pathname) || pathname.startsWith('/api/admin-') ||
+    pathname === '/api/sign-request' || pathname === '/api/sign-request/';
+}
+
+/** Build output and font/icon files carry no page content: they bypass the Access gate. */
+function isAdminAssetPath(pathname: string): boolean {
+  if (ASSET_PREFIXES.some((p) => pathname.startsWith(p)) || pathname === '/favicon.ico' || pathname === '/favicon.svg') return true;
+  const ext = (pathname.split('/').pop() ?? '').split('.').pop()?.toLowerCase() ?? '';
+  return ext === 'woff' || ext === 'woff2' || ext === 'ttf' || ext === 'otf' || ext === 'eot' || ext === 'ico';
+}
 const SIGN_PAGE_RE = /^\/sign\/([0-9a-f]{32})\/?$/;
 const SIGN_PAGE_ES_RE = /^\/es\/sign\/([0-9a-f]{32})\/?$/;
 
@@ -366,6 +389,27 @@ async function signOwnerAllowed(request: Request, env: AuditAccessEnv & SignAcce
     .map((e) => e.trim().toLowerCase())
     .filter((e) => e !== '');
   return allowlist.includes(email.toLowerCase());
+}
+
+/** The admin host: robots stays public, every other non-asset route needs the owner's
+ *  Access JWT, `/` serves the hub, owner paths and APIs pass through, the rest 404. */
+async function serveAdminHost(request: Request,
+  env: { ASSETS: { fetch: (i: string | Request) => Promise<Response> } } & AuditAccessEnv & SignAccessEnv,
+  next: () => Promise<Response>): Promise<Response> {
+  const pathname = new URL(request.url).pathname;
+  const noIndex = (res: Response): Response => {
+    const headers = new Headers(res.headers);
+    for (const [k, v] of Object.entries(ADMIN_NO_INDEX)) headers.set(k, v);
+    return new Response(res.body, { status: res.status, headers });
+  };
+  if (pathname === '/robots.txt') return new Response('User-agent: *\nDisallow: /\n', { headers: { 'Content-Type': 'text/plain; charset=utf-8', ...ADMIN_NO_INDEX } });
+  if (isAdminAssetPath(pathname)) return noIndex(await next());
+  if (!(await signOwnerAllowed(request, env))) return siteNotFound(env, request, ADMIN_NO_INDEX);
+  if ((request.method === 'GET' || request.method === 'HEAD') && (pathname === '/' || pathname === '/es' || pathname === '/es/')) {
+    return noIndex(await env.ASSETS.fetch(new URL(pathname === '/' ? '/admin/' : '/es/admin/', request.url).href));
+  }
+  if (isOwnerPath(pathname)) return noIndex(await next());
+  return siteNotFound(env, request, ADMIN_NO_INDEX);
 }
 
 /** Fill the sign shell: language, title, description, canonical URL and the
@@ -718,6 +762,8 @@ export async function onRequest(context: {
   // this guard `/mcp` would be rewritten to `/mcp/index.md`. Pass through
   // before anything else looks at the request.
   const { pathname } = new URL(request.url);
+  // The owner hub lives on its own host: its requests never reach the public routes below.
+  if (isAdminHost(new URL(request.url))) return serveAdminHost(request, env, next);
   // The newspaper moved from /today/ to /newspaper/: the old addresses
   // redirect permanently, keeping the edition parameter (?d=).
   if (
@@ -738,19 +784,13 @@ export async function onRequest(context: {
     return siteNotFound(env, request, AUDIT_NO_STORE);
   }
 
-  // The signing shell is only ever filled at request time, and the owner's
-  // console and the admin hub only ever open to an allowlisted address with
-  // a valid Access JWT. All stay private and unindexed, like private audits.
+  // The signing shell is only ever filled at request time: asked for
+  // directly it answers 404, like the audit shell.
   if (SIGN_SHELL_RE.test(pathname)) {
     return siteNotFound(env, request, AUDIT_NO_STORE);
   }
-  if (SIGN_OWNER_RE.test(pathname) || SIGN_OWNER_ES_RE.test(pathname)) {
-    if (!(await signOwnerAllowed(request, env))) return siteNotFound(env, request, AUDIT_NO_STORE);
-    const res = await next();
-    const headers = new Headers(res.headers);
-    for (const [k, v] of Object.entries(AUDIT_NO_STORE)) headers.set(k, v);
-    return new Response(res.body, { status: res.status, headers });
-  }
+  // The owner hub left the root domain: its pages and APIs answer 404 here, never a redirect.
+  if (isOwnerPath(pathname)) return siteNotFound(env, request, AUDIT_NO_STORE);
   if (request.method === 'GET' || request.method === 'HEAD') {
     const signAccept = request.headers.get('Accept');
     const signPage = !wantsMarkdown(signAccept) ? (SIGN_PAGE_RE.exec(pathname) ?? SIGN_PAGE_ES_RE.exec(pathname)) : null;

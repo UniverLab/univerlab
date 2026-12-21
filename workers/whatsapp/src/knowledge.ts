@@ -1,13 +1,13 @@
 import { en } from '../../../src/i18n/en.ts';
 import { es } from '../../../src/i18n/es.ts';
 import { contactEmail } from '../../../src/lib/contact-email';
-import { formatFoundingLeft } from '../../../src/lib/founding-spots.ts';
 import type { Lang } from './lang';
 import { toolFacts } from './tools';
 
-/** The founding offer carries the live count when it is known; a zero count
- *  drops the offer. Undefined keeps the legacy offer with no number. */
-export function knowledge(lang: Lang, phone = '', foundingLeft?: number | null): string {
+/** The Workbench prompt: two audit tiers, publication strictly opt-in.
+ *  `foundingLeft` is kept so callers do not change: the founding offer is
+ *  gone, so the count no longer affects the prompt. */
+export function knowledge(lang: Lang, phone = '', _foundingLeft?: number | null): string {
   const d = lang === 'es' ? es : en;
   const w = d.workbench;
   const co = phone.replace(/\D/g, '').startsWith('57');
@@ -33,15 +33,10 @@ export function knowledge(lang: Lang, phone = '', foundingLeft?: number | null):
   for (const [title, body] of w.audits.how.steps) lines.push('- ' + title + ': ' + body);
   lines.push(w.audits.not.kicker + ': ' + w.audits.not.text);
   for (const para of w.audits.impl.paras) lines.push(para);
-  lines.push(co ? w.audits.price.cop : w.audits.price.text);
+  lines.push('### ' + w.audits.tiers.kicker);
+  for (const [title, text, cop, body] of w.audits.tiers.items) lines.push('- ' + title + ' · ' + (co ? cop : text) + ': ' + body);
+  lines.push(w.audits.tiersNote);
   lines.push('### ' + w.audits.offers.kicker);
-  if (foundingLeft !== 0) {
-    let founding = '- ' + w.audits.offers.founding.title + ': ' + w.audits.offers.founding.text;
-    if (foundingLeft !== null && foundingLeft !== undefined) {
-      founding += ' (' + formatFoundingLeft(w.audits.offers.founding.left, foundingLeft) + ')';
-    }
-    lines.push(founding);
-  }
   lines.push('- ' + w.audits.offers.public.title + ': ' + w.audits.offers.public.text);
   lines.push('- ' + w.audits.offers.reaudit.title + ': ' + w.audits.offers.reaudit.text);
   for (const rule of w.audits.offers.rules) lines.push('- ' + rule);

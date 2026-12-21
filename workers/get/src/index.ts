@@ -100,7 +100,13 @@ function record(
 
 export default {
   fetch(req: Request, env: Env): Response {
-    const slug = new URL(req.url).pathname.replace(/^\/+|\/+$/g, '').toLowerCase();
+    const url = new URL(req.url);
+    // Liveness for the status worker's service binding: GET-only, no auth,
+    // no state, no analytics write.
+    if (req.method === 'GET' && url.pathname === '/health') {
+      return new Response('ok', { status: 200 });
+    }
+    const slug = url.pathname.replace(/^\/+|\/+$/g, '').toLowerCase();
 
     // Bare domain → send people to the experiments page.
     if (slug === '' || slug === 'index.html') {

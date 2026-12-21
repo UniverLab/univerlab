@@ -220,40 +220,39 @@ describe('lab page (newspaper pages 2 and 3)', () => {
     expect(html).toContain('a&amp;b');
   });
 
-  it('mixes the four coupons among the ads at boxed and small sizes, never in a band', () => {
+  it('mixes the three coupons among the ads at boxed and small sizes, never in a band', () => {
     const html = labPageHtml(entries, 'en');
     expect(html).not.toContain('coupon-band');
     expect(html).not.toContain('coupon-grid');
-    expect(html.match(/class="coupon"/g)).toHaveLength(4);
+    expect(html.match(/class="coupon"/g)).toHaveLength(3);
     const log = html.slice(html.indexOf('id="lab-log"'));
-    // The first half rides after the third slot; all four keep the cut border.
+    // The first half rides after the third slot; all three keep the cut border.
     const firstCard = log.indexOf('class="coupon"');
     const thirdSlot = log.indexOf('</article>', log.indexOf('</article>', log.indexOf('</article>') + 1) + 1);
     expect(firstCard).toBeGreaterThan(thirdSlot);
-    expect((log.match(/class="coupon-cut"/g) || [])).toHaveLength(4);
+    expect((log.match(/class="coupon-cut"/g) || [])).toHaveLength(3);
     // Every coupon keeps its figure, condition, link and dashed border.
     expect(html).toContain('<span class="coupon-figure">Free</span>');
-    expect(html).toContain('<span class="coupon-figure">50 %</span>');
+    expect(html).toContain('<span class="coupon-figure">25 %</span>');
     expect(html).toContain('✂ cut here');
   });
 
   it('reads every coupon figure from the Workbench copy, never invented', () => {
     const html = labPageHtml(entries, 'en');
     expect(html).toContain('<span class="coupon-figure">Free</span>');
-    expect(html).toContain('<span class="coupon-figure">50 %</span>');
-    expect(html).toContain('<span class="coupon-figure">20 %</span>');
+    expect(html).toContain('<span class="coupon-figure">25 %</span>');
     expect(html).toContain('<span class="coupon-figure">30 %</span>');
-    expect(html).toContain('The first 5 audits: 50 % of the price');
+    expect(html).not.toContain('The first 5 audits');
     expect(html).toContain('costs 30 % less');
   });
 
   it('links the call to the Workbench and the audits to the audits page', () => {
     const html = labPageHtml(entries, 'en');
     expect(html).toContain('href="/workbench/#first-call"');
-    expect(html.match(/href="\/workbench\/audits\/"/g)).toHaveLength(3);
+    expect(html.match(/href="\/workbench\/audits\/"/g)).toHaveLength(2);
     const esHtml = labPageHtml(entries, 'es');
     expect(esHtml).toContain('href="/es/workbench/#primera-llamada"');
-    expect(esHtml.match(/href="\/es\/workbench\/audits\/"/g)).toHaveLength(3);
+    expect(esHtml.match(/href="\/es\/workbench\/audits\/"/g)).toHaveLength(2);
     expect(esHtml).toContain('<span class="coupon-figure">Gratis</span>');
     expect(esHtml).toContain('✂ recorta aquí');
   });
@@ -537,8 +536,8 @@ describe('lab page (newspaper pages 2 and 3)', () => {
 
   it('marks the coupons and the logbook line with the pointing hand', () => {
     const html = labPageHtml(entries, 'en');
-    // Four coupons, one hand each, inside the link span before the text.
-    expect(html.match(/<span class="coupon-link"><img src="\/bench\/classifieds\/manicule.webp" alt="" width="192" height="113"/g)).toHaveLength(4);
+    // Three coupons, one hand each, inside the link span before the text.
+    expect(html.match(/<span class="coupon-link"><img src="\/bench\/classifieds\/manicule.webp" alt="" width="192" height="113"/g)).toHaveLength(3);
     expect(html).toContain('class="coupon"');
   });
 
@@ -546,7 +545,7 @@ describe('lab page (newspaper pages 2 and 3)', () => {
     const html = labPageHtml(entries, 'en');
     // The free-call coupon carries the bench; each audits coupon the loupe.
     expect(html.match(/<img src="\/bench\/classifieds\/bench\.webp" alt="" width="300" height="256"/g)).toHaveLength(1);
-    expect(html.match(/<img src="\/bench\/classifieds\/loupe\.webp" alt="" width="415" height="271"/g)).toHaveLength(3);
+    expect(html.match(/<img src="\/bench\/classifieds\/loupe\.webp" alt="" width="415" height="271"/g)).toHaveLength(2);
     // The bench rides the Workbench coupon: its enclosing anchor books the
     // free call, never the audits page.
     const benchAt = html.indexOf('/bench/classifieds/bench.webp');
@@ -582,7 +581,7 @@ describe('lab page (newspaper pages 2 and 3)', () => {
     const md = labPageMarkdown(entries, 'en');
     expect(md).toContain('*✂ Free — ');
     expect(md).toContain('[Open the Workbench](https://univerlab.org/workbench/#first-call)');
-    expect(md.match(/\(https:\/\/univerlab\.org\/workbench\/audits\/\)/g)).toHaveLength(3);
+    expect(md.match(/\(https:\/\/univerlab\.org\/workbench\/audits\/\)/g)).toHaveLength(2);
     expect(md).toContain('Discounts do not stack');
     expect(md.indexOf('*✂')).toBeLessThan(md.indexOf('**Newest**'));
     const esMd = labPageMarkdown(entries, 'es');
