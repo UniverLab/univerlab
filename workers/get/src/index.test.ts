@@ -78,3 +78,15 @@ describe('get worker scanner probe filter', () => {
     expect(env.INSTALLS.writeDataPoint.mock.calls[0][0].blobs[5]).toBe('root');
   });
 });
+
+describe('get worker /health', () => {
+  it('GET /health answers 200 ok and records nothing', () => {
+    const env = makeEnv();
+    const res = (worker.fetch as (req: Request, env: unknown) => Response)(
+      new Request('https://get.univerlab.org/health'),
+      env,
+    );
+    expect(res.status).toBe(200);
+    expect(env.INSTALLS.writeDataPoint).not.toHaveBeenCalled();
+  });
+});

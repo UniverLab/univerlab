@@ -253,8 +253,7 @@ export const en = {
     paperShowcaseBlurb:
       'The published, citable form of this argument: the full essay, references and DOI included.',
     paperDoiLabel: 'Concept DOI — cite this one: 10.5281/zenodo.23503658',
-    description:
-      'Pensamiento Cósmico: we are part of the universe’s material history; from there, an orientation for acting with perspective and revisable heuristics.',
+    description: 'Pensamiento Cósmico: we are part of the universe’s material history; from there, an orientation for acting with perspective and revisable heuristics.',
     epigraph: '«Keep perspective, and strive by heuristics.»',
     // Living-document header data. Version + date are invariant facts, not
     // prose; "living document" is the only localised word. The Sol and the
@@ -667,6 +666,8 @@ export const en = {
     version: 'Version',
     deployed: 'Deployed',
     unavailable: 'Status unavailable right now.',
+    liveBanner: 'Live health checks live at status.univerlab.org — this page keeps the build-time version history.',
+    liveLink: 'Check live status',
   },
   api: {
     title: 'UniverLab announcements API — endpoints and examples',

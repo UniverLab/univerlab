@@ -1037,6 +1037,12 @@ export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
 
+    // Liveness for the status worker's service binding: GET-only, no auth,
+    // no state, no KV/DO touch.
+    if (req.method === 'GET' && url.pathname === '/health') {
+      return new Response('ok', { status: 200 });
+    }
+
     if (req.method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: CORS });
     }

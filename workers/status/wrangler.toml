@@ -1,0 +1,35 @@
+name = "univerlab-status"
+main = "src/index.ts"
+compatibility_date = "2025-01-01"
+
+[triggers]
+crons = ["*/5 * * * *"]
+
+# Rolling 24h check history (288 samples) + `latest` key. The namespace id is
+# provisioned in UniverLab/infra (Terraform); the placeholder below is replaced
+# at deploy time with the real id.
+[[kv_namespaces]]
+binding = "STATUS_KV"
+id = "00000000000000000000000000000000"
+
+# Internal Workers probed over their GET /health endpoints.
+[[services]]
+binding = "WHATSAPP"
+service = "univerlab-whatsapp"
+
+[[services]]
+binding = "BOOKING"
+service = "univerlab-booking"
+
+[[services]]
+binding = "ANNOUNCEMENTS"
+service = "univerlab-announcements"
+
+[[services]]
+binding = "GET_WORKER"
+service = "univerlab-get"
+
+# Domains/routes managed in UniverLab/infra (Terraform).
+
+[observability]
+enabled = true

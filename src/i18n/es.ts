@@ -661,6 +661,8 @@ export const es: Dict = {
     version: 'Versión',
     deployed: 'Desplegado',
     unavailable: 'Estado no disponible por ahora.',
+    liveBanner: 'La salud en vivo está en status.univerlab.org — esta página conserva el historial de versiones al compilar.',
+    liveLink: 'Ver estado en vivo',
   },
   api: {
     title: 'API de anuncios de UniverLab — endpoints y ejemplos',
