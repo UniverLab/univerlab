@@ -56,6 +56,17 @@ export const experiments: Dict['experiments'] = {
           ['Sincronización multiagente', 'Los agentes declaran su misión, reportan su estado y se mandan mensajes, para que varias sesiones compartan un espacio de trabajo sin pisarse.'],
         ],
       },
+      community: {
+        kicker: 'Comunidad',
+        title: 'Canopy harness for VS Code',
+        body:
+          'Una extensión independiente de Tomasz Kopacki que pone en cola los specs del proyecto y sigue cada corrida del grafo dentro de VS Code o Cursor. Fue construida con Canopy y la hace y mantiene su autor — el laboratorio no le da mantenimiento.',
+        links: [
+          ['Repositorio', 'https://github.com/lobo1111/canopy-ext'],
+          ['VS Marketplace', 'https://marketplace.visualstudio.com/items?itemName=lobo1111.canopy-ext'],
+          ['Open VSX', 'https://open-vsx.org/extension/lobo1111/canopy-ext'],
+        ] as [string, string][],
+      },
       cta: { catalogue: 'Catálogo' },
       remote: {
         kicker: 'Remote',

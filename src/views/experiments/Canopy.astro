@@ -315,6 +315,22 @@ const morphColors: Record<string, string> = {
     </div>
   </section>
 
+  <!-- Community: an independent extension by Tomasz Kopacki, not maintained by the lab. -->
+  <section class="wrap section community-section">
+    <span class="label">{e.community.kicker}</span>
+    <div class="cols">
+      <div class="col">
+        <h3>{e.community.title}</h3>
+        <p>{e.community.body}</p>
+        <p class="cat-links community-links">
+          {e.community.links.map(([label, href]) => (
+            <a href={href} target="_blank" rel="noopener noreferrer">{label}</a>
+          ))}
+        </p>
+      </div>
+    </div>
+  </section>
+
   <ComparisonBlock slot="before-faq" {...e.comparison} />
 </ExperimentLayout>
 
@@ -435,6 +451,8 @@ const morphColors: Record<string, string> = {
   }
   .catalogue-section { text-align: center; }
   .catalogue-section :global(.cp) { margin-inline: auto; }
+  /* Community reuses the catalogue link row, left-aligned inside its card. */
+  .community-links { justify-content: flex-start; }
   /* Canopy only: the install banner is centred as a block, its lines stay left-aligned inside it (Banner.astro keeps the shared left-flow rule). */
   :global(.exp .install .banner) { width: fit-content; margin: 0 auto; }
 
