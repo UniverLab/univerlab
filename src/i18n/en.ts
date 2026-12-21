@@ -715,10 +715,10 @@ export const en = {
     tome: 'Volume I · The lab’s experiments',
     intro: 'The lab’s live systems, the research in progress, and the workshop instruments — each with its machine.',
     tiers: {
-      flagship: 'Plate I · Principal work',
-      system: 'Volume I · Systems',
-      research: 'Research',
-      instrument: 'Appendix · Workshop instruments',
+      flagship: 'Part I · Principal work',
+      system: 'Part II · Systems',
+      research: 'Part III · Research',
+      instrument: 'Part IV · Workshop instruments',
     },
     statuses: {
       active: 'active',

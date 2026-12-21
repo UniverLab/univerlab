@@ -95,6 +95,29 @@ describe('experiments encyclopedia entry list', () => {
     }
   });
 
+  it('names the four parts with one vocabulary under the volume title', () => {
+    expect(en.encyclopedia.tome).toBe('Volume I · The lab’s experiments');
+    expect(es.encyclopedia.tome).toBe('Volumen I · Los experimentos del laboratorio');
+    expect(en.encyclopedia.tiers.flagship).toBe('Part I · Principal work');
+    expect(en.encyclopedia.tiers.system).toBe('Part II · Systems');
+    expect(en.encyclopedia.tiers.research).toBe('Part III · Research');
+    expect(en.encyclopedia.tiers.instrument).toBe('Part IV · Workshop instruments');
+    expect(es.encyclopedia.tiers.flagship).toBe('Parte I · Obra principal');
+    expect(es.encyclopedia.tiers.system).toBe('Parte II · Sistemas');
+    expect(es.encyclopedia.tiers.research).toBe('Parte III · Investigación');
+    expect(es.encyclopedia.tiers.instrument).toBe('Parte IV · Instrumentos del taller');
+  });
+
+  it('never calls a section Appendix or Plate, and only the volume title carries Volume I', () => {
+    for (const dict of [en, es]) {
+      for (const tier of Object.values(dict.encyclopedia.tiers)) {
+        expect(tier).not.toMatch(/Appendix|Apéndice|Plate|Lámina/);
+      }
+      const sections = Object.values(dict.encyclopedia.tiers);
+      expect(sections.filter((s) => /Volume I|Volumen I|Tomo I/.test(s))).toHaveLength(0);
+    }
+  });
+
   it('describes live systems, research and instruments without claiming archived entries are listed', () => {
     for (const dict of [en, es]) {
       expect(dict.encyclopedia.intro).toBeTruthy();
@@ -130,8 +153,9 @@ describe('experiments encyclopedia entry list', () => {
   it('shows astro-denoise in the default homepage HTML with no click', () => {
     // The research band renders its entries unconditionally: no tab to press,
     // no hidden attribute to clear, just the tier filter on the entry models.
-    expect(VIEW).toContain("byTier('research')");
-    expect(VIEW).toContain('>¶</span>');
+    expect(VIEW).toContain("const tiers = ['flagship', 'system', 'research', 'instrument']");
+    expect(VIEW).toContain('byTier(tier)');
+    expect(VIEW).toContain("research: '¶'");
     expect(VIEW).not.toContain('location.hash');
   });
 
@@ -169,12 +193,12 @@ describe('experiments encyclopedia pronunciation and second sense', () => {
     expect(hw![0].indexOf('class="ipa"')).toBeLessThan(hw![0].indexOf('class="mark"'));
   });
 
-  it('renders the figurative sense as the second sense under the research definition', () => {
-    // The research feature card carries the numbered definition (tagline as
-    // sense 1) plus the figurative sense right below it.
-    const feature = VIEW.match(/<article class="feature"[\s\S]*?<\/article>/);
-    expect(feature).toBeTruthy();
-    const block = feature![0];
+  it('renders the figurative sense as the second sense under every definition', () => {
+    // Every tier renders one inline entry article carrying the numbered
+    // definition (tagline as sense 1) plus the figurative sense right below it.
+    const articles = VIEW.match(/<article class=\{`enc-entry tier-\$\{tier\}`\}[\s\S]*?<\/article>/);
+    expect(articles).toBeTruthy();
+    const block = articles![0];
     expect(block).toContain('{enc.definitionNumber}');
     expect(block).toContain('{ec.tagline}');
     expect(block).toContain('<p class="def fig">');
@@ -197,22 +221,28 @@ describe('experiments encyclopedia pronunciation and second sense', () => {
 describe('experiments encyclopedia view', () => {
   it('renders the bands by mapping over entryModels, not a hand-written list', () => {
     expect(VIEW).toContain('entryModels(');
-    expect(VIEW).toContain("byTier('flagship')");
-    expect(VIEW).toContain("byTier('system')");
-    expect(VIEW).toContain("byTier('research')");
-    expect(VIEW).toContain("byTier('instrument')");
+    expect(VIEW).toContain("const tiers = ['flagship', 'system', 'research', 'instrument']");
+    expect(VIEW).toContain('{tiers.map((tier, ti)');
+    expect(VIEW).toContain('{list.map((entry)');
+    expect(VIEW).toContain('byTier(tier)');
   });
 
-  it('gives each tier article its anchor id and experiment id', () => {
-    expect(VIEW).toContain('<article class="mono-plate" id={entry.anchor} data-exp={entry.id}');
-    expect(VIEW).toContain('<article class="card" id={entry.anchor} data-exp={entry.id}');
-    expect(VIEW).toContain('<article class="feature" id={entry.anchor} data-exp={entry.id}');
-    expect(VIEW).toContain('<li class="row" id={entry.anchor} data-exp={entry.id}');
+  it('gives every tier the same entry article with anchor, experiment and tier ids', () => {
+    // One inline article shape across Parts I–IV, so no tier can drop a field.
+    expect(VIEW).toContain('<article class={`enc-entry tier-${tier}`} id={entry.anchor} data-exp={entry.id} data-tier={tier}');
+    expect(VIEW).not.toContain('<article class="mono-plate"');
+    expect(VIEW).not.toContain('<article class="card"');
+    expect(VIEW).not.toContain('<article class="feature"');
+    expect(VIEW).not.toContain('<li class="row"');
   });
 
   it('separates the four bands with breathing room and fleurons, never tabs', () => {
     expect(VIEW).not.toContain('<hr class="rule" />');
-    expect(VIEW.match(/<div class="tier-sep" aria-hidden="true"><span>⁂<\/span><\/div>/g)?.length).toBe(3);
+    // One separator template rendered after every band but the last: four
+    // tiers in the array, three fleurons on the page.
+    expect(VIEW).toContain("const tiers = ['flagship', 'system', 'research', 'instrument']");
+    expect(VIEW).toContain('{ti < 3 && (');
+    expect(VIEW).toContain('<div class="tier-sep" aria-hidden="true"><span>⁂</span></div>');
     expect(VIEW).toMatch(/\.tier-sep \{[^}]*margin: 34px 0;/);
     expect(VIEW).not.toContain('<nav class="thumbs"');
   });
@@ -226,7 +256,7 @@ describe('experiments encyclopedia rules', () => {
 });
 
 describe('experiments encyclopedia plate', () => {
-  it('gives the flagship a static theme-aware Machine engraving, research stays calm', () => {
+  it('gives every entry a static theme-aware Machine engraving, research stays calm', () => {
     expect(VIEW).toContain('<Machine');
     expect(VIEW).toContain('ink="theme"');
     // The plates are the large engravings, sized by --plate-h.
@@ -238,21 +268,18 @@ describe('experiments encyclopedia plate', () => {
     expect(VIEW).not.toContain('canopy.webp');
     expect(VIEW).not.toContain('prefers-reduced-motion: reduce');
     expect(VIEW).not.toContain('<noscript>');
-    // The flagship plate is larger; research keeps its calm engraving scale.
-    expect(VIEW).toContain('clamp(220px, 24vw, 310px)');
-    expect(VIEW).toContain('.feature-link { --plate-h: clamp(150px, 13vw, 190px); }');
     expect(VIEW).not.toContain('IntersectionObserver');
   });
 
-  it('sits the flagship plate inside the entry link with an open-the-entry label', () => {
-    const fig = VIEW.match(/<div class="mono-fig">[\s\S]*?<\/div>/);
+  it('sits every plate inside the entry link with an open-the-entry label', () => {
+    const fig = VIEW.match(/<div class="enc-fig">[\s\S]*?<\/div>/);
     expect(fig).toBeTruthy();
     const block = fig![0];
     const anchor = block.indexOf('<a class="plate-link" href={entry.href}');
     const machine = block.indexOf('<Machine');
     const close = block.indexOf('</a>');
     expect(anchor).toBeGreaterThan(-1);
-    // The flagship engraving sits inside the anchor.
+    // The engraving sits inside the anchor.
     expect(machine).toBeGreaterThan(anchor);
     expect(close).toBeGreaterThan(machine);
     expect(block).toContain("aria-label={enc.use.open.replace('{name}', exp.name)}");
@@ -261,15 +288,13 @@ describe('experiments encyclopedia plate', () => {
     expect(es.encyclopedia.use.open).toBe('Abrir {name}');
   });
 
-  it('lays the flagship out as a left-engraving monograph plate with no essence accents', () => {
+  it('lays the entry out as a left-engraving plate with no essence accents', () => {
     expect(VIEW).toMatch(
-      /\.mono-plate \{[^}]*grid-template-columns: minmax\(16rem, 25rem\) minmax\(0, 1fr\);/,
+      /\.tier-flagship \{[^}]*grid-template-columns: minmax\(16rem, 25rem\) minmax\(0, 1fr\);/,
     );
-    expect(VIEW).toMatch(/\.mono-fig \{[^}]*--plate-h: clamp\(220px, 24vw, 310px\);/);
     // The engraving sits left of the text: fig before body in the same article.
-    const plate = VIEW.match(/<article class="mono-plate"[\s\S]*?<\/article>/);
-    expect(plate).toBeTruthy();
-    expect(plate![0].indexOf('class="mono-fig"')).toBeLessThan(plate![0].indexOf('class="mono-body"'));
+    const plate = VIEW.match(/<article class=\{`enc-entry tier-\$\{tier\}`\}[\s\S]*?<\/article>/)!;
+    expect(plate[0].indexOf('class="enc-fig"')).toBeLessThan(plate[0].indexOf('class="enc-body"'));
     // No chromatic tokens anywhere in the view.
     expect(VIEW).not.toContain('--canopy');
     expect(VIEW).not.toContain('--tier-essence');
@@ -278,80 +303,78 @@ describe('experiments encyclopedia plate', () => {
     expect(byId('canopy').essenceHex).toBe('#00a9a0');
   });
 
-  it('renders the flagship entry voice as a numbered dictionary definition', () => {
-    const plate = VIEW.match(/<article class="mono-plate"[\s\S]*?<\/article>/)!;
+  it('renders every tier entry as a full numbered dictionary definition', () => {
+    const plate = VIEW.match(/<article class=\{`enc-entry tier-\$\{tier\}`\}[\s\S]*?<\/article>/)!;
+    // Headword with small caps, pronunciation, status mark, EXP code + status.
+    expect(plate[0]).toContain('<b>{exp.name}</b>');
+    expect(plate[0]).toContain('{exp.ipa}');
+    expect(plate[0]).toContain('class="mark"');
+    expect(plate[0]).toContain('{metaOf(entry)}');
+    // Sense 1 with etymology, sense 2 introduced by fig.
     expect(plate[0]).toContain('<span class="ety" set:html={ec.etymology} />');
     expect(plate[0]).toContain('{enc.definitionNumber}');
     expect(plate[0]).toContain('{ec.tagline}');
     expect(plate[0]).toContain('{enc.definitionNumber2}');
     expect(plate[0]).toContain('{enc.figLabel}');
     expect(plate[0]).toContain('{ec.figure}');
+    // Machine illustration, install row and both links.
+    expect(plate[0]).toContain('<Machine');
+    expect(plate[0]).toContain('{installCmd}');
+    expect(plate[0]).toContain('<a href={entry.href}>{enc.use.plate}</a>');
+    expect(plate[0]).toContain('{enc.use.repo}');
   });
 
-  it('lays Tomo I out as a spaced three-column card grid with no rules or color bars', () => {
-    expect(VIEW).toContain('grid-template-columns: repeat(3, minmax(0, 1fr))');
-    expect(VIEW).toMatch(/\.cards \{[^}]*gap: 2\.5rem;/);
-    expect(VIEW).not.toContain('border-left');
-    expect(VIEW).not.toMatch(/\.card \{[^}]*border-top/);
-    expect(VIEW).not.toMatch(/\.card \{[^}]*border-bottom/);
-    // Each card renders the numbered definition plus its plate link.
-    const card = VIEW.match(/<article class="card"[\s\S]*?<\/article>/);
-    expect(card).toBeTruthy();
-    expect(card![0]).toContain('<span class="ety" set:html={ec.etymology} />');
-    expect(card![0]).toContain('{enc.definitionNumber}');
-    expect(card![0]).toContain('{ec.tagline}');
-    expect(card![0]).toContain('<a href={entry.href}>{enc.use.plate}</a>');
-  });
-
-  it('lays the research band out as an engraved plate with the ¶ mark and no color bar', () => {
+  it('carries hierarchy by scale: Part I largest, Parts II–III medium, Part IV marginal', () => {
+    expect(VIEW).toMatch(/\.tier-flagship \{[^}]*--plate-h: clamp\(220px, 24vw, 310px\);/);
     expect(VIEW).toMatch(
-      /\.feature \{[^}]*grid-template-columns: minmax\(14rem, 22rem\) minmax\(0, 1fr\);/,
+      /\.tier-system, \.tier-research \{[^}]*--plate-h: clamp\(150px, 13vw, 190px\);/,
     );
-    expect(VIEW).not.toMatch(/\.feature \{[^}]*border-top/);
-    expect(VIEW).toContain('>¶</span>');
-    const feature = VIEW.match(/<article class="feature"[\s\S]*?<\/article>/)!;
-    expect(feature[0]).toContain('<span class="ety" set:html={ec.etymology} />');
-    expect(feature[0]).toContain('{enc.definitionNumber}');
-    expect(feature[0]).toContain('{enc.definitionNumber2}');
-    expect(feature[0]).toContain('{ec.figure}');
+    expect(VIEW).toMatch(/\.tier-instrument \{[^}]*--plate-h: clamp\(88px, 8vw, 112px\);/);
+    // Plate heights shrink down the parts: 220 > 150 > 88, 310 > 190 > 112.
+    const clamps = [...VIEW.matchAll(/--plate-h: clamp\((\d+)px,[^,]+,\s*(\d+)px\)/g)].map(
+      ([, min, max]) => [Number(min), Number(max)],
+    );
+    expect(clamps).toEqual([[220, 310], [150, 190], [88, 112]]);
+    // Text columns narrow with rank: Part I widest at 68ch, the rest at 60ch.
+    expect(VIEW).toContain('.tier-flagship .def { max-width: 68ch; }');
+    expect(VIEW).toContain('font-size: 18px; line-height: 1.55; max-width: 60ch');
+  });
+
+  it('keeps Parts II–IV as full entries with no cards, features or ledger rows', () => {
+    expect(VIEW).not.toContain('.cards');
+    expect(VIEW).not.toContain('.card');
+    expect(VIEW).not.toContain('.feature');
+    expect(VIEW).not.toContain('.ledger');
+    expect(VIEW).not.toContain('class="row');
+    expect(VIEW).not.toContain('row-desc');
+    expect(VIEW).not.toContain('row-num');
+    expect(VIEW).not.toContain('essence');
+  });
+
+  it('marks the research entry with ¶ and keeps its full fields', () => {
+    expect(VIEW).toContain("research: '¶'");
     expect(byId('astro-denoise').essenceHex).toBe('#a78bfa');
   });
 
-  it('lays the appendix out as a quiet two-column typographic index with no dots or pills', () => {
-    expect(VIEW).toMatch(/\.ledger \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
-    expect(VIEW).toContain('class="row-desc"');
-    // Each row shows the registry EXP number from the experiment, not the
-    // entry model (which carries no number field).
-    expect(VIEW).toContain('<span class="row-num">{exp.number}</span>');
-    // Headword plus status glyph, no colored dot and no status pill or arrow.
-    expect(VIEW).not.toContain('class="dot"');
-    expect(VIEW).not.toContain('.dot');
-    expect(VIEW).not.toContain('row-status');
-    expect(VIEW).not.toContain('row-link');
-    // Rows wrap cleanly instead of overflowing on narrow screens.
-    expect(VIEW).toMatch(/\.row-desc \{[^}]*overflow-wrap: anywhere;/);
-    // The ledger keeps no top or bottom rules: an open two-column index.
-    expect(VIEW).not.toMatch(/\.ledger \{[^}]*border-top/);
-    expect(VIEW).not.toMatch(/\.ledger \{[^}]*border-bottom/);
-    expect(VIEW).not.toMatch(/\.row \{[^}]*border-bottom/);
+  it('keeps the archive line and the legend of status marks below Part IV', () => {
+    expect(VIEW).toContain('<p class="enc-archive">');
+    expect(VIEW).toContain("{enc.archiveNote}");
+    expect(VIEW).toContain("localizePath('/archive', lang)");
+    expect(VIEW).toContain('<p class="enc-key"');
+    expect(VIEW).toContain('{enc.key');
   });
 
   it('carries no .entry hooks, so no global board rule can pin these bands', () => {
     // status.astro ships global `.entry` board styles; this view uses its own
-    // band/card/feature/row classes, so none of them can leak in.
+    // enc-entry/enc-fig/enc-body classes, so none of them can leak in.
     expect(VIEW).not.toContain('.entry');
     expect(VIEW).not.toContain('num-frame');
   });
 
-  it('sets the dictionary definition on a 60ch measure with breathing room between tiers', () => {
-    expect(VIEW).toContain('font-size: 18px; line-height: 1.55; max-width: 60ch');
-    expect(VIEW).toMatch(/\.tier-sep \{[^}]*margin: 34px 0;/);
-  });
-
-  it('stacks every two-column band at phone width and keeps the install chip on one scrollable line', () => {
-    // The bands must actually collapse the two columns, not merely exist.
+  it('stacks every entry at phone width with the illustration above its text', () => {
+    // The entries must actually collapse to one column, not merely exist.
     expect(VIEW).toMatch(
-      /@media \(max-width: 40rem\) \{\s*\.mono-plate, \.feature \{ grid-template-columns: minmax\(0, 1fr\); gap: 14px; \}/,
+      /@media \(max-width: 40rem\) \{\s*\.enc-entry \{ grid-template-columns: minmax\(0, 1fr\); gap: 14px; \}/,
     );
     expect(VIEW).toContain('.chip { white-space: nowrap; overflow-x: auto; overflow-wrap: normal; }');
   });

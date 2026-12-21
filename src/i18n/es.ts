@@ -707,13 +707,13 @@ export const es: Dict = {
     intro: 'Señala una máquina y la linterna la proyecta. Haz clic para abrir su página.',
   },
   encyclopedia: {
-    tome: 'Tomo I · Los experimentos del laboratorio',
+    tome: 'Volumen I · Los experimentos del laboratorio',
     intro: 'Los sistemas en vivo del laboratorio, la investigación en curso y los instrumentos del taller — cada uno con su máquina.',
     tiers: {
-      flagship: 'Lámina I · Obra principal',
-      system: 'Tomo I · Sistemas',
-      research: 'Investigación',
-      instrument: 'Apéndice · Instrumentos del taller',
+      flagship: 'Parte I · Obra principal',
+      system: 'Parte II · Sistemas',
+      research: 'Parte III · Investigación',
+      instrument: 'Parte IV · Instrumentos del taller',
     },
     statuses: {
       active: 'activo',

@@ -35,8 +35,8 @@ export interface Experiment {
   ipa: string;
   number: string;
   status: Status;
-  /** Homepage editorial tier (`flagship` Canopy · `system` Tomo I ·
-   *  `research` Investigación · `instrument` Apéndice). Omitted → the
+  /** Homepage editorial tier (`flagship` Part I · `system` Part II ·
+   *  `research` Part III · `instrument` Part IV). Omitted → the
    *  experiment is excluded from the live homepage tiers. */
   homeTier?: HomeTier;
   /** Essence color hex — paints fills, dots, borders and anything on a

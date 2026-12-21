@@ -231,9 +231,10 @@ describe('facetmedia EXP-009', () => {
     expect(VIEW.match(/var\(--essence\)/g)).toHaveLength(1);
   });
 
-  it('beta entries show in the Tomo I band with no tab to press', () => {
+  it('beta entries show in the Part II band with no tab to press', () => {
     expect(ENC).toContain("beta: '‡'");
-    expect(ENC).toContain("byTier('system')");
+    expect(ENC).toContain("const tiers = ['flagship', 'system', 'research', 'instrument']");
+    expect(ENC).toContain('byTier(tier)');
     expect(ENC).not.toContain('visibleInTab');
   });
 
