@@ -99,6 +99,9 @@ const bookingApi = import.meta.env.PUBLIC_BOOKING_API || 'https://booking.univer
       id="admin-analytics"
       class="admin-card"
       data-analytics-unconfigured={a.analyticsUnconfigured}
+      data-analytics-unavailable={a.analyticsUnavailable}
+      data-analytics-unauthorized={a.analyticsUnauthorized}
+      data-analytics-error={a.analyticsError}
       data-analytics-empty={a.analyticsEmpty}
       data-analytics-summary={a.analyticsSummary}
       data-analytics-funnel-title={a.analyticsFunnelTitle}
@@ -306,6 +309,9 @@ const bookingApi = import.meta.env.PUBLIC_BOOKING_API || 'https://booking.univer
         severityLow: up?.dataset['severityLow'] ?? '',
         severityInfo: up?.dataset['severityInfo'] ?? '',
         analyticsUnconfigured: an?.dataset['analyticsUnconfigured'] ?? '',
+        analyticsUnavailable: an?.dataset['analyticsUnavailable'] ?? '',
+        analyticsUnauthorized: an?.dataset['analyticsUnauthorized'] ?? '',
+        analyticsError: an?.dataset['analyticsError'] ?? '',
         analyticsEmpty: an?.dataset['analyticsEmpty'] ?? '',
         analyticsSummary: an?.dataset['analyticsSummary'] ?? '',
         analyticsFunnelTitle: an?.dataset['analyticsFunnelTitle'] ?? '',

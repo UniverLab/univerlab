@@ -233,7 +233,12 @@ export async function handleAdminAnalytics(
     funnel = funnelRows(funnelData);
     installs = installRows(installsData);
     wa = waRows(waData);
-  } catch {
+  } catch (err) {
+    const msg =
+      err instanceof Error && err.message.startsWith('analytics sql ')
+        ? err.message
+        : 'analytics sql transport failed';
+    console.error(msg);
     return json({ ok: false, error: 'unavailable', window }, 502);
   }
 
@@ -250,4 +255,40 @@ export async function handleAdminAnalytics(
     }
   }
   return res;
+}
+
+/** The panel strings the analytics failure mapping needs: every key is
+ *  optional so older pages keep working with the English defaults. */
+export interface AnalyticsErrorStrings {
+  analyticsUnconfigured?: string;
+  analyticsUnavailable?: string;
+  analyticsUnauthorized?: string;
+  analyticsError?: string;
+}
+
+/** Map an analytics API answer to the notice the panel shows, or null when
+ *  the answer carries usable rows. Order matters: a refused session wins
+ *  over the body, then the explicit unconfigured state, then the
+ *  unavailable error; anything else without rows is a generic error that
+ *  names the HTTP status. */
+export function analyticsFailureMessage(
+  status: number,
+  data: Record<string, unknown> | null,
+  s: AnalyticsErrorStrings,
+): string | null {
+  if (status === 401 || status === 403) {
+    return s.analyticsUnauthorized || 'The session is not allowed. Sign in again.';
+  }
+  const obj = data && typeof data === 'object' && !Array.isArray(data) ? data : null;
+  if (obj && obj['state'] === 'unconfigured') {
+    return s.analyticsUnconfigured || 'Analytics is not configured.';
+  }
+  if (obj && obj['error'] === 'unavailable') {
+    return s.analyticsUnavailable || 'The analytics service did not answer. The numbers will return on the next load.';
+  }
+  if (status >= 200 && status < 300 && obj && obj['ok'] !== false) {
+    return null;
+  }
+  const template = s.analyticsError || 'Could not load the analytics ({status}).';
+  return template.split('{status}').join(String(status));
 }

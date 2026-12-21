@@ -261,6 +261,26 @@ describe('admin analytics queries', () => {
     expect(body['ok']).toBe(false);
     expect(body['error']).toBe('unavailable');
   });
+
+  it('logs the SQL status without ever logging the token', async () => {
+    for (const sqlStatus of [500, 401]) {
+      const failing = (async () => new Response('boom', { status: sqlStatus })) as unknown as typeof fetch;
+      const spy = jest.spyOn(console, 'error').mockImplementation(() => {});
+      let logged = '';
+      try {
+        const res = await handleAdminAnalytics(get('/api/admin-analytics?window=30', 'owner-jwt'), envOf(creds()), {
+          ...deps,
+          fetchImpl: failing,
+        });
+        expect(res.status).toBe(502);
+        logged = spy.mock.calls.map((args) => String(args[0] ?? '')).join('\n');
+      } finally {
+        spy.mockRestore();
+      }
+      expect(logged).toContain(`(${sqlStatus})`);
+      expect(logged).not.toContain('tok123');
+    }
+  });
 });
 
 describe('coarse client class', () => {
@@ -278,6 +298,9 @@ function analyticsStrings(): AdminAnalyticsStrings & { loadError: string } {
   return {
     loadError: 'load error',
     analyticsUnconfigured: 'not configured',
+    analyticsUnavailable: 'service silent',
+    analyticsUnauthorized: 'not allowed',
+    analyticsError: 'failed ({status})',
     analyticsEmpty: 'empty window',
     analyticsSummary: '{funnel} funnel · {installs} installs',
     analyticsFunnelTitle: 'Funnel',
@@ -363,6 +386,107 @@ describe('admin analytics panel', () => {
     await renderAnalytics(analyticsStrings(), 7);
     expect(document.getElementById('admin-analytics-counts')?.textContent).toBe('');
     expect((document.getElementById('admin-analytics-notice') as HTMLElement).textContent).toBe('empty window');
+  });
+});
+
+describe('admin analytics failure messages', () => {
+  const realFetch = global.fetch;
+  afterEach(() => {
+    global.fetch = realFetch;
+  });
+
+  function mockAnswer(status: number, body: string): void {
+    global.fetch = (async () => new Response(body, { status })) as unknown as typeof fetch;
+  }
+
+  function noticeOf(): HTMLElement {
+    return document.getElementById('admin-analytics-notice') as HTMLElement;
+  }
+
+  function tablesHiddenAndEmpty(): void {
+    expect(document.getElementById('admin-analytics-funnel')?.textContent).toBe('');
+    expect(document.getElementById('admin-analytics-installs')?.textContent).toBe('');
+    expect(document.getElementById('admin-analytics-counts')?.textContent ?? '').not.toContain('0');
+  }
+
+  it('keeps the unconfigured message only for the unconfigured state', async () => {
+    setInstallsFilter('real');
+    mountAnalytics();
+    mockAnswer(200, JSON.stringify({ ok: false, state: 'unconfigured', window: 30 }));
+    await renderAnalytics(analyticsStrings(), 30);
+    expect(noticeOf().textContent).toBe('not configured');
+    expect(noticeOf().hidden).toBe(false);
+    tablesHiddenAndEmpty();
+  });
+
+  it('says the service is silent on an unavailable error', async () => {
+    for (const status of [502, 200]) {
+      setInstallsFilter('real');
+      mountAnalytics();
+      mockAnswer(status, JSON.stringify({ ok: false, error: 'unavailable', window: 30 }));
+      await renderAnalytics(analyticsStrings(), 30);
+      expect(noticeOf().textContent).toBe('service silent');
+      expect(noticeOf().hidden).toBe(false);
+      tablesHiddenAndEmpty();
+    }
+  });
+
+  it('says the session is not allowed on 401 or 403, JSON or not', async () => {
+    for (const status of [401, 403]) {
+      for (const body of [JSON.stringify({ ok: false, error: 'unauthorized' }), 'denied']) {
+        setInstallsFilter('real');
+        mountAnalytics();
+        mockAnswer(status, body);
+        await renderAnalytics(analyticsStrings(), 30);
+        expect(noticeOf().textContent).toBe('not allowed');
+        expect(noticeOf().hidden).toBe(false);
+        tablesHiddenAndEmpty();
+      }
+    }
+  });
+
+  it('names the HTTP status on any other failure', async () => {
+    const cases: Array<[number, string]> = [
+      [500, JSON.stringify({ ok: false, error: 'boom' })],
+      [200, JSON.stringify({ ok: false })],
+      [200, 'not json{{'],
+      [200, JSON.stringify([])],
+      [200, JSON.stringify('oops')],
+    ];
+    for (const [status, body] of cases) {
+      setInstallsFilter('real');
+      mountAnalytics();
+      mockAnswer(status, body);
+      await renderAnalytics(analyticsStrings(), 30);
+      expect(noticeOf().textContent).toBe(`failed (${status})`);
+      expect(noticeOf().hidden).toBe(false);
+      tablesHiddenAndEmpty();
+    }
+  });
+
+  it('falls back to the English default when a dataset string is empty', async () => {
+    setInstallsFilter('real');
+    mountAnalytics();
+    mockAnswer(502, JSON.stringify({ ok: false, error: 'unavailable', window: 30 }));
+    await renderAnalytics({ ...analyticsStrings(), analyticsUnavailable: '' }, 30);
+    expect(noticeOf().textContent).toBe('The analytics service did not answer. The numbers will return on the next load.');
+    expect(noticeOf().hidden).toBe(false);
+    tablesHiddenAndEmpty();
+  });
+});
+
+describe('admin analytics copy parity', () => {
+  it('carries the new analytics texts in both languages with {status}', async () => {
+    const { admin: enAdmin } = await import('../i18n/en-admin');
+    const { admin: esAdmin } = await import('../i18n/es-admin');
+    for (const key of ['analyticsUnavailable', 'analyticsUnauthorized', 'analyticsError'] as const) {
+      expect(typeof enAdmin[key]).toBe('string');
+      expect(typeof esAdmin[key]).toBe('string');
+      expect((enAdmin[key] as string).length).toBeGreaterThan(0);
+      expect((esAdmin[key] as string).length).toBeGreaterThan(0);
+    }
+    expect(enAdmin['analyticsError'] as string).toContain('{status}');
+    expect(esAdmin['analyticsError'] as string).toContain('{status}');
   });
 });
 
