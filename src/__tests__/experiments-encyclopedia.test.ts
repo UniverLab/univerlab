@@ -210,9 +210,10 @@ describe('experiments encyclopedia view', () => {
     expect(VIEW).toContain('<li class="row" id={entry.anchor} data-exp={entry.id}');
   });
 
-  it('separates the four bands with hairline rules, never tabs', () => {
-    expect(VIEW.match(/<hr class="rule" \/>/g)?.length).toBe(3);
-    expect(VIEW).toMatch(/\.rule \{[^}]*border-top: 1px solid var\(--bench-line-soft\);/);
+  it('separates the four bands with breathing room and fleurons, never tabs', () => {
+    expect(VIEW).not.toContain('<hr class="rule" />');
+    expect(VIEW.match(/<div class="tier-sep" aria-hidden="true"><span>⁂<\/span><\/div>/g)?.length).toBe(3);
+    expect(VIEW).toMatch(/\.tier-sep \{[^}]*margin: 34px 0;/);
     expect(VIEW).not.toContain('<nav class="thumbs"');
   });
 });
@@ -225,14 +226,22 @@ describe('experiments encyclopedia rules', () => {
 });
 
 describe('experiments encyclopedia plate', () => {
-  it('draws each band from the Machine component in themed ink, not a video clip', () => {
+  it('gives the flagship an animated plate with a static Machine fallback, research stays calm', () => {
     expect(VIEW).toContain('<Machine');
     expect(VIEW).toContain('ink="theme"');
     // The plates are the large engravings, sized by --plate-h.
     expect(VIEW).toContain('height="var(--plate-h)"');
-    expect(VIEW).toContain('clamp(150px, 13vw, 190px)');
-    expect(VIEW).not.toContain('clamp(180px, 19vw, 260px)');
-    expect(VIEW).not.toContain('<video');
+    // Canopy alone animates: muted looping clip with a poster, Machine kept
+    // as the reduced-motion and no-JS fallback.
+    expect(VIEW).toContain('<video class="plate-motion"');
+    expect(VIEW).toContain('poster="/bench/clips/canopy.webp"');
+    expect(VIEW).toContain('<source src="/bench/clips/canopy.mp4" type="video/mp4" />');
+    expect(VIEW).toContain('aria-hidden="true"');
+    expect(VIEW).toContain('prefers-reduced-motion: reduce');
+    expect(VIEW).toContain('<noscript>');
+    // The flagship plate is larger; research keeps its calm engraving scale.
+    expect(VIEW).toContain('clamp(220px, 24vw, 310px)');
+    expect(VIEW).toContain('.feature-link { --plate-h: clamp(150px, 13vw, 190px); }');
     expect(VIEW).not.toContain('IntersectionObserver');
   });
 
@@ -255,8 +264,9 @@ describe('experiments encyclopedia plate', () => {
 
   it('lays the flagship out as a left-engraving monograph plate with no essence accents', () => {
     expect(VIEW).toMatch(
-      /\.mono-plate \{[^}]*grid-template-columns: minmax\(14rem, 22rem\) minmax\(0, 1fr\);/,
+      /\.mono-plate \{[^}]*grid-template-columns: minmax\(16rem, 25rem\) minmax\(0, 1fr\);/,
     );
+    expect(VIEW).toMatch(/\.mono-fig \{[^}]*--plate-h: clamp\(220px, 24vw, 310px\);/);
     // The engraving sits left of the text: fig before body in the same article.
     const plate = VIEW.match(/<article class="mono-plate"[\s\S]*?<\/article>/);
     expect(plate).toBeTruthy();
@@ -279,12 +289,12 @@ describe('experiments encyclopedia plate', () => {
     expect(plate[0]).toContain('{ec.figure}');
   });
 
-  it('lays Tomo I out as a three-column card grid separated by hairlines, not color bars', () => {
+  it('lays Tomo I out as a spaced three-column card grid with no rules or color bars', () => {
     expect(VIEW).toContain('grid-template-columns: repeat(3, minmax(0, 1fr))');
-    expect(VIEW).toMatch(/\.card \+ \.card \{[^}]*border-left: 1px solid var\(--bench-line-soft\);/);
+    expect(VIEW).toMatch(/\.cards \{[^}]*gap: 2\.5rem;/);
+    expect(VIEW).not.toContain('border-left');
     expect(VIEW).not.toMatch(/\.card \{[^}]*border-top/);
-    // Below 56.25rem the columns collapse with bottom hairlines instead.
-    expect(VIEW).toMatch(/\.card \{[^}]*border-bottom: 1px solid var\(--bench-line-soft\);/);
+    expect(VIEW).not.toMatch(/\.card \{[^}]*border-bottom/);
     // Each card renders the numbered definition plus its plate link.
     const card = VIEW.match(/<article class="card"[\s\S]*?<\/article>/);
     expect(card).toBeTruthy();
@@ -321,6 +331,10 @@ describe('experiments encyclopedia plate', () => {
     expect(VIEW).not.toContain('row-link');
     // Rows wrap cleanly instead of overflowing on narrow screens.
     expect(VIEW).toMatch(/\.row-desc \{[^}]*overflow-wrap: anywhere;/);
+    // The ledger keeps no top or bottom rules: an open two-column index.
+    expect(VIEW).not.toMatch(/\.ledger \{[^}]*border-top/);
+    expect(VIEW).not.toMatch(/\.ledger \{[^}]*border-bottom/);
+    expect(VIEW).not.toMatch(/\.row \{[^}]*border-bottom/);
   });
 
   it('carries no .entry hooks, so no global board rule can pin these bands', () => {
@@ -332,7 +346,7 @@ describe('experiments encyclopedia plate', () => {
 
   it('sets the dictionary definition on a 60ch measure with breathing room between tiers', () => {
     expect(VIEW).toContain('font-size: 18px; line-height: 1.55; max-width: 60ch');
-    expect(VIEW).toMatch(/\.rule \{[^}]*margin: 32px 0;/);
+    expect(VIEW).toMatch(/\.tier-sep \{[^}]*margin: 34px 0;/);
   });
 
   it('stacks every two-column band at phone width and keeps the install chip on one scrollable line', () => {

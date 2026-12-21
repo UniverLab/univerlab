@@ -146,4 +146,130 @@ describe('homepage encyclopedia plates in the browser', () => {
       await browser.close();
     }
   }, 120000);
+
+  it.each(PAGES)('page %s shows the animated flagship plate with soft tier separators', async (page) => {
+    if (!DIST_READY) {
+      console.warn('skipping: dist/ not built');
+      return;
+    }
+    let browser;
+    try {
+      browser = await chromium.launch();
+    } catch {
+      console.warn('skipping: Chromium unavailable');
+      return;
+    }
+    try {
+      const checks = [
+        { name: '1440px', width: 1440, height: 900 },
+        { name: '390x844', width: 390, height: 844 },
+      ] as const;
+      for (const viewport of checks) {
+        for (const mode of MODES) {
+          const context = await browser.newContext({ viewport });
+          const tab = await context.newPage();
+          await tab.goto(`http://127.0.0.1:${port}${page}`, { waitUntil: 'load' });
+          await tab.evaluate((theme) => {
+            const w = window as unknown as { applyTheme?: (m: string) => void };
+            if (w.applyTheme) w.applyTheme(theme);
+          }, mode);
+          await tab.waitForTimeout(300);
+          const result = await tab.evaluate(() => {
+            const canopy = document.querySelector('.bands [data-exp="canopy"] .mono-fig');
+            const video = canopy?.querySelector('video.plate-motion') as HTMLVideoElement | null;
+            const source = video?.querySelector('source');
+            const machine = canopy?.querySelector('.machine') as HTMLElement | null;
+            const videoStyle = video ? getComputedStyle(video) : null;
+            const machineStyle = machine ? getComputedStyle(machine) : null;
+            const seps = Array.from(document.querySelectorAll('.bands .tier-sep'));
+            const sepBorders = seps.map((el) => getComputedStyle(el).borderTopWidth);
+            const sepTexts = seps.map((el) => el.textContent?.trim());
+            const cardBorders = Array.from(document.querySelectorAll('.bands .card')).map(
+              (el) => getComputedStyle(el).borderLeftWidth,
+            );
+            const ledger = document.querySelector('.bands .ledger');
+            const rowBorders = Array.from(document.querySelectorAll('.bands .ledger .row')).map(
+              (el) => getComputedStyle(el).borderBottomWidth,
+            );
+            const researchVideo = document.querySelector(
+              '.bands [data-exp="astro-denoise"] video',
+            );
+            return {
+              hasVideo: !!video,
+              autoplay: video?.autoplay ?? false,
+              loop: video?.loop ?? false,
+              muted: video?.muted ?? false,
+              playsInline: video?.playsInline ?? false,
+              poster: video?.getAttribute('poster') ?? null,
+              sourceSrc: source?.getAttribute('src') ?? null,
+              videoVisible: !!videoStyle && videoStyle.display !== 'none',
+              machineHidden: !!machineStyle && machineStyle.display === 'none',
+              maxHeight: videoStyle?.maxHeight ?? null,
+              hrs: document.querySelectorAll('.bands hr').length,
+              sepCount: seps.length,
+              sepBorders,
+              sepTexts,
+              cardBorders,
+              ledgerBorderTop: ledger ? getComputedStyle(ledger).borderTopWidth : null,
+              rowBorders,
+              researchVideo: !!researchVideo,
+            };
+          });
+          expect(result.hasVideo).toBe(true);
+          expect(result.autoplay).toBe(true);
+          expect(result.loop).toBe(true);
+          expect(result.muted).toBe(true);
+          expect(result.playsInline).toBe(true);
+          expect(result.poster).toBe('/bench/clips/canopy.webp');
+          expect(result.sourceSrc).toBe('/bench/clips/canopy.mp4');
+          expect(result.videoVisible).toBe(true);
+          expect(result.machineHidden).toBe(true);
+          // The flagship plate resolves inside the new clamp at desktop width.
+          if (viewport.width === 1440) {
+            const px = parseFloat(result.maxHeight ?? '');
+            expect(Number.isFinite(px)).toBe(true);
+            expect(px).toBeGreaterThanOrEqual(220);
+            expect(px).toBeLessThanOrEqual(310);
+          }
+          // Soft separators: fleurons with breathing room, no hard rules.
+          expect(result.hrs).toBe(0);
+          expect(result.sepCount).toBe(3);
+          expect(result.sepBorders).toEqual(['0px', '0px', '0px']);
+          expect(result.sepTexts).toEqual(['⁂', '⁂', '⁂']);
+          expect(result.cardBorders.every((w) => w === '0px')).toBe(true);
+          expect(result.ledgerBorderTop).toBe('0px');
+          expect(result.rowBorders.every((w) => w === '0px')).toBe(true);
+          // Research keeps its calm static engraving: no video there.
+          expect(result.researchVideo).toBe(false);
+          await context.close();
+        }
+      }
+      // Emulated reduced motion: the static Machine engraving shows instead.
+      for (const page2 of [page]) {
+        const context = await browser.newContext({
+          viewport: { width: 1440, height: 900 },
+          reducedMotion: 'reduce',
+        });
+        const tab = await context.newPage();
+        await tab.goto(`http://127.0.0.1:${port}${page2}`, { waitUntil: 'load' });
+        await tab.waitForTimeout(300);
+        const result = await tab.evaluate(() => {
+          const canopy = document.querySelector('.bands [data-exp="canopy"] .mono-fig');
+          const video = canopy?.querySelector('video.plate-motion') as HTMLElement | null;
+          const machineImg = canopy?.querySelector('.machine img') as HTMLElement | null;
+          return {
+            videoDisplay: video ? getComputedStyle(video).display : null,
+            machineDisplay: machineImg ? getComputedStyle(machineImg).display : null,
+            machineVisible: !!machineImg && machineImg.getBoundingClientRect().height > 0,
+          };
+        });
+        expect(result.videoDisplay).toBe('none');
+        expect(result.machineDisplay).not.toBe('none');
+        expect(result.machineVisible).toBe(true);
+        await context.close();
+      }
+    } finally {
+      await browser.close();
+    }
+  }, 120000);
 });
