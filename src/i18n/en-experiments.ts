@@ -54,6 +54,17 @@ export const experiments = {
           ['Multi-agent sync', 'Agents declare their mission, report status and message each other, so several sessions can share one workspace without stepping on each other.'],
         ] as [string, string][],
       },
+      community: {
+        kicker: 'Community',
+        title: 'Canopy harness for VS Code',
+        body:
+          'An independent extension by Tomasz Kopacki that queues project specs and follows each graph run inside VS Code or Cursor. It was built with Canopy and is made and maintained by its author — the lab does not maintain it.',
+        links: [
+          ['Repository', 'https://github.com/lobo1111/canopy-ext'],
+          ['VS Marketplace', 'https://marketplace.visualstudio.com/items?itemName=lobo1111.canopy-ext'],
+          ['Open VSX', 'https://open-vsx.org/extension/lobo1111/canopy-ext'],
+        ] as [string, string][],
+      },
       cta: { catalogue: 'Catalogue' },
       remote: {
         kicker: 'Remote',
