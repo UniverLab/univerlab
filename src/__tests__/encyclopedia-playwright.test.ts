@@ -358,11 +358,16 @@ describe('homepage encyclopedia plates in the browser', () => {
         await tab.waitForTimeout(300);
         const result = await tab.evaluate(() => {
           const canopy = document.querySelector('.bands [data-exp="canopy"] .enc-fig');
-          const machineImg = canopy?.querySelector('.machine img') as HTMLElement | null;
+          const visibleImg = Array.from(canopy?.querySelectorAll('.machine img') ?? []).find(
+            (img) => {
+              const pic = img.closest('picture');
+              return !!pic && getComputedStyle(pic).display !== 'none';
+            },
+          ) as HTMLElement | undefined;
           return {
             hasVideo: !!canopy?.querySelector('video'),
-            machineDisplay: machineImg ? getComputedStyle(machineImg).display : null,
-            machineVisible: !!machineImg && machineImg.getBoundingClientRect().height > 0,
+            machineDisplay: visibleImg ? getComputedStyle(visibleImg).display : null,
+            machineVisible: !!visibleImg && visibleImg.getBoundingClientRect().height > 0,
           };
         });
         expect(result.hasVideo).toBe(false);

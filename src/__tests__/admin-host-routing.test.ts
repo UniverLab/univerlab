@@ -237,6 +237,27 @@ describe('admin host hub', () => {
     expect(res.headers.get('Cache-Control')).toBe('no-store');
   });
 
+  it('serves public image files on the admin host without an Access JWT', async () => {
+    for (const pathname of ['/images/hub/logo.webp', '/images/hub/logo.png', '/images/hub/LOGO.PNG']) {
+      const ctx = context(pathname, { host: 'admin.univerlab.org' });
+      const res = await onRequest(ctx);
+      expect(res.status).toBe(200);
+      expect(ctx.next).toHaveBeenCalled();
+      expect(res.headers.get('X-Robots-Tag')).toBe('noindex, nofollow');
+      expect(res.headers.get('Cache-Control')).toBe('no-store');
+    }
+  });
+
+  it('still refuses HTML paths on the admin host without an Access JWT', async () => {
+    for (const pathname of ['/newspaper/', '/es/lab/']) {
+      const ctx = context(pathname, { host: 'admin.univerlab.org' });
+      const res = await onRequest(ctx);
+      expect(res.status).toBe(404);
+      expect(ctx.next).not.toHaveBeenCalled();
+      expect(res.headers.get('X-Robots-Tag')).toBe('noindex, nofollow');
+    }
+  });
+
   it('404s marketing routes on the admin host even for an owner token', async () => {
     const token = await mint({ key: signKey });
     const ctx = context('/newspaper/', { token, host: 'admin.univerlab.org' });
