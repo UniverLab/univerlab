@@ -231,9 +231,10 @@ describe('facetmedia EXP-009', () => {
     expect(VIEW.match(/var\(--essence\)/g)).toHaveLength(1);
   });
 
-  it('beta entries show under the Active tab', () => {
+  it('beta entries show in the Tomo I band with no tab to press', () => {
     expect(ENC).toContain("beta: '‡'");
-    expect(ENC).toContain("s === f || (f === 'active' && s === 'beta')");
+    expect(ENC).toContain("byTier('system')");
+    expect(ENC).not.toContain('visibleInTab');
   });
 
   it('stacks each capability as one entry on narrow screens, desktop table untouched', () => {

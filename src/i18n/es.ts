@@ -706,12 +706,12 @@ export const es: Dict = {
   },
   encyclopedia: {
     tome: 'Tomo I · Los experimentos del laboratorio',
-    intro: 'Todos los experimentos del laboratorio, cada uno con su máquina: las herramientas que puedes instalar hoy, la investigación en curso y lo archivado.',
-    tabs: {
-      aria: 'Filtrar por estado',
-      active: 'Activos',
+    intro: 'Los sistemas en vivo del laboratorio, la investigación en curso y los instrumentos del taller — cada uno con su máquina.',
+    tiers: {
+      flagship: 'Lámina I · Obra principal',
+      system: 'Tomo I · Sistemas',
       research: 'Investigación',
-      archived: 'Archivo',
+      instrument: 'Apéndice · Instrumentos del taller',
     },
     statuses: {
       active: 'activo',
@@ -728,12 +728,12 @@ export const es: Dict = {
       copied: 'Copiado',
       plate: 'Saber más →',
       open: 'Abrir {name}',
-      archive: 'Ver en el archivo →',
       repo: 'Repositorio ↗',
-      quorum: 'abre la mesa → quorum.univerlab.org',
-      research: 'estado de investigación',
+      version: 'Versión {v}',
+      verify: 'minisign · SHA-256 — ver cómo funciona la verificación',
     },
-    key: '§ activo · ‡ beta · ¶ en investigación · † archivado',
+    archiveNote: 'EXP-005 · cadSpec descansa en el archivo →',
+    key: '§ activo · ‡ beta · ¶ en investigación',
     titleStatus: {
       active: 'activo',
       beta: 'beta',

@@ -712,12 +712,12 @@ export const en = {
   },
   encyclopedia: {
     tome: 'Volume I · The lab’s experiments',
-    intro: 'Every experiment of the lab, each with its machine: the tools you can install today, the research in progress, and what was archived.',
-    tabs: {
-      aria: 'Filter by status',
-      active: 'Active',
+    intro: 'The lab’s live systems, the research in progress, and the workshop instruments — each with its machine.',
+    tiers: {
+      flagship: 'Plate I · Principal work',
+      system: 'Volume I · Systems',
       research: 'Research',
-      archived: 'Archive',
+      instrument: 'Appendix · Workshop instruments',
     },
     statuses: {
       active: 'active',
@@ -734,12 +734,12 @@ export const en = {
       copied: 'Copied',
       plate: 'Learn more →',
       open: 'Open {name}',
-      archive: 'See in the archive →',
       repo: 'Repository ↗',
-      quorum: 'open the table → quorum.univerlab.org',
-      research: 'research state',
+      version: 'Version {v}',
+      verify: 'minisign · SHA-256 — see how verification works',
     },
-    key: '§ active · ‡ beta · ¶ research · † archived',
+    archiveNote: 'EXP-005 · cadSpec rests in the archive →',
+    key: '§ active · ‡ beta · ¶ research',
     titleStatus: {
       active: 'active',
       beta: 'beta',
