@@ -27,6 +27,7 @@ jobs:
       tag: ${{ steps.version.outputs.tag }}
       announcements: ${{ steps.changes.outputs.announcements }}
       get: ${{ steps.changes.outputs.get }}
+      status: ${{ steps.changes.outputs.status }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -48,12 +49,12 @@ jobs:
       # The workers ride with the site's release, but deploy only when their
       # folder changed since the last release tag, so one approval covers the
       # repo and nobody has to remember a second or third deploy.
-      # deploy-announcements.yml and deploy-worker.yml stay for hotfixes.
+      # deploy-announcements.yml, deploy-worker.yml and deploy-status.yml stay for hotfixes.
       - name: Detect worker changes since the last release
         id: changes
         run: |
           last=$(git describe --tags --abbrev=0 --match 'v*' HEAD 2>/dev/null || true)
-          for w in announcements get; do
+          for w in announcements get status; do
             if [ -z "$last" ] || ! git diff --quiet "$last" HEAD -- "workers/$w"; then
               echo "$w=true" >> $GITHUB_OUTPUT
               echo "workers/$w changed since ${last:-the beginning}: deploying"
@@ -297,6 +298,24 @@ jobs:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: univerlab/workers/get
           wranglerVersion: '4.111.0'
+          command: deploy
+
+      - name: Set up the status worker
+        if: needs.version.outputs.status == 'true'
+        working-directory: univerlab/workers/status
+        run: |
+          npm ci
+          npm run typecheck
+
+      # No wranglerVersion pin: the action reuses the wrangler from the
+      # worker's package-lock, so CI and local deploy the same version.
+      - name: Deploy the status worker
+        if: needs.version.outputs.status == 'true'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: univerlab/workers/status
           command: deploy
 
   tag:
