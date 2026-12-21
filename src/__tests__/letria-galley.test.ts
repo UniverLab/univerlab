@@ -99,3 +99,37 @@ describe('Network mark removal', () => {
     expect(letriaSrc).toContain('colophon');
   });
 });
+
+describe('Paper hero grid areas (seal and demo)', () => {
+  it('should place every hero child on the desktop paper grid', () => {
+    expect(surfacesSrc).toMatch(
+      /grid-template-areas:\s*'eyebrow eyebrow'\s*'mark visual'\s*'title visual'\s*'koan visual'\s*'lede visual'\s*'thread visual'\s*'actions visual'\s*'seal visual'\s*'install install'\s*'banner banner'\s*'demo demo'/,
+    );
+    expect(surfacesSrc).toMatch(
+      /\[data-surface='paper'\]\s*\.hero\s*>\s*\.seal\s*\{\s*grid-area:\s*seal/,
+    );
+    expect(surfacesSrc).toMatch(/\[data-surface='paper'\]\s*\.hero\s*>\s*\.demo-hero/);
+    expect(surfacesSrc).toMatch(/grid-area:\s*demo/);
+  });
+
+  it('should keep seal and demo in the narrow stacked reading order', () => {
+    expect(surfacesSrc).toMatch(
+      /grid-template-areas:\s*'eyebrow'\s*'mark'\s*'title'\s*'koan'\s*'lede'\s*'thread'\s*'visual'\s*'actions'\s*'seal'\s*'install'\s*'banner'\s*'demo'/,
+    );
+  });
+
+  it('should cap the paper hero plate above the demo row', () => {
+    expect(surfacesSrc).toMatch(
+      /@media\s*\(min-width:\s*40rem\)\s*\{\s*:root\[data-surface='paper'\]\s*\.hero-plate\s*\{\s*inset-block:\s*1rem auto;\s*height:\s*min\(calc\(100% - 2rem\),\s*560px\);/,
+    );
+  });
+
+  it('should set the demo caption in readable dim ink, not faint', () => {
+    expect(surfacesSrc).toMatch(
+      /\[data-surface='paper'\][\s\S]*?\.demo-hero figcaption[\s\S]*?color:\s*var\(--ink-dim\)/,
+    );
+    expect(surfacesSrc).not.toMatch(
+      /\.exp \.demo-cap \.label \{\s*\n?\s*color: var\(--ink-faint\)/,
+    );
+  });
+});
