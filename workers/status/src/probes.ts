@@ -2,8 +2,8 @@
  * univerlab-status — live health probes.
  *
  * Every 5 minutes the Cron handler probes 8 targets in 2 groups in parallel
- * (5s per-target timeout, never throws) and persists exactly 2 KV keys:
- * `latest` (the newest run) and `history` (the last 288 runs = 24h).
+ * (5s per-target timeout, never throws) and persists exactly 1 KV key:
+ * `state` (the newest run plus the last 288 runs = 24h).
  */
 
 export type Overall = 'operational' | 'degraded' | 'outage';
@@ -31,6 +31,12 @@ export interface StatusSnapshot {
   updated_at: string;
   services: ProbeResult[];
   history_24h: { uptime_pct: number; samples: number };
+}
+
+/** Single KV value: the newest run plus the 24h rolling window. */
+export interface StatusState {
+  latest: StatusSnapshot | null;
+  history: HistoryEntry[];
 }
 
 /** Rolling window: 288 five-minute samples = 24h. */
