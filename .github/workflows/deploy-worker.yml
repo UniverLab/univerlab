@@ -1,15 +1,16 @@
 name: Deploy get worker
 
 # Deploys workers/get (get.univerlab.org) to Cloudflare. Run by hand: in the
-# trunk-based flow nothing deploys on merge. The site is deploy-site.yml.
+# trunk-based flow nothing deploys on merge. The site release deploys this
+# worker through deploy-production.yml when workers/get changed.
 on:
   workflow_dispatch: {}
 
 permissions:
   contents: read
 
-# Hotfix path only: releases deploy this worker from deploy-site.yml when
-# workers/get changed since the last release tag.
+# Hotfix and configuration path: the single deploy definition lives in
+# deploy-production.yml, so this and the site release can never drift apart.
 jobs:
   ci:
     name: CI on main
@@ -18,20 +19,7 @@ jobs:
   deploy:
     needs: ci
     if: github.ref == 'refs/heads/main'
-    environment: production
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-
-      - name: Deploy with Wrangler
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          workingDirectory: workers/get
-          wranglerVersion: '4.111.0'
-          command: deploy
+    uses: ./.github/workflows/deploy-production.yml
+    with:
+      deploy_get: true
+    secrets: inherit

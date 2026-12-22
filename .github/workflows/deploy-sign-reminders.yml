@@ -6,6 +6,9 @@ on:
 permissions:
   contents: read
 
+# Hotfix and configuration path: run by hand to redeploy this worker without
+# a release. The single deploy definition lives in deploy-production.yml, so
+# this and the site release can never drift apart.
 jobs:
   ci:
     name: CI on main
@@ -14,42 +17,7 @@ jobs:
   deploy:
     needs: ci
     if: github.ref == 'refs/heads/main'
-    environment: production
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-          cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            workers/sign-reminders/package-lock.json
-
-      # The worker reuses the site's signing code (src/lib/sign), which imports
-      # the site's own dependencies (pdf-lib): install both trees.
-      - name: Install site dependencies
-        run: npm ci
-
-      - name: Install dependencies
-        working-directory: workers/sign-reminders
-        run: npm ci
-
-      - name: Typecheck
-        working-directory: workers/sign-reminders
-        run: npm run typecheck
-
-      # No wranglerVersion pin: the action reuses the wrangler from package-lock,
-      # so CI and local deploy the same version.
-      - name: Deploy with Wrangler
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          workingDirectory: workers/sign-reminders
-          command: deploy
-          secrets: |
-            RESEND_API_KEY
-        env:
-          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+    uses: ./.github/workflows/deploy-production.yml
+    with:
+      deploy_sign_reminders: true
+    secrets: inherit

@@ -1,0 +1,529 @@
+name: Deploy production (site and workers)
+
+# The single place every production deploy runs. The site release
+# (deploy-site.yml) and each worker's manual hotfix workflow call this with
+# `secrets: inherit`, flipping the boolean input of what should deploy — so
+# the secrets, variables and wrangler flags of a worker exist in exactly one
+# place and the manual path can never drift from the release path.
+#
+# One `deploy` job means one `production` environment approval per run, and
+# every step it runs is guarded to `main` at the job level.
+on:
+  workflow_call:
+    inputs:
+      deploy_site:
+        description: 'Build and deploy the site to Cloudflare Pages'
+        required: false
+        default: false
+        type: boolean
+      indexnow:
+        description: 'Submit the sitemap to IndexNow after the site deploy'
+        required: false
+        default: false
+        type: boolean
+      deploy_announcements:
+        description: 'Deploy workers/announcements'
+        required: false
+        default: false
+        type: boolean
+      deploy_get:
+        description: 'Deploy workers/get'
+        required: false
+        default: false
+        type: boolean
+      deploy_status:
+        description: 'Deploy workers/status'
+        required: false
+        default: false
+        type: boolean
+      deploy_whatsapp:
+        description: 'Deploy workers/whatsapp'
+        required: false
+        default: false
+        type: boolean
+      deploy_booking:
+        description: 'Deploy workers/booking'
+        required: false
+        default: false
+        type: boolean
+      deploy_sign_reminders:
+        description: 'Deploy workers/sign-reminders'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy production
+    if: github.ref == 'refs/heads/main'
+    # Waits for an admin's approval; the environment only accepts main.
+    environment: production
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout landing
+        uses: actions/checkout@v4
+        with:
+          path: univerlab
+          # Full history: the sitemap lastmod and the pages' dateModified read
+          # this repo's own git log, and a shallow clone would answer with the
+          # checkout time — a fake "modified today" on every release.
+          fetch-depth: 0
+
+      # The deploy fails rather than ship dates read from a shallow clone:
+      # `pageModified` omits lastmod/dateModified there, so the build would
+      # succeed and silently drop every date the release exists to publish.
+      - name: Refuse a shallow landing checkout
+        if: inputs.deploy_site == true
+        working-directory: univerlab
+        run: |
+          if [ "$(git rev-parse --is-shallow-repository)" = "true" ]; then
+            echo "::error::The landing checkout is shallow; sitemap lastmod and page dateModified need full history (fetch-depth: 0)."
+            exit 1
+          fi
+
+      - name: Build
+        if: inputs.deploy_site == true
+        uses: ./univerlab/.github/actions/build-site
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          turnstile-site-key: ${{ secrets.TURNSTILE_SITE_KEY }}
+          # Repository variable: set BOOKING_LIVE to true or false and redeploy, no commit.
+          booking-live: ${{ vars.BOOKING_LIVE || 'false' }}
+
+      # `workingDirectory` is load-bearing, not tidiness. Wrangler discovers
+      # Pages Functions in `./functions` relative to its own working directory,
+      # and this job checks the landing out into `univerlab/` so the sibling
+      # repos can sit next to it. Deploying `univerlab/dist` from the workspace
+      # root meant wrangler looked for `functions/` at the root, found nothing,
+      # and shipped the site without its middleware — silently, because a
+      # missing Function is not an error. That is how markdown negotiation was
+      # unit-tested, merged, released and still absent in production.
+      - name: Publish to Cloudflare Pages
+        if: inputs.deploy_site == true
+        id: pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: '4.111.0'
+          workingDirectory: univerlab
+          command: pages deploy dist --project-name=univerlab
+
+      # The contract the middleware exists to keep, checked against the live
+      # origin rather than against the source. A unit test proves the routing
+      # logic; only this proves the routing logic was deployed.
+      - name: Verify the agent-facing surface is live
+        if: inputs.deploy_site == true
+        env:
+          DEPLOYMENT_URL: ${{ steps.pages.outputs.deployment-url }}
+        run: |
+          # Checked against this deployment's own *.pages.dev URL, not
+          # univerlab.org: the zone's bot protection answers requests from
+          # datacenter IPs (GitHub runners included) with a 403 challenge
+          # (server-timing: chlray), which looked like a missing middleware
+          # for two releases. The deployment URL serves exactly what was
+          # just uploaded, Functions included.
+          BASE="${DEPLOYMENT_URL%/}"
+          [ -n "$BASE" ] || { echo "::error::wrangler returned no deployment URL"; exit 1; }
+          # `wrangler pages deploy` returns before Pages promotes the new
+          # deployment onto the production domain, so every assertion here has
+          # to be able to wait. Without that, a green check means "the previous
+          # deploy was fine" and a red one may mean nothing at all — the first
+          # version of this step asserted the two Content-Types once and failed
+          # on a deploy whose result was correct seconds later.
+          expect_content_type() {
+            url=$1
+            expected=$2
+            header=${3:-}
+            for attempt in $(seq 1 15); do
+              if [ -n "$header" ]; then
+                ct=$(curl -sS -o /dev/null -w '%{content_type}' -H "$header" "$url" || true)
+              else
+                ct=$(curl -sS -o /dev/null -w '%{content_type}' "$url" || true)
+              fi
+              if [ "$ct" = "$expected" ]; then
+                echo "ok: $url -> $ct"
+                return 0
+              fi
+              echo "attempt $attempt: $url served '$ct', waiting for the deployment to go live"
+              sleep 20
+            done
+            echo "::error::$url served Content-Type '$ct'; expected exactly '$expected'"
+            # What the runner actually got: the POP (cf-ray), cache status and
+            # Vary tell an edge or routing problem from a missing middleware.
+            if [ -n "$header" ]; then
+              curl -sS -D - -o /dev/null -H "$header" "$url" || true
+            else
+              curl -sS -D - -o /dev/null "$url" || true
+            fi
+            return 1
+          }
+
+          # The index advertises the skill URL. Read it only from the live
+          # deployment and wait for it like every assertion in this step:
+          # wrangler returns before Pages promotes the deployment, so an early
+          # read can be an empty body. A blank URL must never reach curl.
+          skill=""
+          wait_for_skill_url() {
+            for attempt in $(seq 1 15); do
+              body=$(curl -sS "$index" || true)
+              url=$(printf '%s\n' "$body" | sed -n 's/.*"url": *"\([^"]*\)".*/\1/p' | head -1)
+              url=${url//https:\/\/univerlab.org/$BASE}
+              if [ -n "$url" ]; then
+                skill=$url
+                return 0
+              fi
+              echo "attempt $attempt: $index advertised no skill URL yet, waiting for the deployment to go live"
+              sleep 20
+            done
+            echo "::error::$index advertised no skill URL after 15 attempts"
+            return 1
+          }
+
+          # Content negotiation: the middleware has to be bundled and running.
+          # A missing Functions bundle is not a deploy error, which is how this
+          # shipped broken and stayed green for a week.
+          expect_content_type "$BASE/" \
+            'text/markdown; charset=utf-8' 'Accept: text/markdown'
+
+          # Exact match, never a prefix: Pages applies every matching _headers
+          # rule and joins their values, so an overlapping rule produces
+          # 'application/json; charset=utf-8, text/markdown; charset=utf-8' —
+          # right prefix, unparseable value.
+          index="$BASE/.well-known/agent-skills/index.json"
+          expect_content_type "$index" 'application/json; charset=utf-8'
+
+          # And a skill taken from the index itself, so the assertion follows
+          # whatever the index actually advertises.
+          # The index advertises univerlab.org URLs; fetch the same path here.
+          wait_for_skill_url || exit 1
+          expect_content_type "$skill" 'text/markdown; charset=utf-8'
+
+      # IndexNow notifies Bing (and through it Copilot) plus the other
+      # participating engines about changed pages on each release deploy.
+      # Runs after the verify step so a failed verify blocks notification.
+      # Warn-only by design: any non-200/202 status or network error is
+      # reported as a workflow warning and never fails the deploy.
+      - name: Notify IndexNow
+        if: inputs.deploy_site == true && inputs.indexnow == true
+        working-directory: univerlab
+        env:
+          # IndexNow keys are public by design (served at the keyLocation URL).
+          INDEXNOW_KEY: 3af27270f75a7a2e2f2c55b12e13bba7
+        run: |
+          set -euo pipefail
+          HOST="univerlab.org"
+          KEY="${INDEXNOW_KEY}"
+          KEY_LOCATION="https://${HOST}/${KEY}.txt"
+
+          test -f "dist/${KEY}.txt" || { echo "::warning::IndexNow key file dist/${KEY}.txt missing — skipping"; exit 0; }
+
+          # All sitemap page URLs from the BUILD OUTPUT (never the live site).
+          # sitemap-*.xml also matches sitemap-index.xml whose <loc> points at
+          # the child sitemap file itself, so drop any loc ending in .xml.
+          # `|| true` is load-bearing: with no match grep exits nonzero, and
+          # `set -e`/pipefail would abort this warn-only step after a
+          # successful deploy. An empty URLS lands in the COUNT guard below.
+          URLS=$(grep -ho '<loc>[^<]*</loc>' dist/sitemap-*.xml \
+            | sed -e 's/<[^>]*>//g' \
+            | grep "^https://${HOST}/" \
+            | grep -v '\.xml$' \
+            | sort -u || true)
+          COUNT=$(printf '%s\n' "$URLS" | grep -c . || true)
+          [ "$COUNT" -gt 0 ] || { echo "::warning::IndexNow: no sitemap URLs found — skipping"; exit 0; }
+
+          # `|| true` + empty guard: a failed builder must not abort the
+          # warn-only step with an unset PAYLOAD (set -e / set -u).
+          PAYLOAD=$(printf '%s\n' "$URLS" | HOST="$HOST" KEY="$KEY" KEY_LOCATION="$KEY_LOCATION" node -e '
+            let data = "";
+            process.stdin.on("data", (c) => { data += c; }).on("end", () => {
+              const urlList = data.split("\n").map((s) => s.trim()).filter(Boolean);
+              process.stdout.write(JSON.stringify({
+                host: process.env.HOST,
+                key: process.env.KEY,
+                keyLocation: process.env.KEY_LOCATION,
+                urlList,
+              }));
+            });
+          ' || true)
+          [ -n "$PAYLOAD" ] || { echo "::warning::IndexNow: payload build failed — skipping"; exit 0; }
+
+          if [ "${INDEXNOW_DRY_RUN:-0}" = "1" ]; then printf '%s\n' "$PAYLOAD"; exit 0; fi
+
+          BODY=$(mktemp)
+          # `|| true` is load-bearing: curl's nonzero exit on network error must
+          # not fail the deploy under `set -e`; every path below exits 0.
+          STATUS=$(curl -sS -o "$BODY" -w '%{http_code}' -X POST 'https://api.indexnow.org/indexnow' \
+            -H 'Content-Type: application/json; charset=utf-8' --data "$PAYLOAD" || true)
+          echo "IndexNow submission: HTTP ${STATUS:-000}, ${COUNT} URLs"
+          if [ "$STATUS" = "200" ] || [ "$STATUS" = "202" ]; then exit 0; fi
+          echo "::warning::IndexNow returned HTTP ${STATUS:-000}: $(cat "$BODY")"
+          exit 0
+
+      # The site build already sets up Node (build-site action), so this is
+      # only for worker-only runs from the manual hotfix workflows.
+      - name: Set up Node
+        if: inputs.deploy_site != true
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Set up the announcements worker
+        id: setup_announcements
+        if: inputs.deploy_announcements == true
+        continue-on-error: true
+        working-directory: univerlab/workers/announcements
+        run: |
+          npm ci
+          npm run typecheck
+
+      # No wranglerVersion pin: the action reuses the wrangler from the
+      # worker's package-lock, so CI and local deploy the same version.
+      - name: Deploy the announcements worker
+        id: deploy_announcements
+        if: inputs.deploy_announcements == true && steps.setup_announcements.outcome == 'success'
+        continue-on-error: true
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: univerlab/workers/announcements
+          command: deploy
+
+      - name: Deploy the get worker
+        id: deploy_get
+        if: inputs.deploy_get == true
+        continue-on-error: true
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: univerlab/workers/get
+          wranglerVersion: '4.111.0'
+          command: deploy
+
+      - name: Set up the status worker
+        id: setup_status
+        if: inputs.deploy_status == true
+        continue-on-error: true
+        working-directory: univerlab/workers/status
+        run: |
+          npm ci
+          npm run typecheck
+
+      # No wranglerVersion pin: the action reuses the wrangler from the
+      # worker's package-lock, so CI and local deploy the same version.
+      - name: Deploy the status worker
+        id: deploy_status
+        if: inputs.deploy_status == true && steps.setup_status.outcome == 'success'
+        continue-on-error: true
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: univerlab/workers/status
+          command: deploy
+
+      - name: Set up the whatsapp worker
+        id: setup_whatsapp
+        if: inputs.deploy_whatsapp == true
+        continue-on-error: true
+        working-directory: univerlab/workers/whatsapp
+        run: |
+          npm ci
+          npm run typecheck
+
+      # No wranglerVersion pin: the action reuses the wrangler from package-lock,
+      # so CI and local deploy the same version.
+      - name: Deploy the whatsapp worker
+        id: deploy_whatsapp
+        if: inputs.deploy_whatsapp == true && steps.setup_whatsapp.outcome == 'success'
+        continue-on-error: true
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: univerlab/workers/whatsapp
+          command: deploy
+          secrets: |
+            WA_APP_SECRET
+            WA_VERIFY_TOKEN
+            WA_ACCESS_TOKEN
+            WA_PHONE_NUMBER_ID
+            OPERATOR_PHONE
+            INTERNAL_CALL_SECRET
+            META_API_KEY
+            RESEND_API_KEY
+            OPERATOR_EMAIL
+          # The text model, the Meta fallback and the guard configuration
+          # are configuration, not code: change the environment variables
+          # and re-run this workflow, no commit or release needed. Booking
+          # configuration (calendar id, windows, digest) lives in the
+          # deploy-booking workflow: this worker reaches it over the
+          # BOOKING binding.
+          vars: |
+            TEXT_MODEL
+            TEXT_MODEL_OPTIONS
+            META_MODEL
+            META_BASE_URL
+            META_MODEL_OPTIONS
+            META_MAX_TOKENS
+            MODEL_TIMEOUT_MS
+            GUARD_CONFIG
+            OPERATOR_ALERT_TEMPLATE
+            VOICE_MODEL
+            VOICE_MODEL_OPTIONS
+            VOICE_MAX_SECONDS
+        env:
+          WA_APP_SECRET: ${{ secrets.WA_APP_SECRET }}
+          WA_VERIFY_TOKEN: ${{ secrets.WA_VERIFY_TOKEN }}
+          WA_ACCESS_TOKEN: ${{ secrets.WA_ACCESS_TOKEN }}
+          WA_PHONE_NUMBER_ID: ${{ secrets.WA_PHONE_NUMBER_ID }}
+          OPERATOR_PHONE: ${{ secrets.OPERATOR_PHONE }}
+          INTERNAL_CALL_SECRET: ${{ secrets.BOOKING_INTERNAL_CALL_SECRET }}
+          META_API_KEY: ${{ secrets.META_API_KEY }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          OPERATOR_EMAIL: ${{ secrets.OPERATOR_EMAIL }}
+          OPERATOR_ALERT_TEMPLATE: ${{ vars.WA_OPERATOR_ALERT_TEMPLATE }}
+          TEXT_MODEL: ${{ vars.WA_TEXT_MODEL }}
+          TEXT_MODEL_OPTIONS: ${{ vars.WA_TEXT_MODEL_OPTIONS }}
+          META_MODEL: ${{ vars.WA_META_MODEL }}
+          META_BASE_URL: ${{ vars.WA_META_BASE_URL }}
+          META_MODEL_OPTIONS: ${{ vars.WA_META_MODEL_OPTIONS }}
+          META_MAX_TOKENS: ${{ vars.WA_META_MAX_TOKENS }}
+          MODEL_TIMEOUT_MS: ${{ vars.WA_MODEL_TIMEOUT_MS }}
+          GUARD_CONFIG: ${{ vars.WA_GUARD_CONFIG }}
+          VOICE_MODEL: ${{ vars.WA_VOICE_MODEL }}
+          VOICE_MODEL_OPTIONS: ${{ vars.WA_VOICE_MODEL_OPTIONS }}
+          VOICE_MAX_SECONDS: ${{ vars.WA_VOICE_MAX_SECONDS }}
+
+      - name: Set up the booking worker
+        id: setup_booking
+        if: inputs.deploy_booking == true
+        continue-on-error: true
+        working-directory: univerlab/workers/booking
+        run: |
+          npm ci
+          npm run typecheck
+
+      # No wranglerVersion pin: the action reuses the wrangler from package-lock,
+      # so CI and local deploy the same version.
+      - name: Deploy the booking worker
+        id: deploy_booking
+        if: inputs.deploy_booking == true && steps.setup_booking.outcome == 'success'
+        continue-on-error: true
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: univerlab/workers/booking
+          command: deploy
+          secrets: |
+            GOOGLE_CLIENT_ID
+            GOOGLE_CLIENT_SECRET
+            GOOGLE_REFRESH_TOKEN
+            TURNSTILE_SECRET
+            INTERNAL_CALL_SECRET
+            SIGN_BOOKING_SECRET
+          # The calendar id and the booking configuration are configuration,
+          # not code: change the repository variables and re-run this
+          # workflow, no commit or release needed.
+          vars: |
+            WORKBENCH_CALENDAR_ID
+            BOOKING_CONFIG
+            BOOKING_DIGEST_CONFIG
+        env:
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          GOOGLE_REFRESH_TOKEN: ${{ secrets.GOOGLE_REFRESH_TOKEN }}
+          TURNSTILE_SECRET: ${{ secrets.TURNSTILE_SECRET }}
+          INTERNAL_CALL_SECRET: ${{ secrets.BOOKING_INTERNAL_CALL_SECRET }}
+          SIGN_BOOKING_SECRET: ${{ secrets.SIGN_BOOKING_SECRET }}
+          WORKBENCH_CALENDAR_ID: ${{ vars.BOOKING_CALENDAR_ID }}
+          BOOKING_CONFIG: ${{ vars.BOOKING_CONFIG_JSON }}
+          BOOKING_DIGEST_CONFIG: ${{ vars.BOOKING_DIGEST_JSON }}
+
+      # The worker reuses the site's signing code (src/lib/sign), which imports
+      # the site's own dependencies (pdf-lib): install both trees.
+      - name: Set up the sign-reminders worker
+        id: setup_sign_reminders
+        if: inputs.deploy_sign_reminders == true
+        continue-on-error: true
+        working-directory: univerlab
+        run: |
+          [ -d node_modules ] || npm ci
+          cd workers/sign-reminders
+          npm ci
+          npm run typecheck
+
+      # No wranglerVersion pin: the action reuses the wrangler from package-lock,
+      # so CI and local deploy the same version.
+      - name: Deploy the sign-reminders worker
+        id: deploy_sign_reminders
+        if: inputs.deploy_sign_reminders == true && steps.setup_sign_reminders.outcome == 'success'
+        continue-on-error: true
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: univerlab/workers/sign-reminders
+          command: deploy
+          secrets: |
+            RESEND_API_KEY
+        env:
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+
+      # Names every worker as deployed or unchanged. A failed setup or deploy
+      # fails the run and names the worker: with continue-on-error above, one
+      # worker's failure never skips the rest. Only names and step outcomes
+      # are printed here — never secret or variable values.
+      - name: Report worker deploys
+        if: always()
+        env:
+          WANT_ANNOUNCEMENTS: ${{ inputs.deploy_announcements }}
+          WANT_GET: ${{ inputs.deploy_get }}
+          WANT_STATUS: ${{ inputs.deploy_status }}
+          WANT_WHATSAPP: ${{ inputs.deploy_whatsapp }}
+          WANT_BOOKING: ${{ inputs.deploy_booking }}
+          WANT_SIGN_REMINDERS: ${{ inputs.deploy_sign_reminders }}
+          SETUP_ANNOUNCEMENTS: ${{ steps.setup_announcements.outcome }}
+          DEPLOY_ANNOUNCEMENTS: ${{ steps.deploy_announcements.outcome }}
+          DEPLOY_GET: ${{ steps.deploy_get.outcome }}
+          SETUP_STATUS: ${{ steps.setup_status.outcome }}
+          DEPLOY_STATUS: ${{ steps.deploy_status.outcome }}
+          SETUP_WHATSAPP: ${{ steps.setup_whatsapp.outcome }}
+          DEPLOY_WHATSAPP: ${{ steps.deploy_whatsapp.outcome }}
+          SETUP_BOOKING: ${{ steps.setup_booking.outcome }}
+          DEPLOY_BOOKING: ${{ steps.deploy_booking.outcome }}
+          SETUP_SIGN_REMINDERS: ${{ steps.setup_sign_reminders.outcome }}
+          DEPLOY_SIGN_REMINDERS: ${{ steps.deploy_sign_reminders.outcome }}
+        run: |
+          failures=""
+          for w in announcements get status whatsapp booking sign-reminders; do
+            k=$(printf '%s' "$w" | tr 'a-z-' 'A-Z_')
+            eval "want=\$WANT_$k"
+            eval "setup=\$SETUP_$k"
+            eval "deployed=\$DEPLOY_$k"
+            if [ "$want" != "true" ]; then
+              echo "- $w: unchanged" >> "$GITHUB_STEP_SUMMARY"
+              echo "$w unchanged: skipping"
+            elif [ "$w" != "get" ] && [ "$setup" != "success" ]; then
+              echo "- $w: skipped (setup ${setup:-unknown})" >> "$GITHUB_STEP_SUMMARY"
+              echo "::error::$w setup ${setup:-unknown}: deploy skipped"
+              failures="$failures $w(setup)"
+            elif [ "$deployed" = "success" ]; then
+              echo "- $w: deployed" >> "$GITHUB_STEP_SUMMARY"
+              echo "$w deployed"
+            else
+              echo "- $w: failed" >> "$GITHUB_STEP_SUMMARY"
+              echo "::error::$w deploy ${deployed:-unknown}"
+              failures="$failures $w"
+            fi
+          done
+          if [ -n "$failures" ]; then
+            echo "::error::Worker deploys failed:$failures"
+            exit 1
+          fi

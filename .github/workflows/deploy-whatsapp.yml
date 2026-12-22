@@ -6,6 +6,10 @@ on:
 permissions:
   contents: read
 
+# Hotfix and configuration path: run by hand to redeploy this worker — or to
+# apply a configuration change (model, guard, operator alerts) with no commit
+# or release. The single deploy definition lives in deploy-production.yml, so
+# this and the site release can never drift apart.
 jobs:
   ci:
     name: CI on main
@@ -14,82 +18,7 @@ jobs:
   deploy:
     needs: ci
     if: github.ref == 'refs/heads/main'
-    environment: production
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-          cache: npm
-          cache-dependency-path: workers/whatsapp/package-lock.json
-
-      - name: Install dependencies
-        working-directory: workers/whatsapp
-        run: npm ci
-
-      - name: Typecheck
-        working-directory: workers/whatsapp
-        run: npm run typecheck
-
-      # No wranglerVersion pin: the action reuses the wrangler from package-lock,
-      # so CI and local deploy the same version.
-      - name: Deploy with Wrangler
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          workingDirectory: workers/whatsapp
-          command: deploy
-          secrets: |
-            WA_APP_SECRET
-            WA_VERIFY_TOKEN
-            WA_ACCESS_TOKEN
-            WA_PHONE_NUMBER_ID
-            OPERATOR_PHONE
-            INTERNAL_CALL_SECRET
-            META_API_KEY
-            RESEND_API_KEY
-            OPERATOR_EMAIL
-          # The text model, the Meta fallback and the guard configuration
-          # are configuration, not code: change the environment variables
-          # and re-run this workflow, no commit or release needed. Booking
-          # configuration (calendar id, windows, digest) lives in the
-          # deploy-booking workflow: this worker reaches it over the
-          # BOOKING binding.
-          vars: |
-            TEXT_MODEL
-            TEXT_MODEL_OPTIONS
-            META_MODEL
-            META_BASE_URL
-            META_MODEL_OPTIONS
-            META_MAX_TOKENS
-            MODEL_TIMEOUT_MS
-            GUARD_CONFIG
-            OPERATOR_ALERT_TEMPLATE
-            VOICE_MODEL
-            VOICE_MODEL_OPTIONS
-            VOICE_MAX_SECONDS
-        env:
-          WA_APP_SECRET: ${{ secrets.WA_APP_SECRET }}
-          WA_VERIFY_TOKEN: ${{ secrets.WA_VERIFY_TOKEN }}
-          WA_ACCESS_TOKEN: ${{ secrets.WA_ACCESS_TOKEN }}
-          WA_PHONE_NUMBER_ID: ${{ secrets.WA_PHONE_NUMBER_ID }}
-          OPERATOR_PHONE: ${{ secrets.OPERATOR_PHONE }}
-          INTERNAL_CALL_SECRET: ${{ secrets.BOOKING_INTERNAL_CALL_SECRET }}
-          META_API_KEY: ${{ secrets.META_API_KEY }}
-          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-          OPERATOR_EMAIL: ${{ secrets.OPERATOR_EMAIL }}
-          OPERATOR_ALERT_TEMPLATE: ${{ vars.WA_OPERATOR_ALERT_TEMPLATE }}
-          TEXT_MODEL: ${{ vars.WA_TEXT_MODEL }}
-          TEXT_MODEL_OPTIONS: ${{ vars.WA_TEXT_MODEL_OPTIONS }}
-          META_MODEL: ${{ vars.WA_META_MODEL }}
-          META_BASE_URL: ${{ vars.WA_META_BASE_URL }}
-          META_MODEL_OPTIONS: ${{ vars.WA_META_MODEL_OPTIONS }}
-          META_MAX_TOKENS: ${{ vars.WA_META_MAX_TOKENS }}
-          MODEL_TIMEOUT_MS: ${{ vars.WA_MODEL_TIMEOUT_MS }}
-          GUARD_CONFIG: ${{ vars.WA_GUARD_CONFIG }}
-          VOICE_MODEL: ${{ vars.WA_VOICE_MODEL }}
-          VOICE_MODEL_OPTIONS: ${{ vars.WA_VOICE_MODEL_OPTIONS }}
-          VOICE_MAX_SECONDS: ${{ vars.WA_VOICE_MAX_SECONDS }}
+    uses: ./.github/workflows/deploy-production.yml
+    with:
+      deploy_whatsapp: true
+    secrets: inherit

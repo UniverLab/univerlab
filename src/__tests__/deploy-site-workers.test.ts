@@ -1,29 +1,61 @@
 /**
- * deploy-site.yml releases must deploy the status worker the same way they
- * deploy the announcements and get workers: the `changes` step detects
- * workers/status since the last release tag, and the `deploy` job has gated
- * setup + deploy steps for it. deploy-status.yml stays the hotfix path.
+ * A site release must deploy every deployable worker whose folder changed
+ * since the last release tag — announcements, get, status, whatsapp, booking
+ * and sign-reminders — each with exactly the secrets and variables its own
+ * manual workflow uses. The definitions live once, in deploy-production.yml,
+ * which the release (deploy-site.yml) and each manual hotfix workflow call.
  *
- * This runs the step's own shell body in temp git repos (no tag -> all true;
- * status-only change -> only status true; unrelated change -> status false),
- * and asserts the workflow YAML wires the output through to gated steps.
+ * This runs the `changes` step's own shell body in temp git repos (no tag ->
+ * all true; single-worker change -> only that worker true; unrelated change
+ * -> all false), auto-discovers every manual deploy workflow (so a new worker
+ * with a deploy workflow but no release coverage fails here), and asserts the
+ * shared workflow wires the outputs through to gated steps with one approval,
+ * the get wrangler pin, the worker bindings, and a summary that fails the run
+ * naming the worker.
  */
 import { execFileSync, execSync } from 'child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { dirname, join, resolve } from 'path';
 
 const ROOT = resolve(__dirname, '../..');
-const SITE_WORKFLOW = resolve(ROOT, '.github/workflows/deploy-site.yml');
-const STATUS_WORKFLOW = resolve(ROOT, '.github/workflows/deploy-status.yml');
+const WORKFLOWS_DIR = resolve(ROOT, '.github/workflows');
+const SITE_WORKFLOW = resolve(WORKFLOWS_DIR, 'deploy-site.yml');
+const PRODUCTION_WORKFLOW = resolve(WORKFLOWS_DIR, 'deploy-production.yml');
 
-function readWorkflow(): string {
+/** Manual hotfix workflows: every deploy-*.yml except the release, the preview and the shared definition. */
+const EXCLUDED = new Set(['deploy-site.yml', 'deploy-preview.yml', 'deploy-production.yml']);
+
+function manualWorkflows(): string[] {
+  return readdirSync(WORKFLOWS_DIR)
+    .filter((f) => f.startsWith('deploy-') && f.endsWith('.yml') && !EXCLUDED.has(f))
+    .sort();
+}
+
+/** The `deploy_<key>: true` flag a manual workflow passes to the shared workflow. */
+function deployFlag(file: string): string {
+  const src = readFileSync(resolve(WORKFLOWS_DIR, file), 'utf8');
+  const match = src.match(/^\s+deploy_[a-z_]+: true$/m);
+  if (!match) throw new Error(`${file} does not delegate a deploy_<worker>: true flag`);
+  return match[0].trim().replace(/: true$/, '');
+}
+
+/** Flag key to worker folder: deploy_sign_reminders -> workers/sign-reminders. */
+function workerDir(flag: string): string {
+  return flag.replace(/^deploy_/, '').replace(/_/g, '-');
+}
+
+function readSite(): string {
   return readFileSync(SITE_WORKFLOW, 'utf8');
+}
+
+function readProduction(): string {
+  return readFileSync(PRODUCTION_WORKFLOW, 'utf8');
 }
 
 /** The `changes` step's `run:` body with the YAML indent removed. */
 function changesBody(): string {
-  const workflow = readWorkflow();
+  const workflow = readSite();
   const chunk = workflow
     .split(/^ {6}- name: /m)
     .find((s) => s.startsWith('Detect worker changes since the last release'));
@@ -80,81 +112,346 @@ function runChanges(dir: string): Record<string, string> {
   }
 }
 
-/** The `- name: <step>` chunk of deploy-site.yml. */
-function stepChunk(name: string): string {
-  const chunk = readWorkflow()
-    .split(/^ {6}- name: /m)
-    .find((s) => s.startsWith(name));
-  if (!chunk) throw new Error(`the ${name} step is missing from deploy-site.yml`);
+/** The `- name: <step>` chunk of a workflow source. */
+function stepChunk(src: string, name: string): string {
+  const chunk = src.split(/^ {6}- name: /m).find((s) => s.startsWith(name));
+  if (!chunk) throw new Error(`the ${name} step is missing`);
   return chunk;
 }
 
-describe('deploy-site.yml status worker detection', () => {
+/** The space-separated worker list in a shell `for w in ...; do` line. */
+function loopWorkers(body: string): string[] {
+  const match = body.match(/for w in ([^;]+);/);
+  if (!match) throw new Error('the `for w in ...;` loop is missing');
+  return match[1].trim().split(/\s+/);
+}
+
+/** Run the `Report worker deploys` step body with the given env, returning exit code, summary and output. */
+function runReport(env: Record<string, string>): { status: number; summary: string; output: string } {
+  const chunk = stepChunk(readProduction(), 'Report worker deploys');
+  const body = chunk.slice(chunk.indexOf('run: |') + 'run: |'.length)
+    .split('\n')
+    .filter((line) => line.startsWith('          '))
+    .map((line) => line.slice(10))
+    .join('\n');
+  const dir = mkdtempSync(join(tmpdir(), 'deploy-report-run-'));
+  const file = join(dir, 'report.sh');
+  const summaryFile = join(dir, 'summary.md');
+  writeFileSync(file, `${body}\n`, 'utf8');
+  try {
+    const output = execFileSync('bash', ['-eo', 'pipefail', file], {
+      encoding: 'utf8',
+      env: { ...process.env, GITHUB_STEP_SUMMARY: summaryFile, ...env },
+    });
+    return { status: 0, summary: readFileSync(summaryFile, 'utf8'), output };
+  } catch (err) {
+    const e = err as { status?: number; stdout?: string; stderr?: string };
+    return {
+      status: e.status ?? 1,
+      summary: existsSync(summaryFile) ? readFileSync(summaryFile, 'utf8') : '',
+      output: `${e.stdout ?? ''}${e.stderr ?? ''}`,
+    };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const ALL_OUTPUTS: Record<string, string> = {
+  announcements: 'true',
+  get: 'true',
+  status: 'true',
+  whatsapp: 'true',
+  booking: 'true',
+  sign_reminders: 'true',
+};
+
+describe('deploy-site.yml worker change detection', () => {
   it('deploys every worker when there is no release tag yet', () => {
     const dir = makeRepo({ 'workers/status/src/index.ts': 'x' });
     try {
-      const outputs = runChanges(dir);
-      expect(outputs).toEqual({ announcements: 'true', get: 'true', status: 'true' });
+      expect(runChanges(dir)).toEqual(ALL_OUTPUTS);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
   });
 
-  it('deploys only the status worker when just workers/status changed', () => {
-    const dir = makeRepo({ 'workers/status/src/index.ts': 'a' }, 'v1.0.0');
+  it('deploys only the whatsapp worker when just workers/whatsapp changed', () => {
+    const dir = makeRepo({ 'workers/whatsapp/src/index.ts': 'a' }, 'v1.0.0');
     try {
-      commitFile(dir, 'workers/status/src/index.ts', 'b');
+      commitFile(dir, 'workers/whatsapp/src/index.ts', 'b');
       const outputs = runChanges(dir);
-      expect(outputs).toEqual({ announcements: 'false', get: 'false', status: 'true' });
+      expect(outputs).toEqual({ ...ALL_OUTPUTS, announcements: 'false', get: 'false', status: 'false', booking: 'false', sign_reminders: 'false' });
+      expect(outputs.whatsapp).toBe('true');
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
   });
 
-  it('skips the status worker when the change is unrelated', () => {
-    const dir = makeRepo({ 'workers/status/src/index.ts': 'a' }, 'v1.0.0');
+  it('deploys only the sign-reminders worker when just workers/sign-reminders changed', () => {
+    const dir = makeRepo({ 'workers/sign-reminders/src/index.ts': 'a' }, 'v1.0.0');
+    try {
+      commitFile(dir, 'workers/sign-reminders/src/index.ts', 'b');
+      const outputs = runChanges(dir);
+      expect(outputs.sign_reminders).toBe('true');
+      for (const [key, value] of Object.entries(outputs)) {
+        if (key !== 'sign_reminders') expect(value).toBe('false');
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('skips every worker when the change is unrelated', () => {
+    const dir = makeRepo({ 'workers/booking/src/index.ts': 'a' }, 'v1.0.0');
     try {
       commitFile(dir, 'src/pages/index.astro', 'unrelated');
       const outputs = runChanges(dir);
-      expect(outputs.status).toBe('false');
+      expect(Object.values(outputs)).toEqual(['false', 'false', 'false', 'false', 'false', 'false']);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
   });
 });
 
-describe('deploy-site.yml status worker wiring', () => {
-  it('exposes the status result as a version job output', () => {
-    expect(readWorkflow()).toContain('status: ${{ steps.changes.outputs.status }}');
+describe('every manual worker workflow is covered by the site release', () => {
+  it('discovers the six worker workflows', () => {
+    expect(manualWorkflows()).toEqual([
+      'deploy-announcements.yml',
+      'deploy-booking.yml',
+      'deploy-sign-reminders.yml',
+      'deploy-status.yml',
+      'deploy-whatsapp.yml',
+      'deploy-worker.yml',
+    ]);
   });
 
-  it('sets up the status worker behind the status guard', () => {
-    const chunk = stepChunk('Set up the status worker');
-    expect(chunk).toContain(`if: needs.version.outputs.status == 'true'`);
-    expect(chunk).toContain('working-directory: univerlab/workers/status');
-    expect(chunk).toContain('npm ci');
-    expect(chunk).toContain('npm run typecheck');
+  it('covers each discovered worker in the release change detection', () => {
+    const workers = loopWorkers(changesBody());
+    for (const file of manualWorkflows()) {
+      expect(workers).toContain(workerDir(deployFlag(file)));
+    }
   });
 
-  it('deploys the status worker with Wrangler and no version pin', () => {
-    const chunk = stepChunk('Deploy the status worker');
-    expect(chunk).toContain(`if: needs.version.outputs.status == 'true'`);
-    expect(chunk).toContain('cloudflare/wrangler-action@v3');
-    expect(chunk).toContain('workingDirectory: univerlab/workers/status');
-    expect(chunk).toContain('command: deploy');
-    expect(chunk).not.toContain('wranglerVersion');
+  it('declares a deploy input and gated steps for each discovered worker', () => {
+    const production = readProduction();
+    for (const file of manualWorkflows()) {
+      const flag = deployFlag(file);
+      const dir = workerDir(flag);
+      expect(production).toContain(`${flag}:`);
+      expect(production).toContain(`workingDirectory: univerlab/workers/${dir}`);
+    }
   });
 
-  it('stays workflow_dispatch only', () => {
-    const workflow = readWorkflow();
-    expect(workflow).toContain('workflow_dispatch:');
-    expect(workflow).not.toMatch(/^\s*push:/m);
+  it('passes every discovered worker flag from the release deploy job', () => {
+    const site = readSite();
+    for (const file of manualWorkflows()) {
+      expect(site).toContain(`${deployFlag(file)}:`);
+    }
+  });
+});
+
+describe('manual workflows delegate without local deploy definitions', () => {
+  it.each(manualWorkflows())('%s calls the shared workflow with secrets inherited', (file) => {
+    const src = readFileSync(resolve(WORKFLOWS_DIR, file), 'utf8');
+    expect(src).toContain('uses: ./.github/workflows/deploy-production.yml');
+    expect(src).toContain('secrets: inherit');
+    expect(src).toContain('workflow_dispatch');
   });
 
-  it('leaves deploy-status.yml as the hotfix path', () => {
-    const hotfix = readFileSync(STATUS_WORKFLOW, 'utf8');
-    expect(hotfix).toContain('workflow_dispatch');
-    expect(hotfix).toContain('workers/status');
-    expect(readWorkflow()).toContain('deploy-status.yml');
+  it.each(manualWorkflows())('%s defines no wrangler deploy of its own', (file) => {
+    const src = readFileSync(resolve(WORKFLOWS_DIR, file), 'utf8');
+    expect(src).not.toContain('wrangler-action');
+    expect(src).not.toMatch(/^\s*secrets: \|/m);
+    expect(src).not.toMatch(/^\s*vars: \|/m);
+  });
+
+  it.each(manualWorkflows())('%s keeps CI, the main guard and the production approval', (file) => {
+    const src = readFileSync(resolve(WORKFLOWS_DIR, file), 'utf8');
+    expect(src).toContain('uses: ./.github/workflows/ci.yml');
+    expect(src).toContain('needs: ci');
+    expect(src).toContain(`github.ref == 'refs/heads/main'`);
+  });
+});
+
+describe('deploy-production.yml release guards', () => {
+  it('stays behind the production environment and runs only from main', () => {
+    const production = readProduction();
+    expect(production).toContain('environment: production');
+    expect(production).toContain(`if: github.ref == 'refs/heads/main'`);
+  });
+
+  it('keeps the release workflow_dispatch only with no push trigger', () => {
+    const site = readSite();
+    expect(site).toContain('workflow_dispatch:');
+    expect(site).not.toMatch(/^\s*push:/m);
+  });
+
+  it('pins only the get worker to a wrangler version', () => {
+    const production = readProduction();
+    expect(stepChunk(production, 'Deploy the get worker')).toContain(`wranglerVersion: '4.111.0'`);
+    for (const name of [
+      'Deploy the announcements worker',
+      'Deploy the status worker',
+      'Deploy the whatsapp worker',
+      'Deploy the booking worker',
+      'Deploy the sign-reminders worker',
+    ]) {
+      expect(stepChunk(production, name)).not.toContain('wranglerVersion');
+    }
+  });
+
+  it('deploys get with no setup step', () => {
+    const production = readProduction();
+    expect(production).not.toContain('setup_get');
+  });
+
+  it('guards each worker deploy on its setup outcome and keeps going on failure', () => {
+    const production = readProduction();
+    for (const flag of ['deploy_announcements', 'deploy_status', 'deploy_whatsapp', 'deploy_booking', 'deploy_sign_reminders']) {
+      const setup = stepChunk(production, `Set up the ${flag.replace(/^deploy_/, '').replace(/_/g, '-')} worker`);
+      expect(setup).toContain(`if: inputs.${flag} == true`);
+      expect(setup).toContain('continue-on-error: true');
+    }
+    for (const [flag, setup] of [
+      ['deploy_announcements', 'setup_announcements'],
+      ['deploy_status', 'setup_status'],
+      ['deploy_whatsapp', 'setup_whatsapp'],
+      ['deploy_booking', 'setup_booking'],
+      ['deploy_sign_reminders', 'setup_sign_reminders'],
+    ]) {
+      const deploy = stepChunk(production, `Deploy the ${flag.replace(/^deploy_/, '').replace(/_/g, '-')} worker`);
+      expect(deploy).toContain(`inputs.${flag} == true && steps.${setup}.outcome == 'success'`);
+      expect(deploy).toContain('continue-on-error: true');
+    }
+  });
+});
+
+describe('deploy-production.yml worker bindings', () => {
+  it('deploys whatsapp with its secrets, vars and renames', () => {
+    const deploy = stepChunk(readProduction(), 'Deploy the whatsapp worker');
+    for (const name of ['WA_APP_SECRET', 'WA_VERIFY_TOKEN', 'WA_ACCESS_TOKEN', 'OPERATOR_PHONE', 'INTERNAL_CALL_SECRET', 'META_API_KEY', 'RESEND_API_KEY', 'OPERATOR_EMAIL']) {
+      expect(deploy).toContain(name);
+    }
+    expect(deploy).toContain('${{ secrets.BOOKING_INTERNAL_CALL_SECRET }}');
+    expect(deploy).toContain('${{ vars.WA_TEXT_MODEL }}');
+    expect(deploy).toContain('${{ vars.WA_GUARD_CONFIG }}');
+  });
+
+  it('deploys booking with its secrets, vars and renames', () => {
+    const deploy = stepChunk(readProduction(), 'Deploy the booking worker');
+    for (const name of ['GOOGLE_CLIENT_ID', 'GOOGLE_REFRESH_TOKEN', 'TURNSTILE_SECRET', 'INTERNAL_CALL_SECRET', 'SIGN_BOOKING_SECRET']) {
+      expect(deploy).toContain(name);
+    }
+    expect(deploy).toContain('${{ secrets.BOOKING_INTERNAL_CALL_SECRET }}');
+    expect(deploy).toContain('${{ vars.BOOKING_CALENDAR_ID }}');
+    expect(deploy).toContain('${{ vars.BOOKING_CONFIG_JSON }}');
+  });
+
+  it('installs the site dependencies before the sign-reminders worker setup', () => {
+    const setup = stepChunk(readProduction(), 'Set up the sign-reminders worker');
+    expect(setup).toContain('[ -d node_modules ] || npm ci');
+    const deploy = stepChunk(readProduction(), 'Deploy the sign-reminders worker');
+    expect(deploy).toContain('RESEND_API_KEY');
+  });
+});
+
+describe('deploy-production.yml run summary', () => {
+  const report = () => stepChunk(readProduction(), 'Report worker deploys');
+
+  it('lists every discovered worker as deployed or unchanged', () => {
+    const chunk = report();
+    expect(chunk).toContain('if: always()');
+    expect(chunk).toContain('$GITHUB_STEP_SUMMARY');
+    const workers = loopWorkers(chunk);
+    for (const file of manualWorkflows()) {
+      expect(workers).toContain(workerDir(deployFlag(file)));
+    }
+
+    const res = runReport({
+      WANT_ANNOUNCEMENTS: 'false',
+      WANT_GET: 'false',
+      WANT_STATUS: 'false',
+      WANT_WHATSAPP: 'true',
+      SETUP_WHATSAPP: 'success',
+      DEPLOY_WHATSAPP: 'success',
+      WANT_BOOKING: 'false',
+      WANT_SIGN_REMINDERS: 'true',
+      SETUP_SIGN_REMINDERS: 'success',
+      DEPLOY_SIGN_REMINDERS: 'success',
+    });
+    expect(res.status).toBe(0);
+    expect(res.summary).toContain('- announcements: unchanged');
+    expect(res.summary).toContain('- get: unchanged');
+    expect(res.summary).toContain('- status: unchanged');
+    expect(res.summary).toContain('- whatsapp: deployed');
+    expect(res.summary).toContain('- booking: unchanged');
+    expect(res.summary).toContain('- sign-reminders: deployed');
+  });
+
+  it('fails the run naming the failed worker while reporting the rest', () => {
+    const res = runReport({
+      WANT_ANNOUNCEMENTS: 'false',
+      WANT_GET: 'true',
+      DEPLOY_GET: 'success',
+      WANT_STATUS: 'false',
+      WANT_WHATSAPP: 'true',
+      SETUP_WHATSAPP: 'failure',
+      DEPLOY_WHATSAPP: 'skipped',
+      WANT_BOOKING: 'true',
+      SETUP_BOOKING: 'success',
+      DEPLOY_BOOKING: 'failure',
+      WANT_SIGN_REMINDERS: 'false',
+    });
+    expect(res.status).toBe(1);
+    expect(res.summary).toContain('- get: deployed');
+    expect(res.summary).toContain('- whatsapp: skipped (setup failure)');
+    expect(res.summary).toContain('- booking: failed');
+    expect(res.output).toMatch(/::error::Worker deploys failed:.*whatsapp\(setup\).*booking/);
+  });
+
+  it('fails the run when get fails without a setup step', () => {
+    const res = runReport({
+      WANT_ANNOUNCEMENTS: 'false',
+      WANT_GET: 'true',
+      DEPLOY_GET: 'failure',
+      WANT_STATUS: 'false',
+      WANT_WHATSAPP: 'false',
+      WANT_BOOKING: 'false',
+      WANT_SIGN_REMINDERS: 'false',
+    });
+    expect(res.status).toBe(1);
+    expect(res.summary).toContain('- get: failed');
+    expect(res.output).toContain('::error::Worker deploys failed: get');
+  });
+
+  it('prints no secret or variable values', () => {
+    const chunk = report();
+    expect(chunk).not.toContain('secrets.');
+    expect(chunk).not.toContain('vars.');
+  });
+});
+
+describe('deploy-site.yml release shape', () => {
+  it('exposes every worker result as a version job output', () => {
+    const site = readSite();
+    for (const file of manualWorkflows()) {
+      const key = deployFlag(file).replace(/^deploy_/, '');
+      expect(site).toContain(`${key}: \${{ steps.changes.outputs.${key} }}`);
+    }
+  });
+
+  it('creates the release tag after the shared deploy finishes', () => {
+    const site = readSite();
+    expect(site).toContain('needs: [version, deploy]');
+    expect(site).toContain('Create and push tag');
+    expect(site).toContain('contents: write');
+  });
+
+  it('leaves a hotfix comment naming the shared workflow', () => {
+    expect(readSite()).toContain('deploy-production.yml');
+    for (const file of manualWorkflows()) {
+      expect(readFileSync(resolve(WORKFLOWS_DIR, file), 'utf8')).toContain('deploy-production.yml');
+    }
+    expect(existsSync(PRODUCTION_WORKFLOW)).toBe(true);
   });
 });
