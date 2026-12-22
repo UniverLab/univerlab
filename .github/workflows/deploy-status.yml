@@ -6,8 +6,9 @@ on:
 permissions:
   contents: read
 
-# Hotfix path only: releases deploy this worker from deploy-site.yml when
-# workers/status changed since the last release tag.
+# Hotfix and configuration path: run by hand to redeploy this worker without
+# a release. The single deploy definition lives in deploy-production.yml, so
+# this and the site release can never drift apart.
 jobs:
   ci:
     name: CI on main
@@ -16,31 +17,7 @@ jobs:
   deploy:
     needs: ci
     if: github.ref == 'refs/heads/main'
-    environment: production
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-          cache: npm
-          cache-dependency-path: workers/status/package-lock.json
-
-      - name: Install dependencies
-        working-directory: workers/status
-        run: npm ci
-
-      - name: Typecheck
-        working-directory: workers/status
-        run: npm run typecheck
-
-      # No wranglerVersion pin: the action reuses the wrangler from package-lock,
-      # so CI and local deploy the same version.
-      - name: Deploy with Wrangler
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          workingDirectory: workers/status
-          command: deploy
+    uses: ./.github/workflows/deploy-production.yml
+    with:
+      deploy_status: true
+    secrets: inherit

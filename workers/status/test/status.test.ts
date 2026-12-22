@@ -277,6 +277,124 @@ describe('status worker', () => {
     expect(latest.overall).toBe('outage');
   });
 
+  function siteEntry(ok: boolean): HistoryEntry['services'] {
+    return [
+      {
+        id: 'site',
+        group: 'public',
+        ok,
+        status_code: ok ? 200 : 500,
+        latency_ms: 42,
+        checked_at: NOW,
+      },
+    ];
+  }
+
+  function entryWith(services: HistoryEntry['services'], at: string): HistoryEntry {
+    return { checked_at: at, overall: 'operational', services };
+  }
+
+  function seedPage(history: HistoryEntry[]) {
+    const store = kvStore();
+    const latest = {
+      overall: 'operational',
+      updated_at: NOW,
+      services: [
+        {
+          id: 'site',
+          group: 'public',
+          ok: true,
+          status_code: 200,
+          latency_ms: 42,
+          checked_at: NOW,
+        },
+      ],
+    };
+    store.map.set('history', JSON.stringify(history));
+    store.map.set('latest', JSON.stringify(latest));
+    const env = { ...fullEnv(), STATUS_KV: store.ns };
+    return env;
+  }
+
+  async function ariaLabels(env: Env, path: string): Promise<string[]> {
+    const page = await worker.fetch(new Request(`https://status.univerlab.org${path}`), env);
+    expect(page.status).toBe(200);
+    const html = await page.text();
+    return [...html.matchAll(/aria-label="([^"]*)"/g)].map((m) => m[1]);
+  }
+
+  it('full window: label counts 288/288 taken samples with no no-data suffix', async () => {
+    const history = Array.from({ length: 288 }, (_, i) =>
+      entryWith(siteEntry(true), `2026-05-31T00:${String(i % 60).padStart(2, '0')}:00.000Z`)
+    );
+    const env = seedPage(history);
+    const labels = await ariaLabels(env, '/en');
+    expect(labels).toHaveLength(1);
+    expect(labels[0]).toContain('288/288 samples ok');
+    expect(labels[0]).not.toContain('no data');
+    const tickCount = ((await (await worker.fetch(new Request('https://status.univerlab.org/en'), env)).text()).match(/class="t-/g) ?? []).length;
+    expect(tickCount).toBe(288);
+  });
+
+  it('partial window without failures: label counts taken samples and names empty slots', async () => {
+    const history = [
+      ...Array.from({ length: 182 }, (_, i) =>
+        entryWith([], `2026-05-30T00:${String(i % 60).padStart(2, '0')}:00.000Z`)
+      ),
+      ...Array.from({ length: 106 }, (_, i) =>
+        entryWith(siteEntry(true), `2026-05-31T00:${String(i % 60).padStart(2, '0')}:00.000Z`)
+      ),
+    ];
+    const env = seedPage(history);
+    const labels = await ariaLabels(env, '/en');
+    expect(labels).toHaveLength(1);
+    expect(labels[0]).toContain('106/106 samples ok');
+    expect(labels[0]).toContain('182 with no data');
+    expect(labels[0]).not.toContain('106/288');
+    const html = await (await worker.fetch(new Request('https://status.univerlab.org/en'), env)).text();
+    const tickCount = (html.match(/class="t-/g) ?? []).length;
+    expect(tickCount).toBe(288);
+    expect(html).toContain('class="t-empty"');
+    // Spanish twin reads correctly too.
+    const esLabels = await ariaLabels(env, '/');
+    expect(esLabels[0]).toContain('106/106');
+    expect(esLabels[0]).toContain('182 sin datos');
+  });
+
+  it('partial window with failures: label counts ok over taken samples', async () => {
+    const history = [
+      ...Array.from({ length: 183 }, (_, i) =>
+        entryWith([], `2026-05-30T00:${String(i % 60).padStart(2, '0')}:00.000Z`)
+      ),
+      ...Array.from({ length: 100 }, (_, i) =>
+        entryWith(siteEntry(true), `2026-05-31T00:${String(i % 60).padStart(2, '0')}:00.000Z`)
+      ),
+      ...Array.from({ length: 5 }, (_, i) =>
+        entryWith(siteEntry(false), `2026-05-31T01:${String(i % 60).padStart(2, '0')}:00.000Z`)
+      ),
+    ];
+    const env = seedPage(history);
+    const labels = await ariaLabels(env, '/en');
+    expect(labels).toHaveLength(1);
+    expect(labels[0]).toContain('100/105 samples ok');
+    expect(labels[0]).toContain('183 with no data');
+  });
+
+  it('empty window: label says no data yet, never 0 ok', async () => {
+    const history = Array.from({ length: 10 }, (_, i) =>
+      entryWith([], `2026-05-31T00:${String(i % 60).padStart(2, '0')}:00.000Z`)
+    );
+    const env = seedPage(history);
+    const labels = await ariaLabels(env, '/en');
+    expect(labels).toHaveLength(1);
+    expect(labels[0]).toContain('no data yet');
+    expect(labels[0]).not.toContain('0 ok');
+    expect(labels[0]).not.toContain('0/0');
+    const esLabels = await ariaLabels(env, '/');
+    expect(esLabels[0]).toContain('sin datos aún');
+    expect(esLabels[0]).not.toContain('0 ok');
+  });
+
   it('rolling history truncates cleanly at 288 entries', () => {
     let history: HistoryEntry[] = healthyHistory(288);
     const extra: HistoryEntry = {

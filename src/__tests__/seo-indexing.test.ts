@@ -1105,10 +1105,10 @@ describe('checkDocsPages', () => {
  * the helper has nothing honest to read, so `dateModified` would be absent on
  * every page in production even though every assertion above still passes.
  */
-describe('deploy-site.yml checkout depth', () => {
+describe('deploy-production.yml checkout depth', () => {
   // The release deploy builds through the shared build-site action (the
   // preview deploy uses it too), so the sibling checkouts live there.
-  const workflow = read('.github/workflows/deploy-site.yml');
+  const workflow = read('.github/workflows/deploy-production.yml');
   const build = read('.github/actions/build-site/action.yml');
   const checkouts = build
     .split(/\n(?=\s+- uses: actions\/checkout)/)

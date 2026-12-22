@@ -44,11 +44,11 @@ const INDEX_JSON = [
 
 /** The step's `run:` body: its own lines with the 10-space YAML indent removed. */
 function stepBody(): string {
-  const workflow = readFileSync(resolve(ROOT, '.github/workflows/deploy-site.yml'), 'utf8');
+  const workflow = readFileSync(resolve(ROOT, '.github/workflows/deploy-production.yml'), 'utf8');
   const chunk = workflow
     .split(/^ {6}- name: /m)
     .find((s) => s.startsWith('Verify the agent-facing surface is live'));
-  if (!chunk) throw new Error('the verify step is missing from deploy-site.yml');
+  if (!chunk) throw new Error('the verify step is missing from deploy-production.yml');
   // `env:` values are indented like the body, so start after `run: |`.
   const body = chunk.slice(chunk.indexOf('run: |') + 'run: |'.length);
   return body
@@ -119,7 +119,7 @@ function runStep(emptyReads: number): { status: number; output: string } {
   }
 }
 
-describe('deploy-site.yml skill URL wait', () => {
+describe('deploy-production.yml skill URL wait', () => {
   it('waits for the index to advertise a URL instead of passing a blank one to curl', () => {
     // Two empty reads first: this is the deploy whose read landed too early.
     const { status, output } = runStep(2);

@@ -28,6 +28,9 @@ jobs:
       announcements: ${{ steps.changes.outputs.announcements }}
       get: ${{ steps.changes.outputs.get }}
       status: ${{ steps.changes.outputs.status }}
+      whatsapp: ${{ steps.changes.outputs.whatsapp }}
+      booking: ${{ steps.changes.outputs.booking }}
+      sign_reminders: ${{ steps.changes.outputs.sign_reminders }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -46,21 +49,32 @@ jobs:
             exit 1
           fi
 
-      # The workers ride with the site's release, but deploy only when their
-      # folder changed since the last release tag, so one approval covers the
-      # repo and nobody has to remember a second or third deploy.
-      # deploy-announcements.yml, deploy-worker.yml and deploy-status.yml stay for hotfixes.
+      # Every deployable worker rides with the site's release, but deploys
+      # only when its folder changed since the last release tag, so one
+      # approval covers the repo and nobody has to remember a second deploy.
+      # The per-worker manual workflows stay for hotfixes.
       - name: Detect worker changes since the last release
         id: changes
         run: |
           last=$(git describe --tags --abbrev=0 --match 'v*' HEAD 2>/dev/null || true)
-          for w in announcements get status; do
-            if [ -z "$last" ] || ! git diff --quiet "$last" HEAD -- "workers/$w"; then
-              echo "$w=true" >> $GITHUB_OUTPUT
-              echo "workers/$w changed since ${last:-the beginning}: deploying"
+          for w in announcements get status whatsapp booking sign-reminders; do
+            k="${w//-/_}"
+            if [ -z "$last" ]; then
+              echo "$k=true" >> $GITHUB_OUTPUT
+              echo "workers/$w changed since the beginning: deploying"
             else
-              echo "$w=false" >> $GITHUB_OUTPUT
-              echo "workers/$w unchanged since $last: skipping"
+              deps_out=$(node scripts/worker-deps.mjs "$w")
+              paths=("workers/$w")
+              while IFS= read -r dep; do
+                [ -n "$dep" ] && paths+=("$dep")
+              done <<< "$deps_out"
+              if ! git diff --quiet "$last" HEAD -- "${paths[@]}"; then
+                echo "$k=true" >> $GITHUB_OUTPUT
+                echo "workers/$w changed since $last: deploying"
+              else
+                echo "$k=false" >> $GITHUB_OUTPUT
+                echo "workers/$w unchanged since $last: skipping"
+              fi
             fi
           done
 
@@ -72,251 +86,17 @@ jobs:
   deploy:
     needs: [version, ci]
     if: github.ref == 'refs/heads/main'
-    # Waits for an admin's approval; the environment only accepts main.
-    environment: production
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout landing
-        uses: actions/checkout@v4
-        with:
-          path: univerlab
-          # Full history: the sitemap lastmod and the pages' dateModified read
-          # this repo's own git log, and a shallow clone would answer with the
-          # checkout time — a fake "modified today" on every release.
-          fetch-depth: 0
-
-      # The deploy fails rather than ship dates read from a shallow clone:
-      # `pageModified` omits lastmod/dateModified there, so the build would
-      # succeed and silently drop every date the release exists to publish.
-      - name: Refuse a shallow landing checkout
-        working-directory: univerlab
-        run: |
-          if [ "$(git rev-parse --is-shallow-repository)" = "true" ]; then
-            echo "::error::The landing checkout is shallow; sitemap lastmod and page dateModified need full history (fetch-depth: 0)."
-            exit 1
-          fi
-
-      - name: Build
-        uses: ./univerlab/.github/actions/build-site
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          turnstile-site-key: ${{ secrets.TURNSTILE_SITE_KEY }}
-          # Repository variable: set BOOKING_LIVE to true or false and redeploy, no commit.
-          booking-live: ${{ vars.BOOKING_LIVE || 'false' }}
-
-      # `workingDirectory` is load-bearing, not tidiness. Wrangler discovers
-      # Pages Functions in `./functions` relative to its own working directory,
-      # and this job checks the landing out into `univerlab/` so the sibling
-      # repos can sit next to it. Deploying `univerlab/dist` from the workspace
-      # root meant wrangler looked for `functions/` at the root, found nothing,
-      # and shipped the site without its middleware — silently, because a
-      # missing Function is not an error. That is how markdown negotiation was
-      # unit-tested, merged, released and still absent in production.
-      - name: Publish to Cloudflare Pages
-        id: pages
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          wranglerVersion: '4.111.0'
-          workingDirectory: univerlab
-          command: pages deploy dist --project-name=univerlab
-
-      # The contract the middleware exists to keep, checked against the live
-      # origin rather than against the source. A unit test proves the routing
-      # logic; only this proves the routing logic was deployed.
-      - name: Verify the agent-facing surface is live
-        env:
-          DEPLOYMENT_URL: ${{ steps.pages.outputs.deployment-url }}
-        run: |
-          # Checked against this deployment's own *.pages.dev URL, not
-          # univerlab.org: the zone's bot protection answers requests from
-          # datacenter IPs (GitHub runners included) with a 403 challenge
-          # (server-timing: chlray), which looked like a missing middleware
-          # for two releases. The deployment URL serves exactly what was
-          # just uploaded, Functions included.
-          BASE="${DEPLOYMENT_URL%/}"
-          [ -n "$BASE" ] || { echo "::error::wrangler returned no deployment URL"; exit 1; }
-          # `wrangler pages deploy` returns before Pages promotes the new
-          # deployment onto the production domain, so every assertion here has
-          # to be able to wait. Without that, a green check means "the previous
-          # deploy was fine" and a red one may mean nothing at all — the first
-          # version of this step asserted the two Content-Types once and failed
-          # on a deploy whose result was correct seconds later.
-          expect_content_type() {
-            url=$1
-            expected=$2
-            header=${3:-}
-            for attempt in $(seq 1 15); do
-              if [ -n "$header" ]; then
-                ct=$(curl -sS -o /dev/null -w '%{content_type}' -H "$header" "$url" || true)
-              else
-                ct=$(curl -sS -o /dev/null -w '%{content_type}' "$url" || true)
-              fi
-              if [ "$ct" = "$expected" ]; then
-                echo "ok: $url -> $ct"
-                return 0
-              fi
-              echo "attempt $attempt: $url served '$ct', waiting for the deployment to go live"
-              sleep 20
-            done
-            echo "::error::$url served Content-Type '$ct'; expected exactly '$expected'"
-            # What the runner actually got: the POP (cf-ray), cache status and
-            # Vary tell an edge or routing problem from a missing middleware.
-            if [ -n "$header" ]; then
-              curl -sS -D - -o /dev/null -H "$header" "$url" || true
-            else
-              curl -sS -D - -o /dev/null "$url" || true
-            fi
-            return 1
-          }
-
-          # The index advertises the skill URL. Read it only from the live
-          # deployment and wait for it like every assertion in this step:
-          # wrangler returns before Pages promotes the deployment, so an early
-          # read can be an empty body. A blank URL must never reach curl.
-          skill=""
-          wait_for_skill_url() {
-            for attempt in $(seq 1 15); do
-              body=$(curl -sS "$index" || true)
-              url=$(printf '%s\n' "$body" | sed -n 's/.*"url": *"\([^"]*\)".*/\1/p' | head -1)
-              url=${url//https:\/\/univerlab.org/$BASE}
-              if [ -n "$url" ]; then
-                skill=$url
-                return 0
-              fi
-              echo "attempt $attempt: $index advertised no skill URL yet, waiting for the deployment to go live"
-              sleep 20
-            done
-            echo "::error::$index advertised no skill URL after 15 attempts"
-            return 1
-          }
-
-          # Content negotiation: the middleware has to be bundled and running.
-          # A missing Functions bundle is not a deploy error, which is how this
-          # shipped broken and stayed green for a week.
-          expect_content_type "$BASE/" \
-            'text/markdown; charset=utf-8' 'Accept: text/markdown'
-
-          # Exact match, never a prefix: Pages applies every matching _headers
-          # rule and joins their values, so an overlapping rule produces
-          # 'application/json; charset=utf-8, text/markdown; charset=utf-8' —
-          # right prefix, unparseable value.
-          index="$BASE/.well-known/agent-skills/index.json"
-          expect_content_type "$index" 'application/json; charset=utf-8'
-
-          # And a skill taken from the index itself, so the assertion follows
-          # whatever the index actually advertises.
-          # The index advertises univerlab.org URLs; fetch the same path here.
-          wait_for_skill_url || exit 1
-          expect_content_type "$skill" 'text/markdown; charset=utf-8'
-
-      # IndexNow notifies Bing (and through it Copilot) plus the other
-      # participating engines about changed pages on each release deploy.
-      # Runs after the verify step so a failed verify blocks notification.
-      # Warn-only by design: any non-200/202 status or network error is
-      # reported as a workflow warning and never fails the deploy.
-      - name: Notify IndexNow
-        if: github.event_name != 'workflow_dispatch' || inputs.indexnow == true
-        working-directory: univerlab
-        env:
-          # IndexNow keys are public by design (served at the keyLocation URL).
-          INDEXNOW_KEY: 3af77270f75a7a2e2f2c55b12e13bba7
-        run: |
-          set -euo pipefail
-          HOST="univerlab.org"
-          KEY="${INDEXNOW_KEY}"
-          KEY_LOCATION="https://${HOST}/${KEY}.txt"
-
-          test -f "dist/${KEY}.txt" || { echo "::warning::IndexNow key file dist/${KEY}.txt missing — skipping"; exit 0; }
-
-          # All sitemap page URLs from the BUILD OUTPUT (never the live site).
-          # sitemap-*.xml also matches sitemap-index.xml whose <loc> points at
-          # the child sitemap file itself, so drop any loc ending in .xml.
-          # `|| true` is load-bearing: with no match grep exits nonzero, and
-          # `set -e`/pipefail would abort this warn-only step after a
-          # successful deploy. An empty URLS lands in the COUNT guard below.
-          URLS=$(grep -ho '<loc>[^<]*</loc>' dist/sitemap-*.xml \
-            | sed -e 's/<[^>]*>//g' \
-            | grep "^https://${HOST}/" \
-            | grep -v '\.xml$' \
-            | sort -u || true)
-          COUNT=$(printf '%s\n' "$URLS" | grep -c . || true)
-          [ "$COUNT" -gt 0 ] || { echo "::warning::IndexNow: no sitemap URLs found — skipping"; exit 0; }
-
-          # `|| true` + empty guard: a failed builder must not abort the
-          # warn-only step with an unset PAYLOAD (set -e / set -u).
-          PAYLOAD=$(printf '%s\n' "$URLS" | HOST="$HOST" KEY="$KEY" KEY_LOCATION="$KEY_LOCATION" node -e '
-            let data = "";
-            process.stdin.on("data", (c) => { data += c; }).on("end", () => {
-              const urlList = data.split("\n").map((s) => s.trim()).filter(Boolean);
-              process.stdout.write(JSON.stringify({
-                host: process.env.HOST,
-                key: process.env.KEY,
-                keyLocation: process.env.KEY_LOCATION,
-                urlList,
-              }));
-            });
-          ' || true)
-          [ -n "$PAYLOAD" ] || { echo "::warning::IndexNow: payload build failed — skipping"; exit 0; }
-
-          if [ "${INDEXNOW_DRY_RUN:-0}" = "1" ]; then printf '%s\n' "$PAYLOAD"; exit 0; fi
-
-          BODY=$(mktemp)
-          # `|| true` is load-bearing: curl's nonzero exit on network error must
-          # not fail the deploy under `set -e`; every path below exits 0.
-          STATUS=$(curl -sS -o "$BODY" -w '%{http_code}' -X POST 'https://api.indexnow.org/indexnow' \
-            -H 'Content-Type: application/json; charset=utf-8' --data "$PAYLOAD" || true)
-          echo "IndexNow submission: HTTP ${STATUS:-000}, ${COUNT} URLs"
-          if [ "$STATUS" = "200" ] || [ "$STATUS" = "202" ]; then exit 0; fi
-          echo "::warning::IndexNow returned HTTP ${STATUS:-000}: $(cat "$BODY")"
-          exit 0
-
-      - name: Set up the announcements worker
-        if: needs.version.outputs.announcements == 'true'
-        working-directory: univerlab/workers/announcements
-        run: |
-          npm ci
-          npm run typecheck
-
-      # No wranglerVersion pin: the action reuses the wrangler from the
-      # worker's package-lock, so CI and local deploy the same version.
-      - name: Deploy the announcements worker
-        if: needs.version.outputs.announcements == 'true'
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          workingDirectory: univerlab/workers/announcements
-          command: deploy
-
-      - name: Deploy the get worker
-        if: needs.version.outputs.get == 'true'
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          workingDirectory: univerlab/workers/get
-          wranglerVersion: '4.111.0'
-          command: deploy
-
-      - name: Set up the status worker
-        if: needs.version.outputs.status == 'true'
-        working-directory: univerlab/workers/status
-        run: |
-          npm ci
-          npm run typecheck
-
-      # No wranglerVersion pin: the action reuses the wrangler from the
-      # worker's package-lock, so CI and local deploy the same version.
-      - name: Deploy the status worker
-        if: needs.version.outputs.status == 'true'
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          workingDirectory: univerlab/workers/status
-          command: deploy
+    uses: ./.github/workflows/deploy-production.yml
+    with:
+      deploy_site: true
+      indexnow: ${{ inputs.indexnow }}
+      deploy_announcements: ${{ needs.version.outputs.announcements == 'true' }}
+      deploy_get: ${{ needs.version.outputs.get == 'true' }}
+      deploy_status: ${{ needs.version.outputs.status == 'true' }}
+      deploy_whatsapp: ${{ needs.version.outputs.whatsapp == 'true' }}
+      deploy_booking: ${{ needs.version.outputs.booking == 'true' }}
+      deploy_sign_reminders: ${{ needs.version.outputs.sign_reminders == 'true' }}
+    secrets: inherit
 
   tag:
     name: Create Release Tag

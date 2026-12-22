@@ -21,6 +21,8 @@ const COPY: Record<
     history: string;
     updated: string;
     never: string;
+    strip: (id: string, ok: number, taken: number, empty: number) => string;
+    stripEmpty: (id: string) => string;
   }
 > = {
   es: {
@@ -38,6 +40,9 @@ const COPY: Record<
     history: 'Historial de versiones en univerlab.org/status',
     updated: 'actualizado',
     never: 'sin datos aún',
+    strip: (id, ok, taken, empty) =>
+      `${id}: ${ok}/${taken} muestras correctas en las últimas 24h${empty > 0 ? `, ${empty} sin datos` : ''}`,
+    stripEmpty: (id) => `${id}: sin datos aún en las últimas 24h`,
   },
   en: {
     site: 'univerlab.org',
@@ -54,6 +59,9 @@ const COPY: Record<
     history: 'Release history at univerlab.org/status',
     updated: 'updated',
     never: 'no data yet',
+    strip: (id, ok, taken, empty) =>
+      `${id}: ${ok}/${taken} samples ok in the last 24h${empty > 0 ? `, ${empty} with no data` : ''}`,
+    stripEmpty: (id) => `${id}: no data yet in the last 24h`,
   },
 };
 
@@ -104,7 +112,11 @@ function cardHtml(result: ProbeResult, history: HistoryEntry[], lang: StatusLang
   const latency = result.ok ? `${result.latency_ms} ms` : '—';
   const cells = bucketize(history, result.id);
   const up = cells.filter((b) => b === 'up').length;
-  const stripLabel = `${result.id}: ${up}/288 samples ok in the last 24h`;
+  const down = cells.filter((b) => b === 'down').length;
+  const empty = cells.filter((b) => b === 'empty').length;
+  const taken = up + down;
+  const stripLabel =
+    taken > 0 ? COPY[lang].strip(result.id, up, taken, empty) : COPY[lang].stripEmpty(result.id);
   return (
     `<div class="service">` +
     `<div class="card">` +
