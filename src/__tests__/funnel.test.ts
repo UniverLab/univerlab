@@ -105,6 +105,58 @@ describe('recordLanding', () => {
     expect(points[0].blobs[2]).toBe('/mcplay');
   });
 
+  it('records a human arrival on /novena/ with the campaign UTM', () => {
+    const { env, points } = funnel();
+    recordLanding(
+      get('https://univerlab.org/novena/?utm_source=whatsapp&utm_medium=chat&utm_campaign=novena-guia'),
+      env,
+    );
+    expect(points).toHaveLength(1);
+    expect(points[0].blobs).toEqual([
+      'landing',
+      '',
+      '/novena',
+      'whatsapp',
+      'chat',
+      'novena-guia',
+      '',
+      '',
+      '',
+    ]);
+  });
+
+  it.each([
+    'WhatsApp/2.24.12.78 A',
+    'facebookexternalhit/1.1',
+    'Twitterbot/1.0',
+    'Slackbot-LinkExpanding 1.0',
+    'TelegramBot (like TwitterBot)',
+    'Discordbot/2.0',
+    'LinkedInBot/1.0',
+    'Googlebot/2.1',
+    'bingbot/2.0',
+  ])('skips a link-preview fetch from %s, even with valid UTM', (ua) => {
+    const { env, points } = funnel();
+    const req = new Request(
+      'https://univerlab.org/novena/?utm_source=whatsapp&utm_medium=chat&utm_campaign=novena-guia',
+      { headers: { 'User-Agent': ua } },
+    );
+    recordLanding(req, env);
+    expect(points).toHaveLength(0);
+  });
+
+  it('still records a browser with a crawler name nowhere in its agent', () => {
+    const { env, points } = funnel();
+    const req = new Request('https://univerlab.org/novena/?utm_source=whatsapp&utm_campaign=novena-guia', {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36',
+      },
+    });
+    recordLanding(req, env);
+    expect(points).toHaveLength(1);
+    expect(points[0].blobs[5]).toBe('novena-guia');
+  });
+
   it('never throws and never writes without the binding', () => {
     expect(() =>
       recordLanding(get('https://univerlab.org/?utm_source=x'), {}),
@@ -223,6 +275,25 @@ describe('POST /api/event', () => {
         .status,
     ).toBe(400);
     expect(points).toHaveLength(0);
+  });
+
+  it('204s and writes one aggregate point on a guide_open with the campaign UTM', async () => {
+    const { env, points } = funnel();
+    const req = post({
+      event: 'guide_open',
+      path: '/novena/',
+      utm_source: 'whatsapp',
+      utm_medium: 'chat',
+      utm_campaign: 'novena-guia',
+    });
+    const res = await onRequestPost({ request: req, env });
+    expect(res.status).toBe(204);
+    expect(points).toHaveLength(1);
+    expect(points[0]).toEqual({
+      indexes: ['guide_open'],
+      blobs: ['guide_open', '', '/novena', 'whatsapp', 'chat', 'novena-guia', '', '', ''],
+      doubles: [1],
+    });
   });
 
   it('204s with no write when the FUNNEL binding is absent', async () => {

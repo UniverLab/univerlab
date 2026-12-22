@@ -38,6 +38,13 @@ const SITEMAP_EXCLUDED = new Set([
   '/sign/owner/',
   '/es/sign/owner',
   '/es/sign/owner/',
+  // The Novena gift page is `noindex` (the guide is the gift of whoever
+  // writes to WhatsApp): a noindex URL in the sitemap is an "Excluded by
+  // noindex" error, so the two move together, like the newspaper.
+  '/novena',
+  '/novena/',
+  '/es/novena',
+  '/es/novena/',
 ]);
 
 export default defineConfig({

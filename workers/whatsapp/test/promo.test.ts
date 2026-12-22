@@ -38,7 +38,9 @@ import {
 } from '../src/promo';
 import { WA_PROMO_EVENTS, recordWa } from '../src/funnel';
 
-const GUIDE_LINK = 'https://library.univerlab.org/guias/fabrica-de-software.pdf';
+const GUIDE_LINK =
+  'https://univerlab.org/novena/?utm_source=whatsapp&utm_medium=chat&utm_campaign=novena-guia';
+const GUIDE_PDF_LINK = 'https://library.univerlab.org/guias/fabrica-de-software.pdf';
 
 /** A slots promotion that lives only in tests, never in the catalogue. */
 function testSlotsDef(): PromoDef {
@@ -173,6 +175,24 @@ describe('NOVENA24 gift', () => {
     expect(promoMainText(def, 'es')).toContain('Novena');
     expect(promoMainText(def, 'en')).toContain(GUIDE_LINK);
     expect(promoMainText(def, 'en')).toMatch(/guide is in Spanish/i);
+  });
+
+  it('routes the gift through the /novena/ page with the Novena UTM, never the direct PDF', () => {
+    const url = new URL(GUIDE_LINK);
+    expect(url.origin + url.pathname).toBe('https://univerlab.org/novena/');
+    expect(url.searchParams.get('utm_source')).toBe('whatsapp');
+    expect(url.searchParams.get('utm_medium')).toBe('chat');
+    expect(url.searchParams.get('utm_campaign')).toBe('novena-guia');
+    for (const lang of ['es', 'en'] as const) {
+      const texts = def.texts[lang];
+      const all = [
+        typeof texts.main === 'function' ? texts.main(1) : texts.main,
+        texts.already,
+        texts.full,
+      ].join('\n');
+      expect(all).toContain(GUIDE_LINK);
+      expect(all).not.toContain(GUIDE_PDF_LINK);
+    }
   });
 
   it('never mentions audits, slots or winners in any text', () => {

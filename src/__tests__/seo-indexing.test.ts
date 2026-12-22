@@ -323,9 +323,11 @@ describe('astro.config.mjs', () => {
     expect(config).not.toContain('rehypePlugins');
   });
 
-  it('filters the newspaper out of the sitemap', () => {
+  // The Novena gift rides in the newspaper assertions: unlinked and noindex
+  // like the newspaper, it would be the same "Excluded by noindex" error.
+  it('filters the newspaper and the Novena gift out of the sitemap', () => {
     expect(config).toContain('SITEMAP_EXCLUDED');
-    for (const p of ['/newspaper', '/es/newspaper']) expect(config).toContain(`'${p}'`);
+    for (const p of ['/newspaper', '/es/newspaper', '/novena', '/novena/', '/es/novena', '/es/novena/']) expect(config).toContain(`'${p}'`);
   });
 
   it('filters the Logbook out of the sitemap like the newspaper', () => {
@@ -337,7 +339,7 @@ describe('astro.config.mjs', () => {
 });
 
 describe('noindex placement', () => {
-  it.each(['src/pages/newspaper.astro', 'src/pages/es/newspaper.astro'])('%s sets noindex', (p) => {
+  it.each(['src/pages/newspaper.astro', 'src/pages/es/newspaper.astro', 'src/pages/novena.astro', 'src/pages/es/novena.astro'])('%s sets noindex', (p) => {
     expect(read(p)).toMatch(/<BaseLayout[^>]*\bnoindex\b/);
   });
 

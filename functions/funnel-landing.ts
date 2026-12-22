@@ -112,6 +112,17 @@ const SCANNER_SLUGS = new Set([
 export const TOOL_RE = /^[a-z0-9-]{1,64}$/;
 
 /**
+ * Link-preview and search crawlers whose fetches must not count as
+ * campaign landings: WhatsApp and the other chat apps unfurl every shared
+ * link server-side before any human opens it. Case-insensitive substring
+ * match on the User-Agent; a missing header never matches. Openings stay
+ * safe without a guard: `guide_open` only fires from a click handler, and
+ * crawlers never click.
+ */
+const CRAWLER_UA_RE =
+  /whatsapp|facebookexternalhit|twitterbot|slackbot|telegrambot|discordbot|linkedinbot|googlebot|bingbot/i;
+
+/**
  * Lowercase, strip a trailing slash (except the root), cap the length —
  * a referrer-host-style aggregate key, never a raw URL.
  */
@@ -190,6 +201,14 @@ export function recordLanding(request: Request, env: unknown): void {
     if (SCANNER_SLUGS.has(landingSlug(pathname))) return;
     const utm = parseUtmParams(url.searchParams);
     if (Object.keys(utm).length === 0) return;
+    // Link previews fetch the shared URL before any human opens it: a
+    // crawler User-Agent never counts as a landing. The check lives here
+    // so it covers every UTM page at once.
+    try {
+      if (CRAWLER_UA_RE.test(request.headers.get('user-agent') ?? '')) return;
+    } catch {
+      // A header read that throws counts like a missing header: no match.
+    }
     writePoint(
       (env as FunnelEnv | null | undefined)?.FUNNEL,
       request,

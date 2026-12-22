@@ -40,7 +40,17 @@ export interface PromoDef {
   texts: Record<Lang, PromoTexts>;
 }
 
-const GUIDE_LINK = 'https://library.univerlab.org/guias/fabrica-de-software.pdf';
+/**
+ * The direct PDF on library.univerlab.org. Clients never receive this
+ * address: the gift texts link the `/novena/` site page, which counts the
+ * arrival and the opening in `univerlab_funnel`. The page itself carries
+ * this address as its single anchor.
+ */
+export const GUIDE_PDF_LINK = 'https://library.univerlab.org/guias/fabrica-de-software.pdf';
+
+/** The gift: the Novena site page with its UTM tags, counted on arrival. */
+const GUIDE_LINK =
+  'https://univerlab.org/novena/?utm_source=whatsapp&utm_medium=chat&utm_campaign=novena-guia';
 
 /** Window edges in UTC: 24 Dec 2026 00:00 through 31 Jan 2027 23:59 Bogota. */
 export const PROMO_OPEN_MS = Date.UTC(2026, 11, 24, 5, 0, 0);

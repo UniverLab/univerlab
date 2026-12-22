@@ -24,6 +24,7 @@ export const FUNNEL_EVENTS = [
   'booking_click',
   'whatsapp_click',
   'page_view',
+  'guide_open',
 ] as const;
 
 export type FunnelEvent = (typeof FUNNEL_EVENTS)[number];

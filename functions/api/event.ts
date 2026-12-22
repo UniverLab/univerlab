@@ -3,7 +3,8 @@
  *
  * Records one Analytics Engine data point (`FUNNEL`, dataset
  * `univerlab_funnel`) per funnel action: `copy_install` (with the tool
- * id), `workbench_visit`, `booking_click` and `whatsapp_click`, carrying
+ * id), `workbench_visit`, `booking_click`, `whatsapp_click` and
+ * `guide_open`, carrying
  * the tab's active UTM fields when present. Same aggregate shape as the
  * edge landings in `../funnel-landing.ts`: no IP, no user-agent, no
  * cookies, no identifiers.
@@ -30,6 +31,7 @@ const ALLOWED_EVENTS = new Set([
   'booking_click',
   'whatsapp_click',
   'page_view',
+  'guide_open',
 ]);
 
 /** Bodies stay tiny: event name, tool, path and four short UTM fields. */

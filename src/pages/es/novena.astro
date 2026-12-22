@@ -1,0 +1,64 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { useTranslations } from '../../i18n';
+
+// El regalo de la Novena: sin enlaces desde la navegación y `noindex` — es
+// el regalo de quien escribe por WhatsApp, alcanzado desde el enlace con
+// UTM que envía el agente. El borde cuenta la llegada (`landing` con el UTM
+// de la campaña); el ancla de abajo cuenta la apertura (`guide_open`) desde
+// un click que nunca bloquea la navegación, así el PDF abre aunque el
+// conteo falle o JavaScript esté apagado.
+const t = useTranslations('es');
+const n = t.novena;
+// El PDF directo en library.univerlab.org (ver GUIDE_PDF_LINK en
+// workers/whatsapp/src/promo.ts): enlazado, nunca contado en el servidor.
+const GUIDE_PDF_LINK = 'https://library.univerlab.org/guias/fabrica-de-software.pdf';
+---
+<BaseLayout title={n.title} description={n.blurb} noindex>
+  <section class="wrap opening">
+    <div class="page-open">
+      <div class="page-open-text">
+        <span class="label">UniverLab · Novena</span>
+        <h1>{n.heading}</h1>
+        <p class="intro">{n.blurb}</p>
+        <p>
+          <a id="guide-open" class="novena-open" href={GUIDE_PDF_LINK} target="_blank" rel="noopener">
+            {n.open}
+          </a>
+        </p>
+        <p><small>{n.note}</small></p>
+      </div>
+    </div>
+  </section>
+  <script>
+    import { reportEvent } from '../../lib/campaign';
+    (function () {
+      // Un `guide_open` agregado por toque, con el UTM de la campaña.
+      // Sin preventDefault: el PDF abre aunque el conteo falle.
+      try {
+        var a = document.getElementById('guide-open');
+        if (a) {
+          a.addEventListener('click', function () {
+            try { reportEvent('guide_open'); } catch {}
+          });
+        }
+      } catch {}
+    })();
+  </script>
+</BaseLayout>
+
+<style>
+  .novena-open {
+    display: inline-block;
+    margin-top: 0.6rem;
+    padding: 0.7rem 1.4rem;
+    border: 1px solid var(--ink);
+    border-radius: 999px;
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .novena-open:hover {
+    background: var(--ink);
+    color: var(--bg);
+  }
+</style>
