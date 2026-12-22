@@ -19,6 +19,7 @@ import {
   pastLetter,
   pastLetterParts,
   dailyFact,
+  fitText,
   letterMode,
   boxLabel,
   type MailLetter,
@@ -383,9 +384,27 @@ function startMailbox(): void {
     const up = -(letterTop + sheet.offsetHeight * 0.62);
     const front = Math.round(stageH * 0.4) - letterTop;
     const nb = $('.next');
-    // The sheet keeps its proportions and the body scrolls inside it, so the
-    // full text is always typed — nothing is cut to fit the screen.
+    // The sheet keeps its proportions. A lab letter scrolls inside it; a letter
+    // from the past is cut to the room its headline leaves, and the links under
+    // it lead to the rest.
     const text = bodyOf(letter);
+    function sheetText(): string {
+      if (letter!.kind === 'lab') return text;
+      const shown = typed.textContent;
+      // The "next letter" button joins the sheet at the end: count its room now.
+      const { hidden } = nb;
+      nb.hidden = !queue.length;
+      const fitted = fitText(text, (candidate) => {
+        typed.textContent = candidate;
+        return body.scrollHeight <= body.clientHeight;
+      });
+      typed.textContent = shown;
+      nb.hidden = hidden;
+      return fitted;
+    }
+    // The hand is fetched when a letter opens, and it sets other line breaks
+    // than its fallback. A font that does not arrive never holds the letter.
+    const handReady = Promise.race([document.fonts?.ready, wait(1500)]);
 
     // Remembered per day: a reload does not raise the flag again. The mode
     // is decided with the ids as they were *before* this open marked it.
@@ -420,10 +439,13 @@ function startMailbox(): void {
       holder.classList.add('free');
       sheet.style.transform = `translateY(${front}px) rotate(-1.2deg)`;
       lshadow.style.opacity = '1';
-      typed.textContent = text;
       me.querySelector('.caret')?.remove();
+      typed.textContent = sheetText();
       links.classList.add('on');
       offerNext();
+      void handReady.then(() => {
+        if (pop === me) typed.textContent = sheetText();
+      });
       x.classList.add('on');
       x.focus({ preventScroll: true });
       return;
@@ -561,11 +583,14 @@ function startMailbox(): void {
        *    comma or a full stop. The body scrolls inside the sheet, so the
        *    page follows the caret and the line being typed stays in view. */
       x.classList.add('on');
-      for (let i = 1; i <= text.length; i++) {
+      await handReady;
+      if (pop !== me) return;
+      const line = sheetText();
+      for (let i = 1; i <= line.length; i++) {
         if (pop !== me) return;
-        typed.textContent = text.slice(0, i);
+        typed.textContent = line.slice(0, i);
         body.scrollTop = body.scrollHeight;
-        await wait(text[i - 1] === ',' || text[i - 1] === '.' ? 40 : 7);
+        await wait(line[i - 1] === ',' || line[i - 1] === '.' ? 40 : 7);
       }
       me.querySelector('.caret')?.remove();
       links.classList.add('on');

@@ -8,6 +8,7 @@ import {
   isSeen,
   markSeen,
   firstParagraph,
+  fitText,
   labLetters,
   pastLetter,
   pastLetterParts,
@@ -539,7 +540,7 @@ describe('the sheet keeps a letter page', () => {
     // dateline and the typed line would scroll out of view.
     expect(MAIL_SRC).toMatch(/querySelector\('\.letter \.body'\) \?\? .*querySelector\('\.letter p'\)/);
     expect(MAIL_SRC).toMatch(
-      /typed\.textContent = text\.slice\(0, i\);\s*body\.scrollTop = body\.scrollHeight;/,
+      /typed\.textContent = line\.slice\(0, i\);\s*body\.scrollTop = body\.scrollHeight;/,
     );
   });
 
@@ -634,5 +635,28 @@ describe('the letter\u2019s open state belongs to the mailbox', () => {
     expect(MAIL_SRC).toMatch(/box\.setAttribute\('aria-expanded', 'false'\)/);
     // The outside-pointer close keeps its guard for the dialog and the box.
     expect(MAIL_SRC).toMatch(/!pop\.contains\(t\) && !box\.contains\(t\)/);
+  });
+});
+
+describe('a letter from the past is cut to its sheet', () => {
+  const text = 'Asteroid 323 Brucia is a stony asteroid, the first found by photography.';
+  const upTo = (n: number) => (candidate: string) => candidate.length <= n;
+
+  it('keeps a text that fits whole', () => {
+    expect(fitText(text, () => true)).toBe(text);
+  });
+
+  it('cuts between words and closes with an ellipsis', () => {
+    expect(fitText(text, upTo(28))).toBe('Asteroid 323 Brucia is a…');
+    expect(fitText(text, upTo(41))).toBe('Asteroid 323 Brucia is a stony asteroid…');
+  });
+
+  it('shows nothing when not even one word fits', () => {
+    expect(fitText(text, () => false)).toBe('');
+    expect(fitText('', () => true)).toBe('');
+  });
+
+  it('never scrolls', () => {
+    expect(rule('.mail-pop .letter.past p')).toMatch(/overflow:\s*hidden/);
   });
 });

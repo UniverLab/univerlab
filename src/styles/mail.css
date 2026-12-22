@@ -336,6 +336,8 @@
   font-family: var(--mail-hand);
   font-size: var(--mail-past-body);
   line-height: 1.7;
+  /* Its text is cut to the room left (see `fitText`), so it never scrolls. */
+  overflow: hidden;
 }
 .mail-pop .letter .caret {
   display: inline-block;

@@ -138,8 +138,8 @@ export const en = {
   },
   home: {
     hero: {
-      title: 'Open source for the AI era — built solo for real problems',
-      subtitle: 'I build on what was built. Open local-first tools in Rust and Python.',
+      title: 'Open source for the AI era — built for real problems',
+      subtitle: 'I build on what was built. Every technology was once frontier knowledge.',
       lede:
         'UniverLab is my solo one-person lab. AI engineer building and dogfooding open local-first tools in Rust and Python — code and <a href="/manifesto/">notes</a>.',
       pitch: 'Science · CLI · LaTeX · Agents · Git',

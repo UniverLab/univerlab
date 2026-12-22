@@ -135,8 +135,8 @@ export const es: Dict = {
   },
   home: {
     hero: {
-      title: 'Código abierto para la era de IA — hecho solo para problemas reales',
-      subtitle: 'Construyo sobre lo construido. Herramientas local-first en Rust y Python.',
+      title: 'Código abierto para la era de IA — construido para problemas reales',
+      subtitle: 'Construyo sobre lo construido. Toda tecnología fue alguna vez conocimiento de frontera.',
       lede:
         'UniverLab es mi taller unipersonal de oficio. Ingeniero de IA; construyo y uso a diario herramientas abiertas local-first en Rust y Python — código y <a href="/es/manifesto/">notas</a>.',
       pitch: 'Ciencia · CLI · LaTeX · Agentes · Git',
