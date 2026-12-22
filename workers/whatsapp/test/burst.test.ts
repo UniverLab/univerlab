@@ -117,6 +117,7 @@ import { readProof } from '../src/proof';
 import { calendarCall } from '../src/reservations';
 import { classify } from '../src/reasons';
 import { Conversation } from '../src/conversation';
+import { NEWS_ASK } from '../src/news';
 import { OPENING } from '../src/opening';
 
 const env = {
@@ -286,7 +287,7 @@ test('a burst of four messages produces one model call and one reply', async () 
 
   expect(answer).toHaveBeenCalledTimes(1);
   expect(runModel).toHaveBeenCalledTimes(1);
-  expect(clientTexts()).toEqual([OPENING.es, 'todo junto']);
+  expect(clientTexts()).toEqual([OPENING.es, 'todo junto', NEWS_ASK.es]);
   expect(storage.setAlarm).toHaveBeenCalledWith(retentionDeadline((AT + 3) * 1000));
   // The history keeps each message separately, in order, as one client turn.
   const history = (answer as jest.Mock).mock.calls[0][1] as Array<{ role: string; text: string }>;
@@ -308,7 +309,7 @@ test('a single message is answered after the quiet window, not before', async ()
   nowMs += 6000;
   await c.alarm();
   expect(answer).toHaveBeenCalledTimes(1);
-  expect(clientTexts()).toEqual([OPENING.es, 'hola']);
+  expect(clientTexts()).toEqual([OPENING.es, 'hola', NEWS_ASK.es]);
 });
 
 test('a client who keeps typing is answered at the 25-second cap', async () => {
@@ -327,7 +328,7 @@ test('a client who keeps typing is answered at the 25-second cap', async () => {
   }
 
   expect(answer).toHaveBeenCalledTimes(1);
-  expect(clientTexts()).toEqual([OPENING.es, 'ya voy']);
+  expect(clientTexts()).toEqual([OPENING.es, 'ya voy', NEWS_ASK.es]);
   const history = (answer as jest.Mock).mock.calls[0][1] as Array<{ role: string; text: string }>;
   expect(history.filter((t) => t.role === 'user').map((t) => t.text)).toEqual(texts);
 });
@@ -412,7 +413,7 @@ test('a transcribed voice note joins the burst as one answer with no handoff', a
     'hola, una pregunta',
     'qué precio tiene',
   ]);
-  expect(clientTexts()).toEqual([OPENING.es, 'cuesta tanto']);
+  expect(clientTexts()).toEqual([OPENING.es, 'cuesta tanto', NEWS_ASK.es]);
   expect(sendText).not.toHaveBeenCalledWith(env, OPERATOR, expect.anything());
 });
 

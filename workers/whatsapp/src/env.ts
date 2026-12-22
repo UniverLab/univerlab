@@ -16,6 +16,8 @@ export interface Env {
   SIGN_NOTIFY_SECRET?: string;
   /** Shared secret for the site's GET /internal/usage-status (use totals). */
   WA_USAGE_SECRET?: string;
+  /** Shared secret for the site's contacts API (contact list and trails). */
+  WA_CONTACTS_SECRET?: string;
   WA_APP_SECRET: string;
   WA_VERIFY_TOKEN: string;
   WA_ACCESS_TOKEN: string;

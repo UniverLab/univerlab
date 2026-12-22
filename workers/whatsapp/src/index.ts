@@ -1,5 +1,6 @@
 import { parseInbound, parseStatuses, verifySignature } from './meta';
 import { handleUsageStatus, recordDay, trackUsage } from './usage';
+import { handleContactTrail, handleContactsList } from './contacts';
 import type { Env } from './env';
 
 export { Conversation } from './conversation';
@@ -140,6 +141,16 @@ export default {
     // WA_USAGE_SECRET bearer. The site proxies it after its own owner gate.
     if (req.method === 'GET' && url.pathname === '/internal/usage-status') {
       return handleUsageStatus(req, env);
+    }
+    // Owner-only contact list and trail reads behind the shared
+    // WA_CONTACTS_SECRET bearer. The site proxies it after its own owner
+    // gate; without valid credentials the worker answers 401 and nothing
+    // about the contacts.
+    if (req.method === 'GET' && url.pathname === '/internal/contacts') {
+      return handleContactsList(req, env);
+    }
+    if (req.method === 'POST' && url.pathname === '/internal/contacts/trail') {
+      return handleContactTrail(req, env);
     }
     // The site's signing flow reports here when a document is signed: one
     // line through the operator gate, so quiet hours and away still hold it.

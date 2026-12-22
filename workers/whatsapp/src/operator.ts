@@ -32,6 +32,18 @@ import {
 import { recapPrompt, recapData, parseRecap, HANDOFF_TTL_MS, isStaleHandoff } from './recap';
 import { calendarCall } from './reservations';
 import { contactKey } from './limits';
+import {
+  ensureContactsSchema,
+  eraseContact,
+  getContactTrail,
+  listContacts,
+  nextContactPurgeAt,
+  purgeExpiredContacts,
+  recordContactEvent,
+  setNewsState,
+  upsertContact,
+  type NewsStatus,
+} from './contacts';
 import { minutesFor } from './booking';
 import type { Lang } from './lang';
 import {
@@ -181,6 +193,7 @@ export class Operator extends DurableObject<Env> {
         value TEXT NOT NULL
       )
     `);
+    ensureContactsSchema(this.ctx.storage.sql);
   }
 
   private guardGet(key: string): string | null {
@@ -573,6 +586,92 @@ export class Operator extends DurableObject<Env> {
       }
       return Response.json({ ok: true });
     }
+    // The contact list: one row per person who wrote, with a dated trail.
+    // Written by the per-chat Conversation objects, read by the site's
+    // authenticated contacts API. Phone numbers stay in bodies, never logs.
+    if (action === 'contactUpsert') {
+      const b = body as Record<string, unknown>;
+      if (typeof b['phone'] !== 'string' || !b['phone']) {
+        return Response.json({ ok: false }, { status: 400 });
+      }
+      upsertContact(this.ctx.storage.sql, {
+        phone: b['phone'],
+        name: b['name'],
+        lang: b['lang'],
+        origin: b['origin'],
+        at: typeof b['at'] === 'number' ? (b['at'] as number) : Date.now(),
+        stage: b['stage'],
+        action: b['lastAction'],
+        actionAt: b['lastActionAt'],
+      });
+      await this.armWake(Date.now());
+      return Response.json({ ok: true });
+    }
+    if (action === 'contactEvent') {
+      const b = body as Record<string, unknown>;
+      if (typeof b['phone'] !== 'string' || !b['phone'] || typeof b['eventAction'] !== 'string') {
+        return Response.json({ ok: false }, { status: 400 });
+      }
+      recordContactEvent(
+        this.ctx.storage.sql,
+        b['phone'],
+        b['eventAction'],
+        typeof b['at'] === 'number' ? (b['at'] as number) : Date.now(),
+        b['detail']
+      );
+      return Response.json({ ok: true });
+    }
+    if (action === 'contactSetNews') {
+      const b = body as Record<string, unknown>;
+      const status = b['status'];
+      const valid: ReadonlySet<string> = new Set(['none', 'asked', 'granted', 'declined', 'withdrawn']);
+      if (typeof b['phone'] !== 'string' || !b['phone'] || typeof status !== 'string' || !valid.has(status)) {
+        return Response.json({ ok: false }, { status: 400 });
+      }
+      setNewsState(this.ctx.storage.sql, b['phone'], {
+        status: status as NewsStatus,
+        askedAt: b['askedAt'],
+        decidedAt: b['decidedAt'],
+        wording: b['wording'],
+        lang: b['lang'],
+        at: typeof b['at'] === 'number' ? (b['at'] as number) : Date.now(),
+      });
+      await this.armWake(Date.now());
+      return Response.json({ ok: true });
+    }
+    if (action === 'contactErase') {
+      const b = body as { phone?: unknown };
+      if (typeof b.phone !== 'string' || !b.phone) {
+        return Response.json({ ok: false }, { status: 400 });
+      }
+      eraseContact(this.ctx.storage.sql, b.phone);
+      await this.armWake(Date.now());
+      return Response.json({ ok: true });
+    }
+    if (action === 'contactsList') {
+      const b = body as Record<string, unknown>;
+      const page = listContacts(this.ctx.storage.sql, {
+        permission: b['permission'],
+        stage: b['stage'],
+        limit:
+          typeof b['limit'] === 'string'
+            ? b['limit'].trim() === ''
+              ? undefined
+              : Number(b['limit'])
+            : b['limit'],
+        cursor: b['cursor'],
+      });
+      return Response.json({ ok: true, ...page });
+    }
+    if (action === 'contactTrail') {
+      const b = body as { phone?: unknown };
+      if (typeof b.phone !== 'string' || !b.phone) {
+        return Response.json({ ok: false }, { status: 400 });
+      }
+      const trail = getContactTrail(this.ctx.storage.sql, b.phone);
+      if (!trail) return Response.json({ ok: false }, { status: 404 });
+      return Response.json({ ok: true, ...trail });
+    }
     return Response.json({ ok: false }, { status: 400 });
   }
 
@@ -800,6 +899,12 @@ export class Operator extends DurableObject<Env> {
       times.push(nextQuietEnd(now, cfg));
     }
     try {
+      const purgeAt = nextContactPurgeAt(this.ctx.storage.sql, now);
+      if (typeof purgeAt === 'number' && Number.isFinite(purgeAt)) times.push(purgeAt);
+    } catch {
+      /* without contacts there is nothing to purge */
+    }
+    try {
       if (times.length > 0) await this.ctx.storage.setAlarm(Math.min(...times));
       else await this.ctx.storage.deleteAlarm();
     } catch {
@@ -927,6 +1032,9 @@ export class Operator extends DurableObject<Env> {
       "DELETE FROM conversations WHERE kind = 'handoff' AND COALESCE(updated_at, created_at) <= ?",
       now - HANDOFF_TTL_MS
     );
+    // Six-month contact retention: contacts without permission expire six
+    // months after their last message; granted ones survive until withdraw.
+    purgeExpiredContacts(this.ctx.storage.sql, now);
     const pass = this.getPass();
     if (pass) {
       const idle = guardConfig(this.env).passthroughIdleMs;

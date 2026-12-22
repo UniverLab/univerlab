@@ -39,6 +39,7 @@ import {
 } from './guard';
 import { logHandoff, type HandoffCause } from './handoff-log';
 import { parseOrigin, recordWa } from './funnel';
+import { NEWS_ASK, NEWS_DECLINED, NEWS_GRANTED, NEWS_WITHDRAWN, newsWithdrawalRequest, parseNewsReply } from './news';
 import { chainRunner, WORKERS_AI_PROVIDER } from './provider';
 import {
   MESSAGING_MODEL,
@@ -598,6 +599,65 @@ export class Conversation extends DurableObject<Env> {
     }
   }
 
+  /** Fire one contact write at the Operator registry: upsert, trail event,
+   *  news state or erase. Never throws and never delays the reply — the
+   *  contact list must not break an answer. */
+  private contactCall(body: Record<string, unknown>): void {
+    try {
+      const ns = this.env.REGISTRY;
+      if (!ns) return;
+      const stub = ns.get(ns.idFromName('operator'));
+      const work = (async (): Promise<void> => {
+        try {
+          await stub.fetch(
+            new Request('https://registry/call', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify(body),
+            })
+          );
+        } catch {
+          /* the contact list is best effort */
+        }
+      })();
+      trackUsage(this.ctx, work);
+    } catch {
+      /* the contact list is best effort */
+    }
+  }
+
+  /** Keep the owner's contact record current on every client message.
+   *  People who wrote before the list existed enter it on their next
+   *  message; the operator's own number is never a contact. */
+  private touchContact(m: Inbound, firstContact: boolean, origin: string | null, lang?: Lang): void {
+    const now = Date.now();
+    this.contactCall({
+      action: 'contactUpsert',
+      phone: m.from,
+      name: m.name ?? '',
+      lang: lang ?? (m.text !== undefined ? detectLang(m.text) : this.clientLang()),
+      origin: origin ?? 'direct',
+      at: now,
+      ...(firstContact ? { stage: 'first_contact', lastAction: 'first_contact', lastActionAt: now } : {}),
+    });
+    if (firstContact) {
+      this.contactCall({
+        action: 'contactEvent',
+        phone: m.from,
+        eventAction: 'first_contact',
+        at: now,
+        detail: origin ?? 'direct',
+      });
+    }
+  }
+
+  /** Log a handoff in the contact trail: the route only, never the text. */
+  private contactHandoff(phone: string, route: string): void {
+    const now = Date.now();
+    this.contactCall({ action: 'contactEvent', phone, eventAction: 'handoff', at: now, detail: route });
+    this.contactCall({ action: 'contactUpsert', phone, at: now, stage: 'handoff', lastAction: 'handoff', lastActionAt: now });
+  }
+
   /** Drop the registry ghost before the retention wipe clears all state. */
   private async deregisterBeforeWipe(): Promise<void> {
     const phone = this.state('phone') || this.deliveryPhone();
@@ -747,6 +807,19 @@ export class Conversation extends DurableObject<Env> {
       st.phase = 'booked';
       this.state('booking', JSON.stringify(st));
       recordWa(this.env, 'wa_booking_confirmed', this.state('waOrigin'));
+      {
+        const paidAt = Date.now();
+        this.contactCall({ action: 'contactEvent', phone: st.phone, eventAction: 'payment', at: paidAt, detail: 'payment_verified' });
+        this.contactCall({ action: 'contactEvent', phone: st.phone, eventAction: 'booking_confirmed', at: paidAt });
+        this.contactCall({
+          action: 'contactUpsert',
+          phone: st.phone,
+          at: paidAt,
+          stage: 'booking_confirmed',
+          lastAction: 'booking_confirmed',
+          lastActionAt: paidAt,
+        });
+      }
       const at = Date.now();
       const text = renderBooking(CONFIRMED[st.lang], {
         slot: formatSlot(st.start ?? '', st.lang),
@@ -893,11 +966,101 @@ export class Conversation extends DurableObject<Env> {
     };
     this.state('booking', JSON.stringify(booking));
     recordWa(this.env, 'wa_booking_started', this.state('waOrigin'));
+    {
+      const offerAt = Date.now();
+      this.contactCall({ action: 'contactEvent', phone, eventAction: 'booking_started', at: offerAt });
+      this.contactCall({
+        action: 'contactUpsert',
+        phone,
+        at: offerAt,
+        stage: 'booking_started',
+        lastAction: 'booking_started',
+        lastActionAt: offerAt,
+      });
+    }
     const text = offerText(lang, slots.map((s) => formatSlot(s, lang)));
     await this.sendClient(phone, text, Math.floor(now / 1000), 'a-op-delivery-offer', lang, true);
     // No alarm: the next client message sets the retention deadline, and an
     // empty armNext would wipe the stored booking.
     return { ok: true };
+  }
+
+  /** A SIN NOTICIAS / STOP NEWS message: permission is withdrawn, the
+   *  contact stays six months from this message, and the chat confirms it
+   *  in the language of the phrase that was written. */
+  private async newsWithdraw(m: Inbound, lang: Lang): Promise<void> {
+    const now = Date.now();
+    const firstContact =
+      this.ctx.storage.sql.exec("SELECT 1 FROM messages WHERE role = 'user' LIMIT 1").toArray().length === 0;
+    this.ctx.storage.sql.exec(
+      'INSERT INTO messages (id, at, role, type, text, media_id, mime) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      m.id,
+      m.timestamp,
+      'user',
+      m.type,
+      m.text ?? null,
+      m.mediaId ?? null,
+      m.mime ?? null
+    );
+    const retention = alarmAt(m.timestamp, now);
+    this.state('retention', String(retention));
+    this.state('phone', m.from);
+    if (firstContact) {
+      this.state('waOrigin', parseOrigin(m.text ?? ''));
+    }
+    this.touchContact(m, firstContact, this.state('waOrigin'), lang);
+    this.contactCall({ action: 'contactSetNews', phone: m.from, status: 'withdrawn', decidedAt: now, lang, at: now });
+    this.contactCall({ action: 'contactEvent', phone: m.from, eventAction: 'news_withdrawn', at: now });
+    this.state('newsAsked', '1');
+    this.state('newsPending', null);
+    this.state('newsLang', lang);
+    await this.sendClient(m.from, NEWS_WITHDRAWN[lang], m.timestamp, 'a-' + m.id + '-newswd', lang);
+    await this.armNext(now);
+  }
+
+  /** Record the answer to the pending news ask and confirm it. */
+  private async resolveNewsDecision(m: Inbound, decision: 'yes' | 'no'): Promise<void> {
+    const now = Date.now();
+    const stored = this.state('newsLang');
+    const lang: Lang = stored === 'en' || stored === 'es' ? stored : this.clientLang();
+    if (decision === 'yes') {
+      this.contactCall({
+        action: 'contactSetNews',
+        phone: m.from,
+        status: 'granted',
+        decidedAt: now,
+        wording: NEWS_ASK[lang],
+        lang,
+        at: now,
+      });
+      this.contactCall({ action: 'contactEvent', phone: m.from, eventAction: 'news_granted', at: now });
+      await this.sendClient(m.from, NEWS_GRANTED[lang], m.timestamp, 'a-' + m.id + '-newsok', lang);
+    } else {
+      this.contactCall({ action: 'contactSetNews', phone: m.from, status: 'declined', decidedAt: now, lang, at: now });
+      this.contactCall({ action: 'contactEvent', phone: m.from, eventAction: 'news_declined', at: now });
+      await this.sendClient(m.from, NEWS_DECLINED[lang], m.timestamp, 'a-' + m.id + '-newsno', lang);
+    }
+    await this.armNext(now);
+  }
+
+  /**
+   * Ask the one-time news question after an answered message: never during
+   * a handoff or a takeover, never inside a booking, intake or capture
+   * flow, and never twice. The next message resolves the pending ask.
+   */
+  private async maybeAskNews(m: Inbound, lang: Lang): Promise<void> {
+    if (this.state('newsAsked') !== null || this.state('newsPending') !== null) return;
+    if (this.state('handoff') !== null || this.state('taken') !== null) return;
+    if (this.state('booking') !== null || this.state('intake') !== null || this.state('capture') !== null) {
+      return;
+    }
+    const now = Date.now();
+    this.state('newsAsked', '1');
+    this.state('newsPending', '1');
+    this.state('newsLang', lang);
+    this.contactCall({ action: 'contactSetNews', phone: m.from, status: 'asked', askedAt: now, lang, at: now });
+    this.contactCall({ action: 'contactEvent', phone: m.from, eventAction: 'news_asked', at: now });
+    await this.sendClient(m.from, NEWS_ASK[lang], m.timestamp, 'a-' + m.id + '-newsask', lang);
   }
 
   private async erase(m: Inbound, lang: Lang): Promise<void> {
@@ -919,6 +1082,25 @@ export class Conversation extends DurableObject<Env> {
     // Erasure also removes the contact's records from the owner.
     try {
       await calendarCall(this.env, { action: 'erase', contactKey: contactKey('wa', m.from) });
+    } catch {
+      /* the local wipe below still runs */
+    }
+    // "Borrar mis datos" / "delete my data" also deletes the contact
+    // record and its trail before confirming erasure. The retention wipe
+    // below (deleteAll) leaves the Operator list alone: contacts without
+    // permission expire there six months after their last message.
+    try {
+      const ns = this.env.REGISTRY;
+      if (ns) {
+        const stub = ns.get(ns.idFromName('operator'));
+        await stub.fetch(
+          new Request('https://registry/call', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ action: 'contactErase', phone: m.from }),
+          })
+        );
+      }
     } catch {
       /* the local wipe below still runs */
     }
@@ -1071,6 +1253,16 @@ export class Conversation extends DurableObject<Env> {
           st.phase = 'booked';
           this.state('booking', JSON.stringify(st));
           recordWa(this.env, 'wa_booking_confirmed', this.state('waOrigin'));
+          this.contactCall({ action: 'contactEvent', phone: st.phone, eventAction: 'payment', at: now, detail: 'payment_verified' });
+          this.contactCall({ action: 'contactEvent', phone: st.phone, eventAction: 'booking_confirmed', at: now });
+          this.contactCall({
+            action: 'contactUpsert',
+            phone: st.phone,
+            at: now,
+            stage: 'booking_confirmed',
+            lastAction: 'booking_confirmed',
+            lastActionAt: now,
+          });
           const text = renderBooking(CONFIRMED[st.lang], {
             slot: formatSlot(st.start ?? '', st.lang),
           });
@@ -1096,6 +1288,7 @@ export class Conversation extends DurableObject<Env> {
     logHandoff(st.lang, 'booking', m.from, 'booking-confirm');
     this.state('handoff', '1');
     recordWa(this.env, 'wa_handoff', this.state('waOrigin'), this.waHandoffStage('booking'));
+    this.contactHandoff(m.from, 'booking');
     const b = await brief(this.ai(), st, modelConfig(this.env));
     this.briefs(1, m.timestamp, m.from, m.name ?? '', st.lang, st.service, JSON.stringify(b.bullets));
     const name = await register(this.env, {
@@ -1143,6 +1336,7 @@ export class Conversation extends DurableObject<Env> {
     this.state('booking', null);
     this.state('handoff', '1');
     recordWa(this.env, 'wa_handoff', this.state('waOrigin'), this.waHandoffStage(route));
+    this.contactHandoff(m.from, route);
     const registered = await register(this.env, {
       phone: m.from,
       name,
@@ -1175,6 +1369,7 @@ export class Conversation extends DurableObject<Env> {
     this.state('booking', null);
     this.state('handoff', '1');
     recordWa(this.env, 'wa_handoff', this.state('waOrigin'), this.waHandoffStage('booking'));
+    this.contactHandoff(phone, 'booking');
     const registered = await refuseAndHandOff(this.env, { lang, phone, name, service, brief, reason }, (ok) =>
       this.countSend(ok)
     );
@@ -1252,6 +1447,15 @@ export class Conversation extends DurableObject<Env> {
     this.state('intake', null);
     this.state('intakeReason', null);
     recordWa(this.env, 'wa_booking_started', this.state('waOrigin'));
+    this.contactCall({ action: 'contactEvent', phone: m.from, eventAction: 'booking_started', at: Date.now() });
+    this.contactCall({
+      action: 'contactUpsert',
+      phone: m.from,
+      at: Date.now(),
+      stage: 'booking_started',
+      lastAction: 'booking_started',
+      lastActionAt: Date.now(),
+    });
     const text = offerText(st.lang, slots.map((s) => formatSlot(s, st.lang)));
     await this.sendClient(m.from, text, m.timestamp, 'a-' + m.id + '-offer', st.lang);
   }
@@ -1434,6 +1638,12 @@ export class Conversation extends DurableObject<Env> {
     this.state('booking', JSON.stringify(st));
     if (kind === 'hold') recordWa(this.env, 'wa_slot_held', this.state('waOrigin'));
     else recordWa(this.env, 'wa_booking_confirmed', this.state('waOrigin'));
+    {
+      const step = kind === 'hold' ? 'slot_held' : 'booking_confirmed';
+      const stepAt = Date.now();
+      this.contactCall({ action: 'contactEvent', phone: st.phone, eventAction: step, at: stepAt });
+      this.contactCall({ action: 'contactUpsert', phone: st.phone, at: stepAt, stage: step, lastAction: step, lastActionAt: stepAt });
+    }
     if (kind === 'hold') {
       const held = await register(this.env, {
         phone: st.phone,
@@ -1523,6 +1733,11 @@ export class Conversation extends DurableObject<Env> {
     this.state('booking', null);
     this.state('handoff', '1');
     recordWa(this.env, 'wa_handoff', this.state('waOrigin'), handoffStage);
+    {
+      const cancelAt = Date.now();
+      this.contactCall({ action: 'contactEvent', phone: st.phone, eventAction: 'booking_cancelled', at: cancelAt });
+      this.contactHandoff(st.phone, 'booking');
+    }
     const cancelled = await register(this.env, {
       phone: st.phone,
       name: st.name,
@@ -1716,7 +1931,16 @@ export class Conversation extends DurableObject<Env> {
         }
       }
     }
+    const operator = this.env.OPERATOR_PHONE.replace(/\D/g, '');
     if (m.text !== undefined) {
+      // A withdrawal names its short fixed phrase and wins over every other
+      // flow, including a pending deletion confirm; the operator's own
+      // number is never a contact.
+      const withdrawLang = newsWithdrawalRequest(m.text);
+      if (withdrawLang && m.from !== operator) {
+        await this.newsWithdraw(m, withdrawLang);
+        return;
+      }
       const erased = deletionRequest(m.text);
       if (erased) {
         await this.erase(m, erased);
@@ -1737,9 +1961,8 @@ export class Conversation extends DurableObject<Env> {
     );
     const retention = alarmAt(m.timestamp);
     this.state('retention', String(retention));
-    if (m.from !== this.env.OPERATOR_PHONE.replace(/\D/g, '')) this.state('phone', m.from);
+    if (m.from !== operator) this.state('phone', m.from);
     await markRead(this.env, m.id);
-    const operator = this.env.OPERATOR_PHONE.replace(/\D/g, '');
     if (firstContact && m.from !== operator) {
       // The origin is parsed once from the first message and kept in state
       // for every later funnel point; the operator's own messages never count.
@@ -1758,6 +1981,9 @@ export class Conversation extends DurableObject<Env> {
       await this.ctx.storage.setAlarm(alarm);
       return;
     }
+    // Every client message keeps the owner's contact list current; the
+    // operator's own number returned above and is never a contact.
+    this.touchContact(m, firstContact, this.state('waOrigin'));
     // Every client message advances the session clock, including messages
     // relayed while an operator has taken the conversation. The operator's
     // own messages returned above never affect session state.
@@ -2080,6 +2306,17 @@ export class Conversation extends DurableObject<Env> {
           await this.sendClient(m.from, NOT_DELETED[pendingLang], m.timestamp, 'a-' + m.id + '-notdeleted', pendingLang);
         }
       }
+      // A pending news ask resolves here: SÍ/YES grants with the wording and
+      // its date, NO declines; anything else clears the pending flag while
+      // the question stays asked exactly once.
+      if (this.state('newsPending')) {
+        this.state('newsPending', null);
+        const decision = parseNewsReply(m.text ?? '');
+        if (decision !== null) {
+          await this.resolveNewsDecision(m, decision);
+          return;
+        }
+      }
       // A catalogue promo claim is fixed text answered before the model:
       // the code never reaches it. The promo reply replaces the burst's
       // reply; other burst text stays stored, unanswered. A gift sends its
@@ -2096,6 +2333,18 @@ export class Conversation extends DurableObject<Env> {
           promo: promoDef,
         });
         await this.sendClient(m.from, promo.text, m.timestamp, 'a-' + m.id + '-promo', promoLang);
+        if (promoDef.kind === 'gift' && promo.outcome === 'won') {
+          const now = Date.now();
+          this.contactCall({ action: 'contactEvent', phone: m.from, eventAction: 'gift_claimed', at: now, detail: promoDef.code });
+          this.contactCall({
+            action: 'contactUpsert',
+            phone: m.from,
+            at: now,
+            stage: 'gift_claimed',
+            lastAction: 'gift_claimed',
+            lastActionAt: now,
+          });
+        }
         if (promo.outcome === 'won' && promoDef.kind === 'slots') {
           this.state('handoff', '1');
           this.state('capture', null);
@@ -2122,6 +2371,7 @@ export class Conversation extends DurableObject<Env> {
       const lang = detectLang(text);
       if (await fuzzyDeletionRequest(this.ai(), modelConfig(this.env), lang, text)) {
         this.state('pendingErase', JSON.stringify({ lang, expiresAt: Date.now() + CONFIRM_MS }));
+        this.contactCall({ action: 'contactEvent', phone: m.from, eventAction: 'erase_requested', at: Date.now() });
         await this.sendClient(m.from, PENDING_ERASE[lang], m.timestamp, 'a-' + m.id + '-pending', lang);
         return;
       }
@@ -2213,6 +2463,7 @@ export class Conversation extends DurableObject<Env> {
         if (this.state('justOpened') === '1') return;
         const hello = reasonFixed('greeting', lang);
         await this.sendClient(m.from, hello, m.timestamp, 'a-' + m.id + '-greeting', lang);
+        await this.maybeAskNews(m, lang);
         return;
       }
       // Code/general-work requests and prompt-extraction framings get one
@@ -2220,6 +2471,7 @@ export class Conversation extends DurableObject<Env> {
       if (isRefusalRequest(joined, lang)) {
         const noWork = reasonFixed('noWork', lang);
         await this.sendClient(m.from, noWork, m.timestamp, 'a-' + m.id + '-nowork', lang);
+        await this.maybeAskNews(m, lang);
         return;
       }
       // A new topic (no booking, intake or capture in progress) is
@@ -2239,6 +2491,16 @@ export class Conversation extends DurableObject<Env> {
       // A message naming a lab tool is never off-topic: a name-only check
       // backs the model up so a tool question is answered, not refused.
       const routed = reason === 'off-topic' && namedTool(joined, lang) ? 'open-source' : reason;
+      // The trail keeps the classified reason code, never the message text.
+      this.contactCall({ action: 'contactEvent', phone: m.from, eventAction: 'reason', at: Date.now(), detail: routed });
+      this.contactCall({
+        action: 'contactUpsert',
+        phone: m.from,
+        at: Date.now(),
+        stage: routed,
+        lastAction: 'reason',
+        lastActionAt: Date.now(),
+      });
       const startIntake = async (service: IntakeState['service']): Promise<void> => {
         const ask = INTAKE_ASK[lang];
         await this.sendClient(m.from, ask, m.timestamp, 'a-' + m.id, lang);
@@ -2272,6 +2534,7 @@ export class Conversation extends DurableObject<Env> {
           }
           await this.sendClient(m.from, a.reply, m.timestamp, 'a-' + m.id, lang);
           if (a.handoff) await this.notify(m, 'model-handoff', 'question');
+          await this.maybeAskNews(m, lang);
           return;
         }
         case 'booking-first-call':
@@ -2352,16 +2615,19 @@ export class Conversation extends DurableObject<Env> {
           const page = f && isWhereQuestion(said) ? pageAnswer(said, lang) : undefined;
           const text = f ? toolAnswer(lang, f, page) : a.handoff ? toolAnswer(lang, undefined) : a.reply;
           await this.sendClient(m.from, text, m.timestamp, 'a-' + m.id, lang);
+          await this.maybeAskNews(m, lang);
           return;
         }
         case 'vendor': {
           const text = reasonFixed('vendor', lang);
           await this.sendClient(m.from, text, m.timestamp, 'a-' + m.id + '-vendor', lang);
+          await this.maybeAskNews(m, lang);
           return;
         }
         case 'off-topic': {
           const text = reasonFixed('offTopic', lang);
           await this.sendClient(m.from, text, m.timestamp, 'a-' + m.id + '-offtopic', lang);
+          await this.maybeAskNews(m, lang);
           return;
         }
         default: {
@@ -2468,6 +2734,7 @@ export class Conversation extends DurableObject<Env> {
       this.state('guardProof', JSON.stringify({ hold: holdKey, count: usedHold + 1 }));
       await this.note(res.operatorText, 'PAGO', 'normal');
       await this.sendClient(mediaIn.from, res.clientText, mediaIn.timestamp, 'a-' + mediaIn.id + '-proof', st.lang);
+      this.contactCall({ action: 'contactEvent', phone: st.phone, eventAction: 'payment', at: Date.now(), detail: 'proof_received' });
       await this.armNext(Date.now());
       return true;
     } catch (e) {
@@ -2529,6 +2796,7 @@ export class Conversation extends DurableObject<Env> {
     logHandoff(lang, route, m.from, cause);
     this.state('handoff', '1');
     recordWa(this.env, 'wa_handoff', this.state('waOrigin'), this.waHandoffStage(route));
+    this.contactHandoff(m.from, route);
     this.state('capture', null);
     const registered = await register(this.env, {
       phone: m.from,
@@ -2638,6 +2906,7 @@ export class Conversation extends DurableObject<Env> {
     logHandoff(detectLang(m.text ?? ''), route, m.from, cause);
     this.state('handoff', '1');
     recordWa(this.env, 'wa_handoff', this.state('waOrigin'), this.waHandoffStage(route));
+    this.contactHandoff(m.from, route);
     const lang = detectLang(m.text ?? '');
     const registered = await register(this.env, {
       phone: m.from,
