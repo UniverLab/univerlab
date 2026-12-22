@@ -1,6 +1,5 @@
 import type { Env } from './env';
 import { cleanName, sendText } from './meta';
-import { MESSAGING_MODEL, MESSAGING_PROVIDER, recordDay } from './usage';
 
 /**
  * A conversation's short name: the client's cleaned profile name (or the
@@ -102,23 +101,16 @@ export async function postNote(env: Env, input: NoteInput): Promise<void> {
     const ns = env.REGISTRY;
     if (!ns) {
       // No registry binds (tests, a degraded deploy): deliver straight to
-      // the operator in the same shape instead of dropping the note.
+      // the operator in the same shape instead of dropping the note. There
+      // is no Operator store to record to here; in a healthy deploy notes
+      // route through the Operator, which counts them.
       const operator = (env.OPERATOR_PHONE ?? '').replace(/\D/g, '');
       if (!operator) return;
-      let sent = false;
       try {
-        sent = await sendText(env, operator, formatNote(input.name, input.text, input.tag, input.priority));
+        await sendText(env, operator, formatNote(input.name, input.text, input.tag, input.priority));
       } catch {
-        sent = false;
+        /* the note is best effort */
       }
-      // Best effort and floating: this fallback never runs in a healthy
-      // deploy (notes route through the Operator, which counts them), and
-      // recordDay never throws, so the note delivery is never delayed.
-      void recordDay(env, {
-        ...(sent
-          ? { sent: 1, models: [{ provider: MESSAGING_PROVIDER, model: MESSAGING_MODEL, ok: true }] }
-          : { sendFailed: 1, models: [{ provider: MESSAGING_PROVIDER, model: MESSAGING_MODEL, ok: false }] }),
-      });
       return;
     }
     const stub = ns.get(ns.idFromName('operator'));

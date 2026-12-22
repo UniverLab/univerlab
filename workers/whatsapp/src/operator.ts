@@ -24,9 +24,11 @@ import { chainRunner } from './provider';
 import {
   MESSAGING_MODEL,
   MESSAGING_PROVIDER,
-  recordDay,
-  trackUsage,
+  applyPatch,
+  cleanDay,
+  emptyDay,
   type DayPatch,
+  type DayUsage,
   type ModelCall,
 } from './usage';
 import { recapPrompt, recapData, parseRecap, HANDOFF_TTL_MS, isStaleHandoff } from './recap';
@@ -114,10 +116,81 @@ export class Operator extends DurableObject<Env> {
   }
 
   /** Fold one patch into today's agent-use totals without ever delaying
-   *  the reply: recordDay never throws and waitUntil keeps the write out
-   *  of the answer path. */
-  private countUsage(patch: DayPatch): void {
-    trackUsage(this.ctx, recordDay(this.env, patch));
+   *  or breaking the reply: the write is a local serialized SQLite UPSERT
+   *  that never throws. */
+  private countUsage(patch: DayPatch, nowMs: number = Date.now()): void {
+    try {
+      this.recordUsage(patch, nowMs);
+    } catch {
+      /* counting never breaks a reply */
+    }
+  }
+
+  /** Merge one patch into the wa_usage row for the Bogota day of nowMs.
+   *  Synchronous and throwing only on programmer error: callers swallow.
+   *  The DO serializes fetches, so concurrent usageRecords all count. */
+  private recordUsage(patch: DayPatch, nowMs: number = Date.now()): void {
+    const day = bogotaDateKey(nowMs);
+    let stored: unknown = null;
+    try {
+      const rows = this.ctx.storage.sql
+        .exec('SELECT received, sent, sendFailed, providers FROM wa_usage WHERE day = ? LIMIT 1', day)
+        .toArray() as Array<{ received: unknown; sent: unknown; sendFailed: unknown; providers: unknown }>;
+      if (rows.length > 0) {
+        let providers: unknown = [];
+        try {
+          providers = typeof rows[0].providers === 'string' ? JSON.parse(rows[0].providers) : [];
+        } catch {
+          providers = [];
+        }
+        stored = { received: rows[0].received, sent: rows[0].sent, sendFailed: rows[0].sendFailed, providers };
+      }
+    } catch {
+      stored = null;
+    }
+    const merged = cleanDay(day, stored);
+    try {
+      applyPatch(merged, typeof patch === 'object' && patch !== null ? patch : {});
+    } catch {
+      /* a malformed patch counts as nothing */
+    }
+    this.ctx.storage.sql.exec(
+      'INSERT INTO wa_usage (day, received, sent, sendFailed, providers) VALUES (?, ?, ?, ?, ?) ' +
+        'ON CONFLICT(day) DO UPDATE SET received = excluded.received, sent = excluded.sent, ' +
+        'sendFailed = excluded.sendFailed, providers = excluded.providers',
+      merged.day,
+      merged.received,
+      merged.sent,
+      merged.sendFailed,
+      JSON.stringify(merged.providers)
+    );
+  }
+
+  /** The last `days` Bogota days, newest last; missing days read as zeros. */
+  private readUsageDays(days: number, nowMs: number = Date.now()): DayUsage[] {
+    const out: DayUsage[] = [];
+    for (let back = days - 1; back >= 0; back--) {
+      const day = bogotaDateKey(nowMs - back * 86400000);
+      try {
+        const rows = this.ctx.storage.sql
+          .exec('SELECT received, sent, sendFailed, providers FROM wa_usage WHERE day = ? LIMIT 1', day)
+          .toArray() as Array<{ received: unknown; sent: unknown; sendFailed: unknown; providers: unknown }>;
+        if (rows.length === 0) {
+          out.push(emptyDay(day));
+          continue;
+        }
+        let providers: unknown = [];
+        try {
+          providers = typeof rows[0].providers === 'string' ? JSON.parse(rows[0].providers) : [];
+        } catch {
+          providers = [];
+        }
+        out.push(cleanDay(day, { received: rows[0].received, sent: rows[0].sent, sendFailed: rows[0].sendFailed, providers }));
+      } catch {
+        out.push(emptyDay(day));
+      }
+    }
+    return out;
   }
 
   /** One model call folded into today's totals. */
@@ -191,6 +264,18 @@ export class Operator extends DurableObject<Env> {
       CREATE TABLE IF NOT EXISTS guard (
         key TEXT PRIMARY KEY,
         value TEXT NOT NULL
+      )
+    `);
+    // Daily agent-use totals, counts only: no phone number, name or
+    // message text. One row per Bogota day; the DO serializes the
+    // read-modify-write, so concurrent events are all counted.
+    this.ctx.storage.sql.exec(`
+      CREATE TABLE IF NOT EXISTS wa_usage (
+        day TEXT PRIMARY KEY,
+        received INTEGER NOT NULL,
+        sent INTEGER NOT NULL,
+        sendFailed INTEGER NOT NULL,
+        providers TEXT NOT NULL
       )
     `);
     ensureContactsSchema(this.ctx.storage.sql);
@@ -585,6 +670,40 @@ export class Operator extends DurableObject<Env> {
         await this.flush();
       }
       return Response.json({ ok: true });
+    }
+    // One event folded into today's agent-use totals. Fire-and-forget
+    // from every recording site; never throws, never delays a reply.
+    if (action === 'usageRecord') {
+      const b = body as { patch?: unknown; nowMs?: unknown; now?: unknown };
+      const nowMs =
+        typeof b.nowMs === 'number' && Number.isFinite(b.nowMs)
+          ? b.nowMs
+          : typeof b.now === 'number' && Number.isFinite(b.now)
+            ? b.now
+            : Date.now();
+      try {
+        this.recordUsage((b.patch ?? {}) as DayPatch, nowMs);
+      } catch {
+        /* counting never breaks the caller */
+      }
+      return Response.json({ ok: true });
+    }
+    // The last N Bogota days of agent-use totals, missing days as zeros.
+    if (action === 'usageRead') {
+      const b = body as { days?: unknown; nowMs?: unknown; now?: unknown };
+      const n = typeof b.days === 'number' ? b.days : 30;
+      const days = n === 7 || n === 30 || n === 90 ? n : 30;
+      const nowMs =
+        typeof b.nowMs === 'number' && Number.isFinite(b.nowMs)
+          ? b.nowMs
+          : typeof b.now === 'number' && Number.isFinite(b.now)
+            ? b.now
+            : Date.now();
+      try {
+        return Response.json({ ok: true, days: this.readUsageDays(days, nowMs) });
+      } catch {
+        return Response.json({ ok: false }, { status: 500 });
+      }
     }
     // The contact list: one row per person who wrote, with a dated trail.
     // Written by the per-chat Conversation objects, read by the site's

@@ -44,8 +44,6 @@ import { chainRunner, WORKERS_AI_PROVIDER } from './provider';
 import {
   MESSAGING_MODEL,
   MESSAGING_PROVIDER,
-  recordDay,
-  trackUsage,
   type DayPatch,
   type ModelCall,
 } from './usage';
@@ -309,10 +307,31 @@ export class Conversation extends DurableObject<Env> {
   }
 
   /** Fold one patch into today's agent-use totals without ever delaying
-   *  the reply: recordDay never throws and waitUntil keeps the write out
-   *  of the answer path. */
+   *  or breaking the reply: a fire-and-forget usageRecord to the Operator
+   *  (which serializes the SQLite UPSERT), never awaited, errors swallowed. */
   private countUsage(patch: DayPatch): void {
-    trackUsage(this.ctx, recordDay(this.env, patch));
+    try {
+      const ns = this.env.REGISTRY;
+      if (!ns) return;
+      const stub = ns.get(ns.idFromName('operator'));
+      const work = stub
+        .fetch(
+          new Request('https://operator/usage', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ action: 'usageRecord', patch, nowMs: Date.now() }),
+          })
+        )
+        .then(() => undefined, () => undefined);
+      try {
+        this.ctx.waitUntil(work);
+      } catch {
+        /* floating below: the reply never waits */
+      }
+      work.catch(() => {});
+    } catch {
+      /* counting never breaks a reply */
+    }
   }
 
   /** One model or messaging call folded into today's totals. */
@@ -620,7 +639,12 @@ export class Conversation extends DurableObject<Env> {
           /* the contact list is best effort */
         }
       })();
-      trackUsage(this.ctx, work);
+      try {
+        this.ctx.waitUntil(work);
+      } catch {
+        /* floating below: the reply never waits */
+      }
+      work.catch(() => {});
     } catch {
       /* the contact list is best effort */
     }

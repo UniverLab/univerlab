@@ -1,7 +1,67 @@
 import { parseInbound, parseStatuses, verifySignature } from './meta';
-import { handleUsageStatus, recordDay, trackUsage } from './usage';
+import { parseUsageWindow, type DayPatch } from './usage';
 import { handleContactTrail, handleContactsList } from './contacts';
 import type { Env } from './env';
+
+/** Fold one patch into the Operator's agent-use totals without ever
+ *  delaying or breaking the webhook: a fire-and-forget usageRecord,
+ *  errors swallowed. */
+function fireUsageRecord(env: Env, ctx: ExecutionContext, patch: DayPatch): void {
+  try {
+    const ns = env.REGISTRY;
+    if (!ns) return;
+    const stub = ns.get(ns.idFromName('operator'));
+    const work = stub
+      .fetch(
+        new Request('https://operator/usage', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ action: 'usageRecord', patch, nowMs: Date.now() }),
+        })
+      )
+      .then(() => undefined, () => undefined);
+    try {
+      ctx.waitUntil(work);
+    } catch {
+      /* floating below: the webhook never waits */
+    }
+    work.catch(() => {});
+  } catch {
+    /* counting never breaks the webhook */
+  }
+}
+
+/** GET /internal/usage-status?window=7|30|90 behind the shared
+ *  WA_USAGE_SECRET bearer: the last N Bogota days of agent-use totals,
+ *  read from the Operator's SQLite store. Counts only — the stored days
+ *  carry no phone, name or message text. */
+async function handleUsageStatus(request: Request, env: Env): Promise<Response> {
+  const json = (obj: unknown, status = 200): Response =>
+    new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json; charset=utf-8' } });
+  const secret = (env.WA_USAGE_SECRET ?? '').trim();
+  if (secret === '' || request.headers.get('Authorization') !== `Bearer ${secret}`) {
+    return json({ ok: false, error: 'unauthorized' }, 401);
+  }
+  const window = parseUsageWindow(new URL(request.url).searchParams.get('window'));
+  const ns = env.REGISTRY;
+  if (!ns) return json({ ok: false, error: 'unavailable' }, 503);
+  try {
+    const stub = ns.get(ns.idFromName('operator'));
+    const res = await stub.fetch(
+      new Request('https://operator/usage', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'usageRead', days: window, nowMs: Date.now() }),
+      })
+    );
+    if (!res.ok) return json({ ok: false, error: 'unavailable' }, 502);
+    const data = (await res.json()) as { days?: unknown };
+    if (!data || !Array.isArray(data.days)) return json({ ok: false, error: 'unavailable' }, 502);
+    return json({ ok: true, window, days: data.days });
+  } catch {
+    return json({ ok: false, error: 'unavailable' }, 502);
+  }
+}
 
 export { Conversation } from './conversation';
 export { Operator } from './operator';
@@ -105,7 +165,7 @@ export default {
       for (const m of parseInbound(payload)) {
         // Every inbound message counts toward today's use totals, operator
         // commands included; recording rides waitUntil, never the reply.
-        trackUsage(ctx, recordDay(env, { received: 1 }));
+        fireUsageRecord(env, ctx, { received: 1 });
         // Messages from the operator's own number are commands, never
         // client conversations; every other number never runs commands.
         const operator = (env.OPERATOR_PHONE ?? '').replace(/\D/g, '');

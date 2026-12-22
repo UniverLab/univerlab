@@ -62,6 +62,7 @@ jest.mock('../src/promo', () => {
 
 import { sendText, sendTextDetailed, sendTemplate, markRead } from '../src/meta';
 import { Operator } from '../src/operator';
+import { bogotaDateKey } from '../src/schedule';
 
 const OPERATOR_NUMBER = '+57 300 999 8888';
 const OPERATOR = '573009998888';
@@ -89,8 +90,18 @@ function makeCtx() {
   const guard = new Map<string, string>();
   const rows: Row[] = [];
   const promo: Array<{ phone: string; code?: string | null; slot: number; at: number }> = [];
+  const usage = new Map<string, { received: number; sent: number; sendFailed: number; providers: string }>();
   const sql = {
     exec: jest.fn((query: string, ...params: unknown[]) => {
+      if (query.includes('FROM wa_usage WHERE day = ?')) {
+        const row = usage.get(String(params[0]));
+        return { toArray: () => (row ? [{ ...row }] : []) };
+      }
+      if (query.startsWith('INSERT INTO wa_usage')) {
+        const [day, received, sent, sendFailed, providers] = params as [string, number, number, number, string];
+        usage.set(String(day), { received, sent, sendFailed, providers });
+        return { toArray: () => [] };
+      }
       if (query.startsWith('SELECT slot, code FROM promo WHERE phone = ? AND COALESCE')) {
         const row = promo.find((r) => r.phone === params[0] && (r.code ?? 'NOVENA24') === params[2]);
         return { toArray: () => (row ? [{ slot: row.slot, code: row.code ?? null }] : []) };
@@ -222,7 +233,7 @@ function makeCtx() {
   // The operator recently wrote, so the 24-hour window starts open: tests
   // for the closed window delete or age this key explicitly.
   guard.set('operatorLastInbound', String(T0));
-  return { ctx, rows, guard, storage, promo };
+  return { ctx, rows, guard, storage, promo, usage };
 }
 
 interface ConvOpts {
@@ -324,6 +335,25 @@ function toOperator(): string[] {
 
 function toClient(phone: string): string[] {
   return (sendText as jest.Mock).mock.calls.filter((call) => call[1] === phone).map((call) => call[2] as string);
+}
+
+type UsageRows = Map<string, { received: number; sent: number; sendFailed: number; providers: string }>;
+
+/** Today's Bogota day from the Operator's wa_usage rows, providers parsed. */
+function bogotaDay(usage: UsageRows): {
+  received: number;
+  sent: number;
+  sendFailed: number;
+  providers: Array<Record<string, unknown>>;
+} {
+  const row = usage.get(bogotaDateKey(Date.now()));
+  expect(row).toBeDefined();
+  return {
+    received: row!.received,
+    sent: row!.sent,
+    sendFailed: row!.sendFailed,
+    providers: JSON.parse(row!.providers) as Array<Record<string, unknown>>,
+  };
 }
 
 beforeEach(() => {
@@ -521,20 +551,15 @@ test('/recap <name> asks the model and ends with the last client message verbati
 });
 
 test('/recap ana counts the model call and the reply in the daily totals', async () => {
-  const { ctx } = makeCtx();
-  const kv = siteState();
-  const env = { ...makeEnv(undefined, undefined, { last: 'quiero la consulta del lunes' }), SITE_STATE: kv };
+  const { ctx, usage } = makeCtx();
+  const env = makeEnv(undefined, undefined, { last: 'quiero la consulta del lunes' });
   const op = new Operator(ctx as never, env as never);
   await register(op, { name: 'Ana' });
 
   await op.command(opMsg({ text: '/recap ana' }));
-  // The counting write rides waitUntil (absent in this stub), so it lands
-  // floating: wait a tick before reading the stored day.
-  await new Promise((r) => setTimeout(r, 20));
-
-  const key = [...kv.store.keys()].find((k) => k.startsWith('wa_usage:'));
-  expect(key).toBeDefined();
-  const day = JSON.parse(kv.store.get(key!) as string);
+  // The count lands in the Operator's SQLite store synchronously: no KV
+  // write, no wait. Read the Bogota day straight from the wa_usage rows.
+  const day = bogotaDay(usage);
   expect(day.sent).toBe(1);
   // The text model reports no token use here, so it reads unknown, never 0.
   expect(day.providers).toEqual(
@@ -1252,7 +1277,8 @@ test('/cupos rejects a number outside 0 to 5 and stores nothing', async () => {
   await op.command(opMsg({ text: '/cupos 6' }));
 
   expect(kv.put).not.toHaveBeenCalledWith('founding-audits-left', expect.anything());
-  expect(kv.put).toHaveBeenCalledWith(expect.stringMatching(/^wa_usage:/), expect.anything());
+  // Use totals never touch KV: the reply counts into the SQLite store.
+  expect(kv.put).not.toHaveBeenCalledWith(expect.stringMatching(/^wa_usage:/), expect.anything());
   expect(toOperator()).toEqual(['Los cupos van de 0 a 5: /cupos <n>. · /help']);
 });
 

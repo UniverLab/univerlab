@@ -1,25 +1,16 @@
 // Daily WhatsApp agent-use totals: messages received and sent plus, per
 // provider and model, calls, failed calls and input/output tokens. Counts
-// only — no phone number, name or message text ever reaches these keys.
+// only — no phone number, name or message text ever reaches these rows.
 // Days are America/Bogota calendar keys (the lab's wall time), stored one
-// JSON document per day in SITE_STATE under `wa_usage:YYYY-MM-DD`.
+// row per day in the Operator Durable Object's SQLite `wa_usage` table.
+// The DO serializes its fetches, so events recorded at the same time are
+// all counted, and recording makes no KV write.
 //
-// Recording never delays or breaks an answer: recordDay never throws and
-// every call site schedules it through trackUsage (ctx.waitUntil where a
-// context exists, floating otherwise), never awaited before a reply.
+// This module is pure: types, token parsing and day-merge helpers only.
+// Recording and reading run inside Operator (usageRecord/usageRead) and
+// over its fetch; nothing here touches KV, SQLite or the network.
 
-import { bogotaDateKey } from './schedule';
-
-/** The smallest KV surface recordDay needs; structural so jest stubs it. */
-export interface UsageKV {
-  get(key: string): Promise<string | null>;
-  put(key: string, value: string): Promise<void>;
-}
-
-export interface UsageEnv {
-  SITE_STATE?: UsageKV;
-  WA_USAGE_SECRET?: string;
-}
+// (Bogota day keys come from schedule.ts at the call sites.)
 
 /** One model or messaging-API call to fold into today's totals. `raw` is
  *  the provider's raw response, when the caller has one; without it the
@@ -72,17 +63,11 @@ export function parseUsageWindow(raw: unknown): UsageWindow {
   return 30;
 }
 
-const DAY_KEY_PREFIX = 'wa_usage:';
-
 /** The provider label for Meta's messaging API (outbound WhatsApp sends).
  *  It never reports tokens, so its rows always read unknown. */
 export const MESSAGING_PROVIDER = 'meta-messaging';
 /** The model label for Meta's messaging API sends. */
 export const MESSAGING_MODEL = 'whatsapp';
-
-export function usageKeyForDay(day: string): string {
-  return DAY_KEY_PREFIX + day;
-}
 
 /** Keep provider/model labels short, single-line identifiers so a crafted
  *  model name can never smuggle text into the stored totals. */
@@ -102,11 +87,11 @@ function cleanTokens(value: unknown): number | null {
   return Math.floor(value);
 }
 
-function emptyDay(day: string): DayUsage {
+export function emptyDay(day: string): DayUsage {
   return { day, received: 0, sent: 0, sendFailed: 0, providers: [] };
 }
 
-function cleanDay(day: string, raw: unknown): DayUsage {
+export function cleanDay(day: string, raw: unknown): DayUsage {
   const out = emptyDay(day);
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return out;
   const r = raw as Record<string, unknown>;
@@ -168,7 +153,7 @@ export function readUsage(raw: unknown): { in: number; out: number } | null {
   return { in: input ?? 0, out: output ?? 0 };
 }
 
-function applyCall(day: DayUsage, call: ModelCall): void {
+export function applyCall(day: DayUsage, call: ModelCall): void {
   const provider = cleanLabel(call.provider);
   const model = cleanLabel(call.model);
   let row = day.providers.find((p) => p.provider === provider && p.model === model);
@@ -191,82 +176,13 @@ function applyCall(day: DayUsage, call: ModelCall): void {
   row.out = (row.out ?? 0) + tokens.out;
 }
 
-/** Fold one patch into today's stored totals. Read-modify-write on one
- *  KV key per Bogota day; resolves silently when SITE_STATE is absent or
- *  any step throws, so recording can never break an answer. */
-export async function recordDay(env: UsageEnv, patch: DayPatch, nowMs: number = Date.now()): Promise<void> {
-  try {
-    const kv = env.SITE_STATE;
-    if (!kv) return;
-    const day = bogotaDateKey(nowMs);
-    const key = usageKeyForDay(day);
-    let stored: unknown = null;
-    try {
-      const raw = await kv.get(key);
-      stored = raw === null ? null : (JSON.parse(raw) as unknown);
-    } catch {
-      stored = null;
-    }
-    const merged = cleanDay(day, stored);
-    merged.received += cleanCount(patch.received);
-    merged.sent += cleanCount(patch.sent);
-    merged.sendFailed += cleanCount(patch.sendFailed);
-    for (const call of Array.isArray(patch.models) ? patch.models : []) {
-      applyCall(merged, call);
-    }
-    await kv.put(key, JSON.stringify(merged));
-  } catch {
-    // Recording is best effort by design.
+/** Fold one patch into a day: message counters plus every model call.
+ *  Pure — the Operator persists the merged day with an UPSERT. */
+export function applyPatch(day: DayUsage, patch: DayPatch): void {
+  day.received += cleanCount(patch.received);
+  day.sent += cleanCount(patch.sent);
+  day.sendFailed += cleanCount(patch.sendFailed);
+  for (const call of Array.isArray(patch.models) ? patch.models : []) {
+    if (typeof call === 'object' && call !== null) applyCall(day, call as ModelCall);
   }
-}
-
-/** The last `days` Bogota days, newest last; missing days answer as zeros. */
-export async function readWindow(env: UsageEnv, days: UsageWindow, nowMs: number = Date.now()): Promise<DayUsage[]> {
-  const out: DayUsage[] = [];
-  for (let back = days - 1; back >= 0; back--) {
-    const day = bogotaDateKey(nowMs - back * 86400000);
-    let stored: DayUsage = emptyDay(day);
-    try {
-      const raw = await env.SITE_STATE?.get(usageKeyForDay(day));
-      stored = cleanDay(day, raw === null || raw === undefined ? null : (JSON.parse(raw) as unknown));
-    } catch {
-      stored = emptyDay(day);
-    }
-    out.push(stored);
-  }
-  return out;
-}
-
-const json = (obj: unknown, status = 200): Response =>
-  new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json; charset=utf-8' } });
-
-/** GET /internal/usage-status?window=7|30|90 behind the shared
- *  WA_USAGE_SECRET bearer: the last N Bogota days of agent-use totals.
- *  Counts only — the stored days carry no phone, name or message text. */
-export async function handleUsageStatus(request: Request, env: UsageEnv): Promise<Response> {
-  const secret = (env.WA_USAGE_SECRET ?? '').trim();
-  if (secret === '' || request.headers.get('Authorization') !== `Bearer ${secret}`) {
-    return json({ ok: false, error: 'unauthorized' }, 401);
-  }
-  const window = parseUsageWindow(new URL(request.url).searchParams.get('window'));
-  const days = await readWindow(env, window);
-  return json({ ok: true, window, days });
-}
-
-/** Schedule a usage write without ever delaying the caller: waitUntil
- *  where the context offers it, floating (recordDay never rejects)
- *  otherwise. */
-export function trackUsage(
-  ctx: { waitUntil(promise: Promise<unknown>): void } | undefined | null,
-  work: Promise<unknown>
-): void {
-  if (ctx && typeof ctx.waitUntil === 'function') {
-    try {
-      ctx.waitUntil(work);
-      return;
-    } catch {
-      // Fall through to the floating write below.
-    }
-  }
-  work.catch(() => {});
 }

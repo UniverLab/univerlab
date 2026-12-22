@@ -1320,11 +1320,13 @@ test('a handoff registers the client and posts a named note', async () => {
   // Model admission, register and the handoff throttle all reach the single
   // Operator owner, and the note travels as a post, never as a sendText.
   // The owner's contact list rides along: upsert, trail events and stage.
-  expect(fetchMock).toHaveBeenCalledTimes(10);
+  // Use totals ride the same stub as fire-and-forget usageRecords.
+  expect(fetchMock).toHaveBeenCalledTimes(12);
   const payloads = await notePosts(fetchMock);
   const actions = payloads.map((p) => (p as { action: string }).action);
   expect(actions.filter((a) => a === 'contactUpsert')).toHaveLength(3);
   expect(actions.filter((a) => a === 'contactEvent')).toHaveLength(3);
+  expect(actions.filter((a) => a === 'usageRecord')).toHaveLength(2);
   expect(payloads).toContainEqual(
     expect.objectContaining({ action: 'register', phone: CLIENT, kind: 'handoff' })
   );
