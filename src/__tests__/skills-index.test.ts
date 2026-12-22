@@ -108,6 +108,40 @@ describeVendored('index built from the vendored skills', () => {
   });
 });
 
+describe('univerlab-onboarding skill', () => {
+  const SKILL = 'univerlab-onboarding';
+  const dir = resolve(SKILLS_DIR, SKILL);
+
+  it('ships SKILL.md with front matter, plus README.md and LICENSE', () => {
+    for (const file of ['SKILL.md', 'README.md', 'LICENSE']) {
+      expect(existsSync(resolve(dir, file))).toBe(true);
+    }
+    const front = readFrontMatter(readFileSync(resolve(dir, 'SKILL.md'), 'utf8'));
+    expect(front.name).toBe(SKILL);
+    expect(front.description.length).toBeGreaterThan(0);
+    expect(front.license).toBe('MIT');
+  });
+
+  it('is picked up by the discovery index with a matching digest', () => {
+    const index = buildIndex(SKILLS_DIR);
+    const entry = index.skills.find((s) => s.name === SKILL);
+    expect(entry).toBeDefined();
+    expect(entry!.url).toBe(`https://univerlab.org/.well-known/agent-skills/${SKILL}/SKILL.md`);
+    expect(entry!.digest).toBe(digestOf(readFileSync(resolve(dir, 'SKILL.md'))));
+  });
+
+  it('quotes the six English starter prompts under their tool headings', async () => {
+    const { starterPromptCopy } = await import('../i18n/en-starter-prompts');
+    const skill = readFileSync(resolve(dir, 'SKILL.md'), 'utf8');
+    for (const id of Object.keys(starterPromptCopy.prompts)) {
+      expect(skill).toContain(`## ${id}`);
+      expect(skill).toContain(
+        starterPromptCopy.prompts[id as keyof typeof starterPromptCopy.prompts].text,
+      );
+    }
+  });
+});
+
 describe('_headers for the discovery paths', () => {
   const src = readFileSync(HEADERS, 'utf8');
 

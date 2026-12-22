@@ -242,6 +242,34 @@ describe('checkLlmsLinks', () => {
   });
 });
 
+describe('public llms.txt Starter prompts section', () => {
+  const text = readFileSync(resolve(__dirname, '../../public/llms.txt'), 'utf-8');
+  const section = text.slice(
+    text.indexOf('## Starter prompts'),
+    text.indexOf('# BEGIN GENERATED'),
+  );
+  const IDS = ['canopy', 'letria', 'gitkit', 'ghscaff', 'demostage', 'facetmedia'];
+
+  it('sits in the hand-written head and names the page anchor', () => {
+    expect(text).toContain('## Starter prompts');
+    expect(text.indexOf('## Starter prompts')).toBeLessThan(text.indexOf(LLMS_BEGIN));
+    expect(section).toContain('#starter-prompt');
+    expect(section).toContain('get_starter_prompt');
+  });
+
+  it('links every installable tool page at its canonical trailing-slash URL', () => {
+    for (const id of IDS) {
+      expect(section).toContain(`https://univerlab.org/${id}/`);
+    }
+  });
+
+  it('links the onboarding skill', () => {
+    expect(section).toContain(
+      'https://univerlab.org/.well-known/agent-skills/univerlab-onboarding/SKILL.md',
+    );
+  });
+});
+
 describe('checkLlmsFull', () => {
   it('passes a non-empty file under the limit and reports its size', () => {
     const dist = distFixture({ 'llms-full.txt': '# Head\n' });

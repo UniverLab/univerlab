@@ -174,7 +174,7 @@ const mailtoHref = `mailto:?subject=${encodeURIComponent(mailtoSubject)}&body=${
             <p class="install-note">{e.installNote}</p>
           )}
           {starter && (
-            <div class="starter-prompt" data-starter-prompt data-tool={id}>
+            <div class="starter-prompt" id="starter-prompt" data-starter-prompt data-tool={id}>
               <p class="starter-label">{starterUi.heading}</p>
               <p class="starter-intro">{starterUi.intro.replace('{tool}', exp.name)}</p>
               <div class="cmd starter-cmd" translate="no">

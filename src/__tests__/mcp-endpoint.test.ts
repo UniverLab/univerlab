@@ -147,6 +147,7 @@ describe('tools/list', () => {
     expect(tools.map((t: { name: string }) => t.name).sort()).toEqual([
       'about_univerlab',
       'get_roadmap',
+      'get_starter_prompt',
       'list_announcements',
       'translate_mission_date',
     ]);
@@ -154,7 +155,7 @@ describe('tools/list', () => {
 
   it('annotates every tool with the read-only MCP triple', async () => {
     const { tools } = await resultOf('tools/list');
-    expect(tools.length).toBe(4);
+    expect(tools.length).toBe(5);
     for (const tool of tools) {
       expect(tool.annotations).toEqual({
         readOnlyHint: true,
@@ -174,13 +175,14 @@ describe('tools/list', () => {
 // --------------------------------------------------------------- tools/call
 
 describe('tools/call', () => {
-  it('succeeds for each of the four tools', async () => {
+  it('succeeds for each of the five tools', async () => {
     globalThis.fetch = fakeFetch;
     for (const [name, args] of [
       ['get_roadmap', undefined],
       ['list_announcements', undefined],
       ['about_univerlab', undefined],
       ['translate_mission_date', { input: '2026-10-09' }],
+      ['get_starter_prompt', { tool: 'canopy' }],
     ] as [string, Record<string, unknown> | undefined][]) {
       const { result } = await (await toolCall(name, args)).json();
       expect(result.isError).toBe(false);
