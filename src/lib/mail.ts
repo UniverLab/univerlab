@@ -236,3 +236,20 @@ export function boxLabel(
   if (n === 1) return copy.openOne;
   return copy.open.replace('{n}', String(n));
 }
+
+/** The longest start of `text` that `fits`, cut between words and closed with
+ *  an ellipsis; the whole text when it fits, and nothing when not even one
+ *  word does. */
+export function fitText(text: string, fits: (candidate: string) => boolean): string {
+  if (fits(text)) return text;
+  const ends = [...text.matchAll(/\S+/g)].map((m) => m.index + m[0].length);
+  const cut = (n: number) => text.slice(0, ends[n - 1]).replace(/[\s.,;:—–-]+$/u, '') + '…';
+  let low = 0;
+  let high = ends.length - 1;
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2);
+    if (fits(cut(mid))) low = mid;
+    else high = mid - 1;
+  }
+  return low > 0 ? cut(low) : '';
+}
