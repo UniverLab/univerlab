@@ -5,6 +5,7 @@ import type { Dict } from './en';
 import { experiments } from './es-experiments.ts';
 import { sign } from './es-sign.ts';
 import { admin } from './es-admin.ts';
+import { novena, whatsappBubble } from './es-novena.ts';
 import { PRICES, formatCop } from '../lib/prices.ts';
 
 export const es: Dict = {
@@ -626,11 +627,8 @@ export const es: Dict = {
   sites: { nav: 'Sitios de UniverLab' },
   plate: { roadmap: 'roadmap', lastLog: 'último registro', none: '—', release: 'versión' },
   hints: { palette: 'Pulsa <kbd>/</kbd> para ver los comandos', themeMark: 'El sol y la luna de arriba cambian entre día y noche', branch: 'La etiqueta de la rama abre un pequeño rastro de terminal' },
-  whatsappBubble: {
-    label: 'Hablar con el Banco de trabajo por WhatsApp',
-    aria: 'Hablar con el Banco de trabajo por WhatsApp',
-    prefix: 'Hola, vengo de la página',
-  },
+  whatsappBubble,
+  novena,
   builtWithSegments: {
     canopy: 'Construido con',
     ghscaff: 'Repositorio configurado con',

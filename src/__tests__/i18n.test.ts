@@ -104,6 +104,20 @@ describe('i18n system', () => {
       }
     });
 
+    it('novena gift keys are present and non-empty in both languages', () => {
+      // Given: The bilingual gift page copy
+      // When: We check the keys the /novena/ pages render
+      // Then: Title, heading, blurb, open-button and language note exist
+      // in both languages with no empty string
+      for (const k of ['title', 'heading', 'blurb', 'open', 'note'] as const) {
+        expect(typeof en.novena[k]).toBe('string');
+        expect(en.novena[k].length).toBeGreaterThan(0);
+        expect(typeof es.novena[k]).toBe('string');
+        expect(es.novena[k].length).toBeGreaterThan(0);
+      }
+      expect(Object.keys(en.novena).sort()).toEqual(Object.keys(es.novena).sort());
+    });
+
     it('should have same experiment IDs in both languages', () => {
       // Given: Experiments sections in both dictionaries
       // When: We compare experiment IDs

@@ -4,6 +4,7 @@
 import { experiments } from './en-experiments.ts';
 import { sign } from './en-sign.ts';
 import { admin } from './en-admin.ts';
+import { novena, whatsappBubble } from './en-novena.ts';
 import { PRICES, formatCop } from '../lib/prices.ts';
 
 export const en = {
@@ -629,11 +630,8 @@ export const en = {
   sites: { nav: 'UniverLab sites' },
   plate: { roadmap: 'roadmap', lastLog: 'last log', none: '—', release: 'release' },
   hints: { palette: 'Press <kbd>/</kbd> for commands', themeMark: 'The sun and the moon at the top switch between day and night', branch: 'The branch label opens a small terminal trace' },
-  whatsappBubble: {
-    label: 'Chat with the Workbench on WhatsApp',
-    aria: 'Chat with the Workbench on WhatsApp',
-    prefix: 'Hi, I come from the page',
-  },
+  whatsappBubble,
+  novena,
   // The plate-area "built with" segments — rendered as `<segment> <tool link>` per the
   // experiment's registry builtWith list, joined with dim ' · ' separators.
   builtWithSegments: {

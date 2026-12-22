@@ -130,6 +130,31 @@ describe('reportEvent', () => {
     expect(document.cookie).toBe('');
   });
 
+  it('beacons guide_open with the Novena campaign UTM', async () => {
+    saveUtm({ utm_source: 'whatsapp', utm_medium: 'chat', utm_campaign: 'novena-guia' });
+    const calls: Array<{ url: string; data: Blob }> = [];
+    Object.defineProperty(window.navigator, 'sendBeacon', {
+      value: jest.fn((url: string, data: Blob) => {
+        calls.push({ url, data });
+        return true;
+      }),
+      configurable: true,
+    });
+    reportEvent('guide_open');
+    expect(calls).toHaveLength(1);
+    const text = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as string);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsText(calls[0].data);
+    });
+    const body = JSON.parse(text) as Record<string, string>;
+    expect(body['event']).toBe('guide_open');
+    expect(body['utm_source']).toBe('whatsapp');
+    expect(body['utm_medium']).toBe('chat');
+    expect(body['utm_campaign']).toBe('novena-guia');
+  });
+
   it('falls back to keepalive fetch when sendBeacon is absent', () => {
     saveUtm({ utm_source: 'x' });
     const fetchMock = jest.fn(() => Promise.resolve(new Response()));

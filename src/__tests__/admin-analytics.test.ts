@@ -216,6 +216,35 @@ describe('admin analytics queries', () => {
     ]);
   });
 
+  it('carries both Novena rows, arrivals and openings, for the gift campaign', async () => {
+    const funnel = [
+      { event: 'landing', path: '/novena', utm_source: 'whatsapp', utm_medium: 'chat', utm_campaign: 'novena-guia', count: 12 },
+      { event: 'guide_open', path: '/novena', utm_source: 'whatsapp', utm_medium: 'chat', utm_campaign: 'novena-guia', count: 7 },
+    ];
+    const res = await handleAdminAnalytics(get('/api/admin-analytics?window=30', 'owner-jwt'), envOf(creds()), {
+      ...deps,
+      fetchImpl: sqlFetch({ funnel, installs: [] }, []),
+    });
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(body['ok']).toBe(true);
+    const rows = body['funnel'] as Array<Record<string, unknown>>;
+    expect(rows).toHaveLength(2);
+    // No query change for the campaign: the aggregate already groups by
+    // event and UTM, so arrivals and openings render as their own rows.
+    expect(rows.find((r) => r['event'] === 'landing')).toMatchObject({
+      path: '/novena',
+      utm_source: 'whatsapp',
+      utm_campaign: 'novena-guia',
+      count: 12,
+    });
+    expect(rows.find((r) => r['event'] === 'guide_open')).toMatchObject({
+      path: '/novena',
+      utm_source: 'whatsapp',
+      utm_campaign: 'novena-guia',
+      count: 7,
+    });
+  });
+
   it('serves a cache hit without calling the SQL API', async () => {
     const { cache, puts } = cacheStub();
     const cached = new Response(JSON.stringify({ ok: true, window: 30, funnel: [], installs: [] }), {

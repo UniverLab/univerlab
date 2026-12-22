@@ -3,7 +3,7 @@
  *
  *   GET /health      → `ok` (Cron liveness, no auth, no state)
  *   GET /api/status  → JSON snapshot (`Cache-Control: public, max-age=60`)
- *   GET / and /en    → Canopy-style HTML (`Cache-Control: public, max-age=30`)
+ *   GET / and /en    → UniverLab retro HTML (`Cache-Control: public, max-age=30`)
  *
  * The Cron handler (`scheduled`) runs the probes and persists exactly 2 KV
  * keys per run (`latest` + `history`), safely inside Workers Free limits.
@@ -11,7 +11,7 @@
 
 import { HISTORY_LIMIT, pushHistory, runProbes, toSnapshot, uptimePct } from './probes';
 import type { HistoryEntry, ProbeEnv, StatusSnapshot } from './probes';
-import { renderStatusPage } from './render';
+import { PLATE_SWAP_SCRIPT_CSP_HASH, THEME_SCRIPT_CSP_HASH, renderStatusPage } from './render';
 
 export interface Env extends ProbeEnv {
   STATUS_KV: KVNamespace;
@@ -47,7 +47,7 @@ const HTML_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'no-referrer',
   'Content-Security-Policy':
-    "default-src 'none'; style-src 'unsafe-inline' fonts.googleapis.com; font-src fonts.gstatic.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    `default-src 'none'; img-src https://univerlab.org; style-src 'unsafe-inline' fonts.googleapis.com; font-src fonts.gstatic.com; script-src 'sha256-${THEME_SCRIPT_CSP_HASH}' 'sha256-${PLATE_SWAP_SCRIPT_CSP_HASH}'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
 };
 
 const JSON_HEADERS = {

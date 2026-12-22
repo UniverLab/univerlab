@@ -1,0 +1,67 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { useTranslations } from '../i18n';
+
+// The Novena gift: unlinked from the navigation and `noindex` — it is the
+// gift of whoever writes to WhatsApp, reached through the tagged gift link
+// the agent sends. The edge counts the arrival (`landing` with the campaign
+// UTM); the anchor below counts the opening (`guide_open`) from a click
+// handler that never blocks the navigation, so the PDF opens even when the
+// count cannot be recorded or JavaScript is off.
+const t = useTranslations('en');
+const n = t.novena;
+// The direct PDF on library.univerlab.org (see GUIDE_PDF_LINK in
+// workers/whatsapp/src/promo.ts): linked, never counted server-side.
+const GUIDE_PDF_LINK = 'https://library.univerlab.org/guias/fabrica-de-software.pdf';
+---
+<BaseLayout title={n.title} description={n.blurb} noindex circadian>
+  <section class="wrap opening">
+    <div class="page-open">
+      <div class="page-open-text">
+        <span class="label">UniverLab · Novena</span>
+        <h1>{n.heading}</h1>
+        <p class="intro">{n.blurb}</p>
+        <p>
+          <a id="guide-open" class="novena-open" href={GUIDE_PDF_LINK} target="_blank" rel="noopener">
+            {n.open}
+          </a>
+        </p>
+        <p><small>{n.note}</small></p>
+      </div>
+    </div>
+  </section>
+  <script>
+    import { reportEvent } from '../lib/campaign';
+    (function () {
+      // One aggregate `guide_open` per tap, with the tab's campaign UTM.
+      // No preventDefault: the PDF opens even when the count fails.
+      try {
+        var a = document.getElementById('guide-open');
+        if (a) {
+          a.addEventListener('click', function () {
+            try { reportEvent('guide_open'); } catch {}
+          });
+        }
+      } catch {}
+    })();
+  </script>
+</BaseLayout>
+
+<style>
+  .opening {
+    padding-block: 3rem 4rem;
+  }
+  .novena-open {
+    display: inline-block;
+    margin-top: 0.6rem;
+    padding: 0.7rem 1.4rem;
+    border: 1px solid var(--ink);
+    border-radius: 999px;
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .novena-open:hover {
+    background: var(--ink);
+    color: var(--bg);
+  }
+</style>
