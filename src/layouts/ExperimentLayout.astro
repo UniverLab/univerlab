@@ -434,6 +434,9 @@ const mailtoHref = `mailto:?subject=${encodeURIComponent(mailtoSubject)}&body=${
   .starter-label { margin: 0; font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--essence); }
   .starter-intro { margin: 0; font-size: 0.78rem; color: #a8a294; line-height: 1.45; }
   .starter-pre { flex: 1; margin: 0; padding: 0.7rem 0.9rem; min-width: 0; overflow-x: auto; white-space: pre-wrap; word-break: break-word; font-family: var(--font-mono); font-size: 0.78rem; line-height: 1.5; color: #ecebe4; }
+  /* A window onto the prompt, not the whole of it: it is meant to be copied,
+     and in full it buries the page (and the copy button) on a phone. */
+  .starter-pre { max-height: 15rem; overflow-y: auto; }
   .starter-guide { margin: 0; font-size: 0.78rem; }
   .starter-guide a { color: var(--essence); }
   .seal { display: inline-flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.25rem 0 0; font-family: var(--font-mono); font-size: 0.75rem; letter-spacing: 0.04em; }
