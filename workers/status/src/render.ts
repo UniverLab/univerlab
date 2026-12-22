@@ -1,9 +1,8 @@
 /**
- * univerlab-status — circadian editorial HTML page.
+ * univerlab-status — Canopy-style HTML page.
  *
- * Server-rendered: no external bundles, no blocking JS. The day/night switch
- * is a pure-CSS checkbox (`:has`), so the page works with JS disabled.
- * Every string is escaped before interpolation.
+ * Server-rendered: no external bundles, no blocking JS. Fonts come from
+ * Google Fonts; every string is escaped before interpolation.
  */
 
 import type { HistoryEntry, Overall, ProbeResult } from './probes';
@@ -67,34 +66,24 @@ export function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;');
 }
 
-/** 288 five-minute samples collapse into 48 thirty-minute buckets per service. */
-export function bucketize(history: HistoryEntry[], serviceId: string): Array<'up' | 'warn' | 'down' | 'empty'> {
-  const samples = history.map((entry) => entry.services.find((s) => s.id === serviceId));
-  const buckets: Array<'up' | 'warn' | 'down' | 'empty'> = [];
-  for (let i = 0; i < 48; i += 1) {
-    const slice = samples.slice(i * 6, i * 6 + 6).filter((s) => s !== undefined);
-    if (slice.length === 0) {
-      buckets.push('empty');
-      continue;
-    }
-    const ok = slice.filter((s) => s!.ok).length;
-    if (ok === slice.length) buckets.push('up');
-    else if (ok === 0) buckets.push('down');
-    else buckets.push('warn');
-  }
-  return buckets;
+/** Last 288 five-minute samples per service: one cell per check. */
+export function bucketize(history: HistoryEntry[], serviceId: string): Array<'up' | 'down' | 'empty'> {
+  return history.slice(-288).map((entry) => {
+    const sample = entry.services.find((s) => s.id === serviceId);
+    if (sample === undefined) return 'empty';
+    return sample.ok ? 'up' : 'down';
+  });
 }
 
-const TICK_CLASS: Record<'up' | 'warn' | 'down' | 'empty', string> = {
+const TICK_CLASS: Record<'up' | 'down' | 'empty', string> = {
   up: 't-up',
-  warn: 't-warn',
   down: 't-down',
   empty: 't-empty',
 };
 
-function ticksHtml(buckets: Array<'up' | 'warn' | 'down' | 'empty'>): string {
-  return buckets
-    .map((b, i) => `<i class="${TICK_CLASS[b]}" title="bucket ${i + 1}/48: ${b}"></i>`)
+function ticksHtml(cells: Array<'up' | 'down' | 'empty'>): string {
+  return cells
+    .map((b, i) => `<i class="${TICK_CLASS[b]}" title="sample ${i + 1}/288: ${b}"></i>`)
     .join('');
 }
 
@@ -104,18 +93,31 @@ function pillFor(result: ProbeResult, lang: StatusLang): { cls: Overall; label: 
   return { cls: 'operational', label: COPY[lang].pill.operational };
 }
 
-function rowHtml(result: ProbeResult, history: HistoryEntry[], lang: StatusLang): string {
+const PILL_DOT: Record<Overall, string> = {
+  operational: 's-up',
+  degraded: 's-warn',
+  outage: 's-down',
+};
+
+function cardHtml(result: ProbeResult, history: HistoryEntry[], lang: StatusLang): string {
   const pill = pillFor(result, lang);
   const latency = result.ok ? `${result.latency_ms} ms` : '—';
-  const buckets = bucketize(history, result.id);
-  const up = buckets.filter((b) => b === 'up').length;
-  const stripLabel = `${result.id}: ${up}/48 half-hour buckets ok in the last 24h`;
+  const cells = bucketize(history, result.id);
+  const up = cells.filter((b) => b === 'up').length;
+  const stripLabel = `${result.id}: ${up}/288 samples ok in the last 24h`;
   return (
-    `<div class="row">` +
+    `<div class="service">` +
+    `<div class="card">` +
+    `<div class="card-top">` +
     `<span class="name">${escapeHtml(result.id)}</span>` +
-    `<span class="ticks" role="img" aria-label="${escapeHtml(stripLabel)}">${ticksHtml(buckets)}</span>` +
+    `<span class="pill p-${pill.cls}"><i class="sdot ${PILL_DOT[pill.cls]}" aria-hidden="true"></i>${escapeHtml(pill.label)}</span>` +
+    `</div>` +
+    `<div class="meta">` +
     `<span class="lat">${escapeHtml(latency)}</span>` +
-    `<span class="pill p-${pill.cls}">• ${escapeHtml(pill.label)}</span>` +
+    `<span class="checked">${escapeHtml(result.checked_at)}</span>` +
+    `</div>` +
+    `</div>` +
+    `<div class="strip" role="img" aria-label="${escapeHtml(stripLabel)}">${ticksHtml(cells)}</div>` +
     `</div>`
   );
 }
@@ -142,8 +144,9 @@ export function renderStatusPage(input: RenderInput, lang: StatusLang): string {
   const groupBlock = (title: string, rows: ProbeResult[]): string =>
     `<section class="group"><div class="group-head"><h2>${escapeHtml(title)}</h2>` +
     `<span class="group-sum">${rows.filter((r) => r.ok).length}/${rows.length}</span></div>` +
-    rows.map((r) => rowHtml(r, input.history, lang)).join('') +
-    `</section>`;
+    `<div class="cards">` +
+    rows.map((r) => cardHtml(r, input.history, lang)).join('') +
+    `</div></section>`;
 
   return `<!doctype html>
 <html lang="${lang}">
@@ -151,78 +154,83 @@ export function renderStatusPage(input: RenderInput, lang: StatusLang): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>UniverLab · Status</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;1,400&family=Old+Standard+TT:ital,wght@0,400;0,700;1,400&family=Sometype+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
 :root{
---bg:#0a0b0e;--bg-raise:#101218;--ink:#e8e6e1;--ink-dim:#9a9890;--line:#23252c;
---accent:#c9a227;--ok:#22c55e;--warn:#f59e0b;--down:#ef4444;
---serif:Georgia,'Times New Roman',serif;--mono:ui-monospace,Menlo,Consolas,monospace;
+--page:#011d1c;--surface:#012624;--raised:#003734;
+--ink:#edfffe;--ink-dim:#bbc7c6;--ink-faint:#9aa8a7;
+--hair:rgba(255,255,255,.10);--teal:#3fb8b0;--on-teal:#011d1c;
+--ok:#3fd07a;--warn:#e09a2b;--down:#e08086;
+--card-r:16px;--ctl-r:6px;
+--display:'Old Standard TT',Georgia,serif;
+--text:'EB Garamond',Georgia,serif;
+--mono:'Sometype Mono',ui-monospace,Menlo,monospace;
 color-scheme:dark;
 }
-@media (prefers-color-scheme:light){
-:root{--bg:#f6f1e7;--bg-raise:#efe8d8;--ink:#1a1917;--ink-dim:#5c5850;--line:#d6cec0;
---accent:#87222c;color-scheme:light;}
-}
-body:has(#circadian:checked){
---bg:#f6f1e7;--bg-raise:#efe8d8;--ink:#1a1917;--ink-dim:#5c5850;--line:#d6cec0;
---accent:#87222c;color-scheme:light;
-}
-@media (prefers-color-scheme:light){
-body:has(#circadian:checked){
---bg:#0a0b0e;--bg-raise:#101218;--ink:#e8e6e1;--ink-dim:#9a9890;--line:#23252c;
---accent:#c9a227;color-scheme:dark;}
-}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--serif)}
-.page{max-width:62rem;margin:0 auto;padding:2rem 1.5rem 4rem}
+::selection{background:var(--teal);color:var(--on-teal)}
+body{margin:0;background:var(--page);color:var(--ink);font-family:var(--text);
+font-size:1.05rem;line-height:1.55}
+.page{max-width:62rem;margin:0 auto;padding:2rem 1.5rem 4rem;min-width:0}
 .topbar{display:flex;justify-content:space-between;align-items:center;
-border-bottom:1px solid var(--line);padding-bottom:1rem;margin-bottom:2.5rem}
-.brand{font-family:var(--mono);font-size:.75rem;letter-spacing:.18em;text-transform:uppercase}
-.top-right{display:flex;gap:1rem;align-items:center;font-family:var(--mono);font-size:.75rem}
+border-bottom:1px solid var(--hair);padding-bottom:1rem;margin-bottom:2rem}
+.brand{font-family:var(--display);font-size:1.15rem;letter-spacing:.02em}
+.brand .mark{color:var(--teal)}
+.top-right{font-family:var(--mono);font-size:.75rem}
 .top-right a{color:var(--ink-dim);text-decoration:none}
-.toggle{display:flex;gap:.4rem;align-items:center;color:var(--ink-dim);cursor:pointer}
-#circadian{accent-color:var(--accent)}
-.hero{display:flex;gap:1rem;align-items:baseline;margin-bottom:3rem;flex-wrap:wrap}
-.dot{width:.9rem;height:.9rem;border-radius:50%;flex:none;align-self:center}
+.hero{display:flex;gap:.9rem;align-items:center;margin-bottom:.75rem;flex-wrap:wrap}
+.dot{width:.9rem;height:.9rem;border-radius:50%;flex:none}
 .d-up{background:var(--ok);box-shadow:0 0 12px var(--ok)}
 .d-warn{background:var(--warn);box-shadow:0 0 12px var(--warn)}
 .d-down{background:var(--down);box-shadow:0 0 12px var(--down)}
-.hero h1{font-size:clamp(1.8rem,4vw,2.8rem);font-weight:400;margin:0}
+.hero h1{font-family:var(--display);font-size:2rem;font-weight:400;margin:0;color:var(--ink)}
 .hero p{font-family:var(--mono);font-size:.8rem;color:var(--ink-dim);width:100%;margin:.5rem 0 0}
-.group{border-top:1px solid var(--line);padding:1.5rem 0 2rem}
+.group{border-top:1px solid var(--hair);padding:1.5rem 0 2rem}
 .group-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:1rem}
-.group-head h2{font-family:var(--mono);font-size:.72rem;letter-spacing:.18em;
-text-transform:uppercase;color:var(--accent);margin:0;font-weight:400}
-.group-sum{font-family:var(--mono);font-size:.72rem;color:var(--ink-dim)}
-.row{display:grid;grid-template-columns:10rem 1fr 5rem auto;gap:1rem;align-items:center;
-padding:.55rem 0;border-top:1px solid var(--line);font-family:var(--mono);font-size:.8rem}
-.name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ticks{display:flex;gap:2px}
-.ticks i{width:3px;height:1.1rem;background:var(--line)}
-.ticks .t-up{background:var(--ok)}
-.ticks .t-warn{background:var(--warn)}
-.ticks .t-down{background:var(--down)}
-.lat{text-align:right;color:var(--ink-dim)}
-.pill{border:1px solid var(--line);border-radius:999px;padding:.15rem .7rem;
-font-size:.68rem;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
-.p-operational{color:var(--ok);border-color:var(--ok)}
-.p-degraded{color:var(--warn);border-color:var(--warn)}
-.p-outage{color:var(--down);border-color:var(--down)}
-.footer{border-top:1px solid var(--line);margin-top:2rem;padding-top:1rem;
+.group-head h2{font-family:var(--mono);font-size:.875rem;letter-spacing:.18em;
+text-transform:uppercase;color:var(--ink-faint);margin:0;font-weight:400}
+.group-sum{font-family:var(--mono);font-size:.875rem;color:var(--ink-dim)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(17rem,1fr));gap:1rem}
+.service{min-width:0}
+.card{background:var(--surface);border:1px solid var(--hair);
+border-radius:var(--card-r);padding:1rem 1.1rem}
+.card-top{display:flex;justify-content:space-between;align-items:center;gap:.75rem;margin-bottom:.5rem}
+.name{font-family:var(--mono);font-size:.85rem;color:var(--ink);
+overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.pill{display:inline-flex;align-items:center;gap:.45rem;border:1px solid var(--hair);
+border-radius:var(--ctl-r);padding:.2rem .65rem;font-family:var(--mono);
+font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;color:var(--ink)}
+.sdot{width:.55rem;height:.55rem;border-radius:50%;flex:none}
+.s-up{background:var(--ok)}
+.s-warn{background:var(--warn)}
+.s-down{background:var(--down)}
+.meta{display:flex;justify-content:space-between;gap:.75rem;
+font-family:var(--mono);font-size:.78rem;color:var(--ink-dim);margin-bottom:0}
+.lat{flex:none}
+.checked{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.strip{display:flex;gap:1px;overflow:hidden;margin-top:.55rem}
+.strip i{flex:1 1 0;min-width:0;height:6px;background:var(--raised);border-radius:1px}
+.strip .t-up{background:var(--ok)}
+.strip .t-down{background:var(--down)}
+.footer{border-top:1px solid var(--hair);margin-top:2rem;padding-top:1rem;
 display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;
 font-family:var(--mono);font-size:.75rem}
 .footer a{color:var(--ink-dim)}
-@media (max-width:640px){
-.row{grid-template-columns:1fr auto;grid-template-areas:"name pill" "ticks ticks" "lat lat"}
-.name{grid-area:name}.pill{grid-area:pill}.ticks{grid-area:ticks}.lat{grid-area:lat;text-align:left}
+a:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+@media (max-width:600px){
+.page{padding:1.5rem 1rem 3rem}
+.cards{grid-template-columns:1fr}
+.card{width:100%}
 }
 </style>
 </head>
 <body>
 <div class="page">
 <header class="topbar">
-<span class="brand">◆ UniverLab · Status</span>
+<span class="brand"><span class="mark">◆</span> UniverLab · Status</span>
 <span class="top-right">
-<label class="toggle" for="circadian"><input type="checkbox" id="circadian"> ☾/☀</label>
 <a href="https://${c.site}/">univerlab.org ↗</a>
 </span>
 </header>

@@ -95,7 +95,7 @@ describe('status worker', () => {
     await expect(res.text()).resolves.toBe('ok');
   });
 
-  it('all healthy -> operational, 200s, both groups and 48 ticks per service', async () => {
+  it('all healthy -> operational, 200s, both groups and 288 ticks per service', async () => {
     const store = kvStore();
     const env = { ...fullEnv(), STATUS_KV: store.ns };
     await runScheduled(env, publicOk as unknown as typeof fetch);
@@ -112,7 +112,7 @@ describe('status worker', () => {
     expect(body.overall).toBe('operational');
     expect(body.services).toHaveLength(8);
 
-    // Seed a full 24h window so the page has 48 ticks per service.
+    // Seed a full 24h window so the page has 288 ticks per service.
     store.map.set(
       'history',
       JSON.stringify(
@@ -138,6 +138,8 @@ describe('status worker', () => {
       const page = await worker.fetch(new Request(`https://status.univerlab.org${path}`), env);
       expect(page.status).toBe(200);
       expect(page.headers.get('Content-Security-Policy')).toContain("default-src 'none'");
+      expect(page.headers.get('Content-Security-Policy')).toContain('fonts.googleapis.com');
+      expect(page.headers.get('Content-Security-Policy')).toContain('fonts.gstatic.com');
       expect(page.headers.get('X-Content-Type-Options')).toBe('nosniff');
       expect(page.headers.get('Referrer-Policy')).toBe('no-referrer');
       const html = await page.text();
@@ -149,10 +151,98 @@ describe('status worker', () => {
         expect(html).toContain('Workers &amp; agents');
       }
       const tickCount = (html.match(/class="t-/g) ?? []).length;
-      expect(tickCount).toBe(8 * 48);
+      expect(tickCount).toBe(8 * 288);
     }
     const en = await (await worker.fetch(new Request('https://status.univerlab.org/en'), env)).text();
     expect(en).toContain('Public surfaces');
+  });
+
+  it('page wears the Canopy look: tokens, fonts, cards, hero and responsive strip', async () => {
+    const store = kvStore();
+    const env = { ...fullEnv(), STATUS_KV: store.ns };
+    await runScheduled(env, publicOk as unknown as typeof fetch);
+    const latest = JSON.parse(store.map.get('latest')!) as {
+      overall: string;
+      services: Array<{ id: string; group: string }>;
+    };
+    store.map.set(
+      'history',
+      JSON.stringify(
+        healthyHistory().map((entry) => ({
+          ...entry,
+          services: latest.services.map((s) => ({
+            id: s.id,
+            group: s.group,
+            ok: true,
+            status_code: 200,
+            latency_ms: 42,
+            checked_at: NOW,
+          })),
+        }))
+      )
+    );
+
+    const html = await (
+      await worker.fetch(new Request('https://status.univerlab.org/'), env)
+    ).text();
+
+    // Canopy palette tokens.
+    for (const hex of [
+      '#011d1c',
+      '#012624',
+      '#003734',
+      '#edfffe',
+      '#bbc7c6',
+      '#9aa8a7',
+      '#3fb8b0',
+      '#011d1c',
+      '#3fd07a',
+      '#e09a2b',
+      '#e08086',
+      'rgba(255,255,255,.10)',
+    ]) {
+      expect(html).toContain(hex);
+    }
+    expect(html).toContain('--card-r:16px');
+
+    // Canopy fonts from Google Fonts with the required fallbacks.
+    expect(html).toContain('fonts.googleapis.com');
+    expect(html).toContain('Old Standard TT');
+    expect(html).toContain('EB Garamond');
+    expect(html).toContain('Sometype Mono');
+    expect(html).toContain('Georgia,serif');
+    expect(html).toContain('ui-monospace,Menlo,monospace');
+
+    // Hero: overall state as a large display-font line.
+    expect(html).toContain('font-size:2rem');
+    expect(html).toContain('Todos los sistemas operativos');
+    expect(html).toContain('class="dot d-up"');
+
+    // One card per service: name, state with adjacent dot, latency, last check.
+    for (const svc of latest.services) {
+      expect(html).toContain(`>${svc.id}<`);
+    }
+    expect(html).toMatch(/class="lat">(\d+ ms|—)</);
+    expect(html).toContain(NOW);
+    expect(html).toMatch(/<span class="pill p-operational"><i class="sdot s-up"[^>]*><\/i>Operativo<\/span>/);
+    // History strip: 6px tall cells, one per five-minute check.
+    expect(html).toContain('height:6px');
+    expect(html).toContain('title="sample 1/288: up"');
+
+    // Narrow screens: single full-width column, no fixed cell widths.
+    expect(html).toContain('@media (max-width:600px)');
+    expect(html).toContain('grid-template-columns:1fr');
+
+    // Fixed palette: no circadian switch, no light-scheme overrides.
+    expect(html).not.toContain('circadian');
+    expect(html).not.toContain('prefers-color-scheme');
+
+    // Copy and group contract unchanged.
+    expect(html).toContain('◆');
+    expect(html).toContain('UniverLab · Status');
+    expect(html).toContain('Superficies públicas');
+    expect(html).toContain('Workers y agentes');
+    expect(html).toContain('GET /api/status (JSON)');
   });
 
   it('one non-core timeout -> degraded without failing the Cron run', async () => {
