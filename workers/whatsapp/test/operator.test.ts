@@ -520,6 +520,44 @@ test('/recap <name> asks the model and ends with the last client message verbati
   expect(env.AI.run).toHaveBeenCalledTimes(1);
 });
 
+test('/recap ana counts the model call and the reply in the daily totals', async () => {
+  const { ctx } = makeCtx();
+  const kv = siteState();
+  const env = { ...makeEnv(undefined, undefined, { last: 'quiero la consulta del lunes' }), SITE_STATE: kv };
+  const op = new Operator(ctx as never, env as never);
+  await register(op, { name: 'Ana' });
+
+  await op.command(opMsg({ text: '/recap ana' }));
+  // The counting write rides waitUntil (absent in this stub), so it lands
+  // floating: wait a tick before reading the stored day.
+  await new Promise((r) => setTimeout(r, 20));
+
+  const key = [...kv.store.keys()].find((k) => k.startsWith('wa_usage:'));
+  expect(key).toBeDefined();
+  const day = JSON.parse(kv.store.get(key!) as string);
+  expect(day.sent).toBe(1);
+  // The text model reports no token use here, so it reads unknown, never 0.
+  expect(day.providers).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ provider: 'workers-ai', calls: 1, failed: 0, in: null, out: null, unknown: true }),
+    ])
+  );
+  // The messaging API never reports tokens either.
+  expect(day.providers).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        provider: 'meta-messaging',
+        model: 'whatsapp',
+        calls: 1,
+        failed: 0,
+        in: null,
+        out: null,
+        unknown: true,
+      }),
+    ])
+  );
+});
+
 test('/response sends the text once, stores it, and keeps the agent in charge', async () => {
   const { ctx } = makeCtx();
   const env = makeEnv();
@@ -1213,7 +1251,8 @@ test('/cupos rejects a number outside 0 to 5 and stores nothing', async () => {
 
   await op.command(opMsg({ text: '/cupos 6' }));
 
-  expect(kv.put).not.toHaveBeenCalled();
+  expect(kv.put).not.toHaveBeenCalledWith('founding-audits-left', expect.anything());
+  expect(kv.put).toHaveBeenCalledWith(expect.stringMatching(/^wa_usage:/), expect.anything());
   expect(toOperator()).toEqual(['Los cupos van de 0 a 5: /cupos <n>. · /help']);
 });
 

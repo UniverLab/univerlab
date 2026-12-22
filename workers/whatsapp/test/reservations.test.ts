@@ -136,6 +136,45 @@ test('the refusal never calls the text model', async () => {
   expect(sendText).toHaveBeenCalledWith(ENV, '573001112222', LIMIT_TEXT['free-limit'].en);
 });
 
+test('a refusal reports its client send through onSend', async () => {
+  const sends: boolean[] = [];
+  await refuseAndHandOff(
+    ENV as never,
+    {
+      lang: 'es',
+      phone: '573001112222',
+      name: 'Ana',
+      service: 'consultation',
+      brief: ['goal x'],
+      reason: 'hold-cap',
+    },
+    (ok) => {
+      sends.push(ok);
+    }
+  );
+  expect(sends).toEqual([true]);
+});
+
+test('a refusal reports a failed client send through onSend', async () => {
+  (sendText as jest.Mock).mockResolvedValueOnce(false);
+  const sends: boolean[] = [];
+  await refuseAndHandOff(
+    ENV as never,
+    {
+      lang: 'es',
+      phone: '573001112222',
+      name: 'Ana',
+      service: 'consultation',
+      brief: ['goal x'],
+      reason: 'hold-cap',
+    },
+    (ok) => {
+      sends.push(ok);
+    }
+  );
+  expect(sends).toEqual([false]);
+});
+
 function guardEnv(handler: (body: Record<string, unknown>) => unknown) {
   const fetchMock = jest.fn(async (req: Request) => new Response(JSON.stringify(handler((await req.json()) as Record<string, unknown>)), { status: 200 }));
   return {

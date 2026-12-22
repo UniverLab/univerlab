@@ -71,6 +71,11 @@ interface VoiceEnv {
   WA_ACCESS_TOKEN: string;
 }
 
+/** Where one transcription reports its use: the speech model and whether
+ *  it heard anything. The transcript carries no token report, so the
+ *  caller always records it as unknown tokens. */
+export type TranscribeReport = (info: { model: string; ok: boolean }) => void;
+
 /** Download a voice note from the WhatsApp Cloud API media endpoint and
  *  transcribe it with the speech-to-text model on Cloudflare Workers AI.
  *  The audio itself is never stored: only the returned transcript is kept.
@@ -81,20 +86,39 @@ export async function transcribe(
   cfg: VoiceConfig,
   mediaId: string,
   lang: Lang,
-  fetchFn: typeof fetch = fetch
+  fetchFn: typeof fetch = fetch,
+  onUsage?: TranscribeReport
 ): Promise<Transcription> {
+  const report = (ok: boolean): void => {
+    try {
+      onUsage?.({ model: cfg.model, ok });
+    } catch {
+      /* usage reporting never breaks the transcription */
+    }
+  };
   try {
     const bytes = await downloadAudio(env, mediaId, fetchFn);
-    if (bytes === null) return { ok: false };
+    if (bytes === null) {
+      report(false);
+      return { ok: false };
+    }
     const res = (await env.AI.run(cfg.model, {
       ...buildInput(cfg.model, bytes, lang),
       ...cfg.options,
     })) as { text?: unknown };
-    if (!res || typeof res.text !== 'string') return { ok: false };
+    if (!res || typeof res.text !== 'string') {
+      report(false);
+      return { ok: false };
+    }
     const text = res.text.trim();
-    if (text === '') return { ok: false };
+    if (text === '') {
+      report(false);
+      return { ok: false };
+    }
+    report(true);
     return { ok: true, text };
   } catch {
+    report(false);
     return { ok: false };
   }
 }

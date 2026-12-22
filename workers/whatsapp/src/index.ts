@@ -1,4 +1,5 @@
 import { parseInbound, parseStatuses, verifySignature } from './meta';
+import { handleUsageStatus, recordDay, trackUsage } from './usage';
 import type { Env } from './env';
 
 export { Conversation } from './conversation';
@@ -101,6 +102,9 @@ export default {
         }
       }
       for (const m of parseInbound(payload)) {
+        // Every inbound message counts toward today's use totals, operator
+        // commands included; recording rides waitUntil, never the reply.
+        trackUsage(ctx, recordDay(env, { received: 1 }));
         // Messages from the operator's own number are commands, never
         // client conversations; every other number never runs commands.
         const operator = (env.OPERATOR_PHONE ?? '').replace(/\D/g, '');
@@ -131,6 +135,11 @@ export default {
     }
     if (req.method === 'POST' && url.pathname === '/internal/booking-notify') {
       return handleBookingNotify(req, env);
+    }
+    // Owner-only read of the daily agent-use totals, behind the shared
+    // WA_USAGE_SECRET bearer. The site proxies it after its own owner gate.
+    if (req.method === 'GET' && url.pathname === '/internal/usage-status') {
+      return handleUsageStatus(req, env);
     }
     // The site's signing flow reports here when a document is signed: one
     // line through the operator gate, so quiet hours and away still hold it.

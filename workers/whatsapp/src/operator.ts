@@ -21,6 +21,14 @@ import { PROMO_CATALOGUE, claimGift, claimSlot, promoListText, promoPreviewText 
 import { FOUNDING_TOTAL, writeFoundingLeft } from '../../../src/lib/founding-spots.ts';
 import { modelConfig, runModel } from './brain';
 import { chainRunner } from './provider';
+import {
+  MESSAGING_MODEL,
+  MESSAGING_PROVIDER,
+  recordDay,
+  trackUsage,
+  type DayPatch,
+  type ModelCall,
+} from './usage';
 import { recapPrompt, recapData, parseRecap, HANDOFF_TTL_MS, isStaleHandoff } from './recap';
 import { calendarCall } from './reservations';
 import { contactKey } from './limits';
@@ -91,6 +99,41 @@ export class Operator extends DurableObject<Env> {
     ctx.blockConcurrencyWhile(async () => {
       this.ensureSchema();
     });
+  }
+
+  /** Fold one patch into today's agent-use totals without ever delaying
+   *  the reply: recordDay never throws and waitUntil keeps the write out
+   *  of the answer path. */
+  private countUsage(patch: DayPatch): void {
+    trackUsage(this.ctx, recordDay(this.env, patch));
+  }
+
+  /** One model call folded into today's totals. */
+  private countCall(call: ModelCall): void {
+    this.countUsage({ models: [call] });
+  }
+
+  /** A Meta messaging-API send folded into today's totals: the API never
+   *  reports tokens, so its rows always read unknown, never zero. */
+  private countSend(ok: boolean): void {
+    this.countUsage(
+      ok
+        ? { sent: 1, models: [{ provider: MESSAGING_PROVIDER, model: MESSAGING_MODEL, ok: true }] }
+        : { sendFailed: 1, models: [{ provider: MESSAGING_PROVIDER, model: MESSAGING_MODEL, ok: false }] }
+    );
+  }
+
+  /** An operator- or client-bound text send that counts itself in today's
+   *  totals. Resolves like sendText; counting never throws. */
+  private async sendCounted(address: string, body: string): Promise<boolean> {
+    let ok = false;
+    try {
+      ok = await sendText(this.env, address, body);
+    } catch {
+      ok = false;
+    }
+    this.countSend(ok);
+    return ok;
   }
 
   private ensureSchema(): void {
@@ -296,8 +339,9 @@ export class Operator extends DurableObject<Env> {
     const template = this.env.OPERATOR_ALERT_TEMPLATE;
     if (!template) return;
     try {
-      await sendTemplate(this.env, operator, template);
+      this.countSend(await sendTemplate(this.env, operator, template));
     } catch {
+      this.countSend(false);
       /* the note stays queued regardless */
     }
   }
@@ -349,8 +393,10 @@ export class Operator extends DurableObject<Env> {
     let res: Awaited<ReturnType<typeof sendTextDetailed>>;
     try {
       res = await sendTextDetailed(this.env, operator, body);
+      this.countSend(res.ok);
     } catch {
       // A thrown send never had a template reason: email and queue only.
+      this.countSend(false);
       if (isSummary) {
         for (const n of opts.notes!) {
           this.enqueueRetained({ ...n, emailSent: true });
@@ -828,7 +874,7 @@ export class Operator extends DurableObject<Env> {
       await this.deliver({ name: pass.name, text: 'liberada por inactividad', tag: 'DIRECTO', priority: 'normal' });
     } else {
       try {
-        await sendText(this.env, operator, '[' + pass.name + '] liberada por inactividad');
+        await this.sendCounted(operator, '[' + pass.name + '] liberada por inactividad');
       } catch {
         /* the queued notes below still follow */
       }
@@ -929,13 +975,13 @@ export class Operator extends DurableObject<Env> {
     const parsed: Parsed | null = parseCommand(text);
     if (!parsed) {
       if (looksLegacy(text)) {
-        await sendText(this.env, m.from, HELP);
+        await this.sendCounted(m.from, HELP);
         return;
       }
       // Anything that reads as a command is answered here, even while a
       // passthrough is open: a command never reaches the client.
       if (text.trim().startsWith('/')) {
-        await sendText(this.env, m.from, err('No reconozco ese comando.'));
+        await this.sendCounted(m.from, err('No reconozco ese comando.'));
         return;
       }
       // A passthrough owns plain operator text; outside one it may be an
@@ -950,11 +996,11 @@ export class Operator extends DurableObject<Env> {
       return;
     }
     if (parsed.cmd === 'help') {
-      await sendText(this.env, m.from, HELP);
+      await this.sendCounted(m.from, HELP);
       return;
     }
     if (parsed.cmd === 'recap' && !parsed.name) {
-      await sendText(this.env, m.from, await this.recapList(Date.now()));
+      await this.sendCounted(m.from, await this.recapList(Date.now()));
       return;
     }
     if (parsed.cmd === 'recap' && parsed.name) {
@@ -963,13 +1009,13 @@ export class Operator extends DurableObject<Env> {
     }
     if (parsed.cmd === 'afk') {
       this.setAway(true);
-      await sendText(this.env, m.from, es.wa.quiet.afkOn);
+      await this.sendCounted(m.from, es.wa.quiet.afkOn);
       return;
     }
     if (parsed.cmd === 'active') {
       // Only /active ends the away state; any other command keeps it.
       this.setAway(false);
-      await sendText(this.env, m.from, es.wa.quiet.afkOff);
+      await this.sendCounted(m.from, es.wa.quiet.afkOff);
       await this.flushSummary();
       return;
     }
@@ -982,20 +1028,20 @@ export class Operator extends DurableObject<Env> {
       const raw = parsed.name as string;
       const n = /^\d+$/.test(raw) ? parseInt(raw, 10) : NaN;
       if (!Number.isInteger(n) || n < 0 || n > FOUNDING_TOTAL) {
-        await sendText(this.env, m.from, err(`Los cupos van de 0 a ${FOUNDING_TOTAL}: /cupos <n>.`));
+        await this.sendCounted(m.from, err(`Los cupos van de 0 a ${FOUNDING_TOTAL}: /cupos <n>.`));
         return;
       }
       if (!this.env.SITE_STATE) {
-        await sendText(this.env, m.from, 'No pude guardar los cupos. Intenta de nuevo en un momento.');
+        await this.sendCounted(m.from, 'No pude guardar los cupos. Intenta de nuevo en un momento.');
         return;
       }
       try {
         await writeFoundingLeft(this.env.SITE_STATE, n);
       } catch {
-        await sendText(this.env, m.from, 'No pude guardar los cupos. Intenta de nuevo en un momento.');
+        await this.sendCounted(m.from, 'No pude guardar los cupos. Intenta de nuevo en un momento.');
         return;
       }
-      await sendText(this.env, m.from, `Cupos fundadores: quedan ${n} de ${FOUNDING_TOTAL}.`);
+      await this.sendCounted(m.from, `Cupos fundadores: quedan ${n} de ${FOUNDING_TOTAL}.`);
       return;
     }
     // The promo catalogue needs no open conversation: `/promo` lists every
@@ -1004,39 +1050,39 @@ export class Operator extends DurableObject<Env> {
     if (parsed.cmd === 'promo') {
       const raw = parsed.name;
       if (!raw) {
-        await sendText(this.env, m.from, promoListText(PROMO_CATALOGUE, this.ctx.storage.sql));
+        await this.sendCounted(m.from, promoListText(PROMO_CATALOGUE, this.ctx.storage.sql));
         return;
       }
       const preview = promoPreviewText(PROMO_CATALOGUE, raw, this.ctx.storage.sql);
-      await sendText(this.env, m.from, preview ?? err('No hay promoción con ese código.'));
+      await this.sendCounted(m.from, preview ?? err('No hay promoción con ese código.'));
       return;
     }
     const row = this.lookup(parsed.name as string);
     if (!row) {
-      await sendText(this.env, m.from, err('No hay conversación abierta con [' + (parsed.name as string) + '].'));
+      await this.sendCounted(m.from, err('No hay conversación abierta con [' + (parsed.name as string) + '].'));
       return;
     }
     if (parsed.cmd === 'response') {
       const body = parsed.text as string;
       let sent = false;
       try {
-        sent = await sendText(this.env, row.phone, body);
+        sent = await this.sendCounted(row.phone, body);
       } catch {
         sent = false;
       }
       if (!sent) {
-        await sendText(this.env, m.from, 'No pude enviar el mensaje a [' + row.name + '].');
+        await this.sendCounted(m.from, 'No pude enviar el mensaje a [' + row.name + '].');
         return;
       }
       // The agent stays in charge: it keeps answering and may hand off again.
       await this.control(row.phone, { action: 'operatorMessage', text: body });
-      await sendText(this.env, m.from, 'Enviado a [' + row.name + '].');
+      await this.sendCounted(m.from, 'Enviado a [' + row.name + '].');
       return;
     }
     if (parsed.cmd === 'take') {
       const pass = this.getPass();
       if (pass) {
-        await sendText(this.env, m.from, 'Ya está abierto [' + pass.name + ']. Usa /release.');
+        await this.sendCounted(m.from, 'Ya está abierto [' + pass.name + ']. Usa /release.');
         return;
       }
       const at = Date.now();
@@ -1052,10 +1098,10 @@ export class Operator extends DurableObject<Env> {
         // agent would keep answering while the operator thinks it is taken.
         this.setPass(null);
         await this.armWake(Date.now());
-        await sendText(this.env, m.from, 'No pude abrir [' + row.name + ']. Intenta de nuevo en un momento.');
+        await this.sendCounted(m.from, 'No pude abrir [' + row.name + ']. Intenta de nuevo en un momento.');
         return;
       }
-      await sendText(this.env, m.from, 'Abierto [' + row.name + ']: lo que escribas (que no sea un comando) va al cliente.');
+      await this.sendCounted(m.from, 'Abierto [' + row.name + ']: lo que escribas (que no sea un comando) va al cliente.');
       return;
     }
     if (parsed.cmd === 'close') {
@@ -1067,7 +1113,7 @@ export class Operator extends DurableObject<Env> {
       }
       this.ctx.storage.sql.exec('DELETE FROM conversations WHERE name = ?', row.name);
       await this.armWake(Date.now());
-      await sendText(this.env, m.from, 'Cerrada [' + row.name + '].');
+      await this.sendCounted(m.from, 'Cerrada [' + row.name + '].');
       if (wasTaken) await this.flush();
       return;
     }
@@ -1079,15 +1125,15 @@ export class Operator extends DurableObject<Env> {
         lang: row.lang,
       });
       if (!delivered || delivered.ok !== true) {
-        await sendText(this.env, m.from, err('No pude autorizar la entrega de [' + row.name + '].'));
+        await this.sendCounted(m.from, err('No pude autorizar la entrega de [' + row.name + '].'));
         return;
       }
       // The authorisation stays open: the row is only released by a cancel.
       if (delivered.already === true) {
-        await sendText(this.env, m.from, '[' + row.name + '] ya tiene su entrega agendada.');
+        await this.sendCounted(m.from, '[' + row.name + '] ya tiene su entrega agendada.');
         return;
       }
-      await sendText(this.env, m.from, 'Entrega autorizada para [' + row.name + '].');
+      await this.sendCounted(m.from, 'Entrega autorizada para [' + row.name + '].');
       return;
     }
     if (parsed.cmd === 'confirm') {
@@ -1098,31 +1144,29 @@ export class Operator extends DurableObject<Env> {
         const reason = typeof data?.reason === 'string' ? data.reason : 'calendar-down';
         if (reason === 'not-held') {
           const phase = typeof data?.phase === 'string' && data.phase ? data.phase : 'desconocida';
-          await sendText(
-            this.env,
-            m.from,
+          await this.sendCounted(
+                        m.from,
             '[' + row.name + '] el cliente aún no aparta su cita (fase ' + phase + ').'
           );
           return;
         }
         if (reason === 'no-booking') {
-          await sendText(this.env, m.from, 'No hay reserva pendiente para [' + row.name + '].');
+          await this.sendCounted(m.from, 'No hay reserva pendiente para [' + row.name + '].');
           return;
         }
-        await sendText(this.env, m.from, 'No pude confirmar [' + row.name + ']. Intenta de nuevo en un momento.');
+        await this.sendCounted(m.from, 'No pude confirmar [' + row.name + ']. Intenta de nuevo en un momento.');
         return;
       }
       this.ctx.storage.sql.exec('DELETE FROM conversations WHERE name = ?', row.name);
-      await sendText(this.env, m.from, 'Confirmado [' + row.name + '].');
+      await this.sendCounted(m.from, 'Confirmado [' + row.name + '].');
       return;
     }
     const res = await this.control(row.phone, {
       action: parsed.cmd === 'reject' ? 'operatorReject' : 'operatorCancel',
     });
     if (!res.ok) {
-      await sendText(
-        this.env,
-        m.from,
+      await this.sendCounted(
+                m.from,
         'No pude ' +
           (parsed.cmd === 'reject' ? 'rechazar' : 'cancelar') +
           ' [' +
@@ -1133,11 +1177,11 @@ export class Operator extends DurableObject<Env> {
     }
     // A rejection keeps the hold: the name stays open for /confirm or expiry.
     if (parsed.cmd === 'reject') {
-      await sendText(this.env, m.from, 'Sin confirmar [' + row.name + ']: el apartado sigue en pie.');
+      await this.sendCounted(m.from, 'Sin confirmar [' + row.name + ']: el apartado sigue en pie.');
       return;
     }
     this.ctx.storage.sql.exec('DELETE FROM conversations WHERE name = ?', row.name);
-    await sendText(this.env, m.from, 'Cancelado [' + row.name + '].');
+    await this.sendCounted(m.from, 'Cancelado [' + row.name + '].');
   }
 
   /**
@@ -1151,17 +1195,17 @@ export class Operator extends DurableObject<Env> {
     if (pending && now >= pending.expiresAt) {
       this.clearProposal();
       pending = null;
-      await sendText(this.env, operator, proposalExpiredText());
+      await this.sendCounted(operator, proposalExpiredText());
     }
     const granted = await this.guard({ op: 'model', now, lang: 'es' });
     if (!granted.ok) {
-      await sendText(this.env, operator, 'No pude leer tu mensaje ahora, intenta de nuevo en un momento.');
+      await this.sendCounted(operator, 'No pude leer tu mensaje ahora, intenta de nuevo en un momento.');
       return;
     }
     let raw: string;
     try {
       raw = await runModel(
-        chainRunner(this.env, () => guardFallbackTake(this.env)),
+        chainRunner(this.env, () => guardFallbackTake(this.env), undefined, (call) => this.countCall(call)),
         modelConfig(this.env),
         [
           { role: 'system', content: operatorBookingPrompt(bogotaDateKey(now), pending) },
@@ -1170,7 +1214,7 @@ export class Operator extends DurableObject<Env> {
         800
       );
     } catch {
-      await sendText(this.env, operator, HELP);
+      await this.sendCounted(operator, HELP);
       return;
     }
     const parsed = parseOperatorBooking(raw);
@@ -1180,17 +1224,17 @@ export class Operator extends DurableObject<Env> {
     }
     if (parsed.intent === 'no') {
       if (!pending) {
-        await sendText(this.env, operator, HELP);
+        await this.sendCounted(operator, HELP);
         return;
       }
       this.clearProposal();
       await this.armWake(Date.now());
-      await sendText(this.env, operator, proposalCancelledText());
+      await this.sendCounted(operator, proposalCancelledText());
       return;
     }
     if (parsed.intent === 'yes') {
       if (!pending) {
-        await sendText(this.env, operator, HELP);
+        await this.sendCounted(operator, HELP);
         return;
       }
       await this.bookProposal(operator, pending);
@@ -1206,7 +1250,7 @@ export class Operator extends DurableObject<Env> {
    */
   private async answerAsk(operator: string, text: string): Promise<void> {
     if (isHelpRequest(text)) {
-      await sendText(this.env, operator, HELP);
+      await this.sendCounted(operator, HELP);
       return;
     }
     try {
@@ -1229,15 +1273,15 @@ export class Operator extends DurableObject<Env> {
           }
         : null;
       const answer = await answerOperatorAsk(
-        chainRunner(this.env, () => guardFallbackTake(this.env)),
+        chainRunner(this.env, () => guardFallbackTake(this.env), undefined, (call) => this.countCall(call)),
         modelConfig(this.env),
         text,
         buildAskContext(rows, this.getQueue(), now),
         matched
       );
-      await sendText(this.env, operator, answer);
+      await this.sendCounted(operator, answer);
     } catch {
-      await sendText(this.env, operator, HELP);
+      await this.sendCounted(operator, HELP);
     }
   }
 
@@ -1275,14 +1319,14 @@ export class Operator extends DurableObject<Env> {
       }
     }
     if (!phone) {
-      await sendText(this.env, operator, clientQuery ? unknownClientText(clientQuery) : HELP);
+      await this.sendCounted(operator, clientQuery ? unknownClientText(clientQuery) : HELP);
       return;
     }
     let startIso: string | null = null;
     if (intent.date && intent.time) startIso = proposalStartMs(intent.date, intent.time, now);
     else if (pending) startIso = pending.startIso;
     if (!startIso) {
-      await sendText(this.env, operator, missingWhenText());
+      await this.sendCounted(operator, missingWhenText());
       return;
     }
     const proposal: OperatorProposal = {
@@ -1298,7 +1342,7 @@ export class Operator extends DurableObject<Env> {
     };
     this.setProposal(proposal);
     await this.armWake(now);
-    await sendText(this.env, operator, proposalText(proposal, formatSlot(startIso, 'es') || startIso));
+    await this.sendCounted(operator, proposalText(proposal, formatSlot(startIso, 'es') || startIso));
   }
 
   /** A yes books through the booking service binding: status then reserve. */
@@ -1314,16 +1358,15 @@ export class Operator extends DurableObject<Env> {
       now: Date.now(),
     });
     if (!status.ok) {
-      await sendText(this.env, operator, proposalFailedText(this.reasonOf(status)));
+      await this.sendCounted(operator, proposalFailedText(this.reasonOf(status)));
       return;
     }
     const slots = Array.isArray((status as { slots?: unknown }).slots)
       ? ((status as { slots?: unknown }).slots as unknown[]).filter((s): s is string => typeof s === 'string')
       : [];
     if ((status as { active?: unknown }).active || !slots.includes(pending.startIso)) {
-      await sendText(
-        this.env,
-        operator,
+      await this.sendCounted(
+                operator,
         proposalConflictText(slots.map((s) => formatSlot(s, 'es') || s))
       );
       return;
@@ -1356,25 +1399,24 @@ export class Operator extends DurableObject<Env> {
           fresh.ok && Array.isArray((fresh as { slots?: unknown }).slots)
             ? ((fresh as { slots?: unknown }).slots as unknown[]).filter((s): s is string => typeof s === 'string')
             : [];
-        await sendText(
-          this.env,
-          operator,
+        await this.sendCounted(
+                    operator,
           proposalConflictText(freshSlots.map((s) => formatSlot(s, 'es') || s))
         );
         return;
       }
-      await sendText(this.env, operator, proposalFailedText(reason));
+      await this.sendCounted(operator, proposalFailedText(reason));
       return;
     }
     const slot = formatSlot(pending.startIso, 'es') || pending.startIso;
-    await sendText(this.env, operator, proposalBookedText(who, pending.service, slot));
+    await this.sendCounted(operator, proposalBookedText(who, pending.service, slot));
     // Exactly one client message: every known conversation gets it, a bare
     // number only when the operator asked to tell them.
     if (pending.hasConversation || pending.notify) {
       const lang: Lang = (pending.name && this.lookup(pending.name)?.lang === 'en' ? 'en' : 'es') as Lang;
       const meet = typeof (res as { meet?: unknown }).meet === 'string' ? ((res as { meet?: unknown }).meet as string) : '';
       try {
-        await sendText(this.env, pending.phone, clientBookedText(lang, pending.service, formatSlot(pending.startIso, lang) || pending.startIso, meet));
+        await this.sendCounted(pending.phone, clientBookedText(lang, pending.service, formatSlot(pending.startIso, lang) || pending.startIso, meet));
       } catch {
         /* the booking stands even when the client notice fails */
       }
@@ -1399,12 +1441,12 @@ export class Operator extends DurableObject<Env> {
   private async relayToPass(operator: string, pass: Pass, text: string): Promise<void> {
     let sent = false;
     try {
-      sent = await sendText(this.env, pass.phone, text);
+      sent = await this.sendCounted(pass.phone, text);
     } catch {
       sent = false;
     }
     if (!sent) {
-      await sendText(this.env, operator, 'No pude enviar el mensaje a [' + pass.name + '].');
+      await this.sendCounted(operator, 'No pude enviar el mensaje a [' + pass.name + '].');
       return;
     }
     // Storing the message restarts the idle clock on the conversation side.
@@ -1415,18 +1457,18 @@ export class Operator extends DurableObject<Env> {
   private async releasePass(operator: string): Promise<void> {
     const pass = this.getPass();
     if (!pass) {
-      await sendText(this.env, operator, err('No hay ningún directo abierto.'));
+      await this.sendCounted(operator, err('No hay ningún directo abierto.'));
       return;
     }
     const released = await this.control(pass.phone, { action: 'releaseTake' });
     if (!released.ok) {
       // The conversation still relays: keeping the pass open matches it.
-      await sendText(this.env, operator, 'No pude liberar [' + pass.name + ']. Intenta de nuevo en un momento.');
+      await this.sendCounted(operator, 'No pude liberar [' + pass.name + ']. Intenta de nuevo en un momento.');
       return;
     }
     this.setPass(null);
     await this.armWake(Date.now());
-    await sendText(this.env, operator, 'Liberado [' + pass.name + ']: el agente retoma.');
+    await this.sendCounted(operator, 'Liberado [' + pass.name + ']: el agente retoma.');
     await this.flush();
   }
 
@@ -1469,7 +1511,7 @@ export class Operator extends DurableObject<Env> {
   private async recapOne(operator: string, name: string): Promise<void> {
     const row = this.lookup(name);
     if (!row) {
-      await sendText(this.env, operator, err('No hay conversación abierta con [' + name + '].'));
+      await this.sendCounted(operator, err('No hay conversación abierta con [' + name + '].'));
       return;
     }
     const data = await this.controlData<{ turns?: unknown; last?: unknown }>(row.phone, { action: 'recapData' });
@@ -1483,12 +1525,12 @@ export class Operator extends DurableObject<Env> {
     // limit, and it never goes through the operator-message path.
     const granted = await this.guard({ op: 'model', now: Date.now(), lang: 'es' });
     if (!granted.ok) {
-      await sendText(this.env, operator, 'No pude generar el resumen de [' + name + '] ahora, intenta de nuevo en un momento.');
+      await this.sendCounted(operator, 'No pude generar el resumen de [' + name + '] ahora, intenta de nuevo en un momento.');
       return;
     }
     try {
       const raw = await runModel(
-        chainRunner(this.env, () => guardFallbackTake(this.env)),
+        chainRunner(this.env, () => guardFallbackTake(this.env), undefined, (call) => this.countCall(call)),
         modelConfig(this.env),
         [
           { role: 'system', content: recapPrompt() },
@@ -1496,9 +1538,9 @@ export class Operator extends DurableObject<Env> {
         ],
         800
       );
-      await sendText(this.env, operator, parseRecap(raw, last));
+      await this.sendCounted(operator, parseRecap(raw, last));
     } catch {
-      await sendText(this.env, operator, 'No pude generar el resumen de [' + name + '] ahora, intenta de nuevo en un momento.');
+      await this.sendCounted(operator, 'No pude generar el resumen de [' + name + '] ahora, intenta de nuevo en un momento.');
     }
   }
 }

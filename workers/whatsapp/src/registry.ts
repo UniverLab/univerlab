@@ -1,5 +1,6 @@
 import type { Env } from './env';
 import { cleanName, sendText } from './meta';
+import { MESSAGING_MODEL, MESSAGING_PROVIDER, recordDay } from './usage';
 
 /**
  * A conversation's short name: the client's cleaned profile name (or the
@@ -104,7 +105,20 @@ export async function postNote(env: Env, input: NoteInput): Promise<void> {
       // the operator in the same shape instead of dropping the note.
       const operator = (env.OPERATOR_PHONE ?? '').replace(/\D/g, '');
       if (!operator) return;
-      await sendText(env, operator, formatNote(input.name, input.text, input.tag, input.priority));
+      let sent = false;
+      try {
+        sent = await sendText(env, operator, formatNote(input.name, input.text, input.tag, input.priority));
+      } catch {
+        sent = false;
+      }
+      // Best effort and floating: this fallback never runs in a healthy
+      // deploy (notes route through the Operator, which counts them), and
+      // recordDay never throws, so the note delivery is never delayed.
+      void recordDay(env, {
+        ...(sent
+          ? { sent: 1, models: [{ provider: MESSAGING_PROVIDER, model: MESSAGING_MODEL, ok: true }] }
+          : { sendFailed: 1, models: [{ provider: MESSAGING_PROVIDER, model: MESSAGING_MODEL, ok: false }] }),
+      });
       return;
     }
     const stub = ns.get(ns.idFromName('operator'));

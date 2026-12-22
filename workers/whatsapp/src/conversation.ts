@@ -39,7 +39,15 @@ import {
 } from './guard';
 import { logHandoff, type HandoffCause } from './handoff-log';
 import { parseOrigin, recordWa } from './funnel';
-import { chainRunner } from './provider';
+import { chainRunner, WORKERS_AI_PROVIDER } from './provider';
+import {
+  MESSAGING_MODEL,
+  MESSAGING_PROVIDER,
+  recordDay,
+  trackUsage,
+  type DayPatch,
+  type ModelCall,
+} from './usage';
 import { awayNotice, isQuietHour, nextBusinessMorning, quietStartBefore } from './quiet';
 import {
   brief,
@@ -299,6 +307,41 @@ export class Conversation extends DurableObject<Env> {
     this.state('termsVersion', currentTermsVersion(this.env));
   }
 
+  /** Fold one patch into today's agent-use totals without ever delaying
+   *  the reply: recordDay never throws and waitUntil keeps the write out
+   *  of the answer path. */
+  private countUsage(patch: DayPatch): void {
+    trackUsage(this.ctx, recordDay(this.env, patch));
+  }
+
+  /** One model or messaging call folded into today's totals. */
+  private countCall(call: ModelCall): void {
+    this.countUsage({ models: [call] });
+  }
+
+  /** A Meta messaging-API send folded into today's totals: the API never
+   *  reports tokens, so its rows always read unknown, never zero. */
+  private countSend(ok: boolean): void {
+    this.countUsage(
+      ok
+        ? { sent: 1, models: [{ provider: MESSAGING_PROVIDER, model: MESSAGING_MODEL, ok: true }] }
+        : { sendFailed: 1, models: [{ provider: MESSAGING_PROVIDER, model: MESSAGING_MODEL, ok: false }] }
+    );
+  }
+
+  /** A client- or operator-bound text send that counts itself in today's
+   *  totals. Resolves like sendText; counting never throws. */
+  private async sendCounted(address: string, body: string): Promise<boolean> {
+    let ok = false;
+    try {
+      ok = await sendText(this.env, address, body);
+    } catch {
+      ok = false;
+    }
+    this.countSend(ok);
+    return ok;
+  }
+
   /** Every client reply goes through here so a pending terms-change notice
    *  joins the reply instead of arriving as a separate burst. swallow keeps
    *  the operator-door fire-and-forget sends from throwing. */
@@ -314,8 +357,10 @@ export class Conversation extends DurableObject<Env> {
     const out = notice === null ? text : notice + '\n\n' + text;
     try {
       const sent = await sendText(this.env, phone, out);
+      this.countSend(sent);
       if (sent && notice !== null) this.markTermsNoticeSent();
     } catch (e) {
+      this.countSend(false);
       if (!swallow) throw e;
     }
     this.storeAssistant(at, id, out);
@@ -408,7 +453,12 @@ export class Conversation extends DurableObject<Env> {
           if (!ok) throw new Error(GUARD_OVER);
         });
         const chained = admitted.then(() =>
-          chainRunner(env, () => guardFallbackTake(env)).run(model, input)
+          chainRunner(
+            env,
+            () => guardFallbackTake(env),
+            undefined,
+            (call) => self.countCall(call)
+          ).run(model, input)
         );
         return chained;
       },
@@ -883,7 +933,7 @@ export class Conversation extends DurableObject<Env> {
     } catch {
       /* ignored */
     }
-    await sendText(this.env, m.from, ERASED[lang]);
+    await this.sendCounted(m.from, ERASED[lang]);
     if (handedOff && m.from !== operator) {
       await postNote(this.env, { name: erasedName, text: operatorErased(m.from), tag: 'DATOS', priority: 'normal' });
     }
@@ -1125,7 +1175,9 @@ export class Conversation extends DurableObject<Env> {
     this.state('booking', null);
     this.state('handoff', '1');
     recordWa(this.env, 'wa_handoff', this.state('waOrigin'), this.waHandoffStage('booking'));
-    const registered = await refuseAndHandOff(this.env, { lang, phone, name, service, brief, reason });
+    const registered = await refuseAndHandOff(this.env, { lang, phone, name, service, brief, reason }, (ok) =>
+      this.countSend(ok)
+    );
     this.state('name', registered);
     const text = LIMIT_TEXT[reason][lang];
     this.storeAssistant(m.timestamp, 'a-' + m.id + '-limit', text);
@@ -1651,7 +1703,9 @@ export class Conversation extends DurableObject<Env> {
         } else if (!(await guardModelTake(this.env, this.clientLang()))) {
           voiceGlobalOver = true;
         } else {
-          const t = await transcribe(this.env, cfg, m.mediaId, this.clientLang());
+          const t = await transcribe(this.env, cfg, m.mediaId, this.clientLang(), fetch, (info) =>
+            this.countCall({ provider: WORKERS_AI_PROVIDER, model: info.model, ok: info.ok })
+          );
           if (t.ok) {
             m.text = t.text;
             m.mediaId = undefined;
@@ -1737,7 +1791,7 @@ export class Conversation extends DurableObject<Env> {
     if (firstContact && this.state('taken') === null) {
       const lang = detectLang(m.text ?? '');
       const text = OPENING[lang];
-      await sendText(this.env, m.from, text);
+      await this.sendCounted(m.from, text);
       this.storeAssistant(m.timestamp, 'a-' + m.id + '-opening', text);
       this.state('termsVersion', currentTermsVersion(this.env));
     }
@@ -1756,11 +1810,7 @@ export class Conversation extends DurableObject<Env> {
     if (takenRaw) {
       const name = this.takenName();
       const relay = ('[' + name + '] ' + (m.text ?? '[' + m.type + ']')).slice(0, 900);
-      try {
-        await sendText(this.env, operator, relay);
-      } catch {
-        /* ignored */
-      }
+      await this.sendCounted(operator, relay);
       // Either direction restarts the idle clock, on both sides.
       const at = Date.now();
       try {
@@ -1946,11 +1996,7 @@ export class Conversation extends DurableObject<Env> {
       const operator = this.env.OPERATOR_PHONE.replace(/\D/g, '');
       for (const r of rows) {
         const relay = ('[' + taken + '] ' + (r.text ?? '[' + r.type + ']')).slice(0, 900);
-        try {
-          await sendText(this.env, operator, relay);
-        } catch {
-          /* ignored */
-        }
+        await this.sendCounted(operator, relay);
       }
       return;
     }
@@ -2392,7 +2438,9 @@ export class Conversation extends DurableObject<Env> {
           this.env,
           st,
           { id: mediaIn.mediaId, kind: mediaIn.type, mime: mediaIn.mime },
-          this.state('name') ?? ''
+          this.state('name') ?? '',
+          fetch,
+          (ok) => this.countSend(ok)
         );
         if (!fwd) return false;
         await this.note(fwd.operatorText, 'PAGO', 'normal');
@@ -2409,7 +2457,10 @@ export class Conversation extends DurableObject<Env> {
         { id: mediaIn.mediaId, kind: mediaIn.type, mime: mediaIn.mime },
         proofConfig(this.env),
         cfg.payee ?? '',
-        this.state('name') ?? ''
+        this.state('name') ?? '',
+        fetch,
+        (info) => this.countCall({ provider: WORKERS_AI_PROVIDER, model: info.model, ok: info.ok }),
+        (ok) => this.countSend(ok)
       );
       if (!res) return false;
       st.proof = res.proof;
