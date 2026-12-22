@@ -11,7 +11,7 @@ import { experimentAppNode } from '../lib/structured-data';
 import { pageModified } from '../lib/doc-last-modified';
 import { citationTexts } from '../lib/citation';
 import { latestRelease } from '../lib/releases';
-import { getLang, useTranslations, localizePath } from '../i18n';
+import { getLang, useTranslations, localizePath, useStarterPrompts, type StarterPromptId } from '../i18n';
 import { startSolLabel } from '../lib/mission-time';
 import { iconSvg } from '../lib/icon-svg';
 import { copy } from '../lib/icons';
@@ -24,6 +24,10 @@ const t = useTranslations(lang);
 const hasHeroMark = Astro.slots.has('hero-mark');
 const hasHeroVisual = Astro.slots.has('hero-visual');
 const e = t.experiments[id];
+const starterUi = useStarterPrompts(lang);
+// One starter prompt per installable tool; quorum and astro-denoise carry
+// none, so the block below renders only where this lookup hits.
+const starter = id in starterUi.prompts ? starterUi.prompts[id as StarterPromptId] : undefined;
 const surface = exp.surface;
 const heroPlate = exp.status !== 'archived' && !hideMachine;
 const tuning = plateTuning(exp);
@@ -168,6 +172,21 @@ const mailtoHref = `mailto:?subject=${encodeURIComponent(mailtoSubject)}&body=${
           )}
           {'installNote' in e && e.installNote && (
             <p class="install-note">{e.installNote}</p>
+          )}
+          {starter && (
+            <div class="starter-prompt" data-starter-prompt data-tool={id}>
+              <p class="starter-label">{starterUi.heading}</p>
+              <p class="starter-intro">{starterUi.intro.replace('{tool}', exp.name)}</p>
+              <div class="cmd starter-cmd" translate="no">
+                <pre class="starter-pre"><code>{starter.text}</code></pre>
+                <button class="copy" type="button" title={t.common.copy} aria-label={t.common.copy}>
+                  <span class="copy-icon" set:html={iconSvg(copy, { size: 16 })} />
+                </button>
+              </div>
+              {starter.guideUrl && (
+                <p class="starter-guide"><a href={starter.guideUrl} target="_blank" rel="noopener noreferrer">{starterUi.fullGuide}</a></p>
+              )}
+            </div>
           )}
           <Banner id={id} color={exp.essenceHex} />
         </div>
@@ -409,6 +428,14 @@ const mailtoHref = `mailto:?subject=${encodeURIComponent(mailtoSubject)}&body=${
   .install .copy { border-left-color: #3a352d; }
   .install .cmd-line { color: #ecebe4; }
   .install-note { margin: 0; font-size: 0.78rem; color: #a8a294; white-space: pre-line; line-height: 1.45; }
+  /* Starter prompt: same install plate, so the same dark tokens — the
+     label takes the essence accent, the prompt keeps its line breaks. */
+  .starter-prompt { text-align: left; display: flex; flex-direction: column; gap: 0.5rem; }
+  .starter-label { margin: 0; font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--essence); }
+  .starter-intro { margin: 0; font-size: 0.78rem; color: #a8a294; line-height: 1.45; }
+  .starter-pre { flex: 1; margin: 0; padding: 0.7rem 0.9rem; min-width: 0; overflow-x: auto; white-space: pre-wrap; word-break: break-word; font-family: var(--font-mono); font-size: 0.78rem; line-height: 1.5; color: #ecebe4; }
+  .starter-guide { margin: 0; font-size: 0.78rem; }
+  .starter-guide a { color: var(--essence); }
   .seal { display: inline-flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.25rem 0 0; font-family: var(--font-mono); font-size: 0.75rem; letter-spacing: 0.04em; }
   .seal-part { display: inline-flex; border: 1px solid color-mix(in srgb, var(--essence) 55%, transparent); color: var(--ink); text-decoration: none; }
   .seal-part:hover { border-color: var(--essence); }
@@ -583,6 +610,8 @@ const mailtoHref = `mailto:?subject=${encodeURIComponent(mailtoSubject)}&body=${
   // copy whichever command is currently shown.
   import { COPY_DONE_MS, setCopyState } from '../lib/copy-morph';
   import { reportEvent } from '../lib/campaign';
+  import { bindStarterPromptCopy } from '../lib/starter-prompt-client';
+  bindStarterPromptCopy();
   document.querySelectorAll<HTMLElement>('[data-install]').forEach((box) => {
     const lines = Array.from(box.querySelectorAll<HTMLElement>('.cmd-line'));
     const tabs = Array.from(box.querySelectorAll<HTMLButtonElement>('.os-tab'));
@@ -605,7 +634,7 @@ const mailtoHref = `mailto:?subject=${encodeURIComponent(mailtoSubject)}&body=${
       try {
         await navigator.clipboard.writeText(active.textContent || '');
         // Aggregate funnel action: never blocks copy, never throws.
-        try { reportEvent('copy_install', { tool: box.getAttribute('data-tool') || '' }); } catch {}
+        try { reportEvent('copy_install', { tool: box.getAttribute('data-tool') || '', kind: 'install' }); } catch {}
         copy.classList.add('done');
         setCopyState(copy, true);
         setTimeout(() => {

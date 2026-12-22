@@ -8,9 +8,11 @@
  * edge landings in `../funnel-landing.ts`: no IP, no user-agent, no
  * cookies, no identifiers.
  *
- * Strict schema: bodies over 2 KB, unknown events, or a `copy_install`
- * without a valid tool id answer 400. A missing `FUNNEL` binding (tests,
- * local dev) answers 204 and records nothing — never throws.
+ * Strict schema: bodies over 2 KB, unknown events, a `copy_install`
+ * without a valid tool id, or a `kind` outside `install`/`prompt`
+ * (only valid on `copy_install`) answer 400. A missing `FUNNEL`
+ * binding (tests, local dev) answers 204 and records nothing —
+ * never throws.
  */
 
 import {
@@ -77,6 +79,20 @@ export async function onRequestPost(context: {
   if (event === 'copy_install' && tool === '') {
     return badRequest('copy_install requires a tool');
   }
+  // Which copy button fired `copy_install`: only the install command and
+  // the starter prompt report it, and only on `copy_install` itself.
+  let kind = '';
+  const rawKind: unknown = body['kind'];
+  if (rawKind !== undefined) {
+    if (
+      event !== 'copy_install' ||
+      typeof rawKind !== 'string' ||
+      (rawKind !== 'install' && rawKind !== 'prompt')
+    ) {
+      return badRequest('invalid kind');
+    }
+    kind = rawKind;
+  }
   let path = '';
   if (body['path'] !== undefined) {
     const raw = body['path'];
@@ -94,6 +110,6 @@ export async function onRequestPost(context: {
   }
   const utm = parseUtmParams(params);
   if (!env.FUNNEL) return new Response(null, { status: 204 });
-  recordFunnelEvent(request, env, event, tool, path, utm);
+  recordFunnelEvent(request, env, event, tool, path, utm, kind);
   return new Response(null, { status: 204 });
 }

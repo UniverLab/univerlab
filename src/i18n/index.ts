@@ -1,6 +1,11 @@
 import { en, type Dict } from './en';
 import { es } from './es';
 import { pageGlob } from './page-glob';
+import { starterPromptCopy as enStarterPrompts } from './en-starter-prompts';
+import { starterPromptCopy as esStarterPrompts } from './es-starter-prompts';
+import type { StarterPromptCopy, StarterPromptId } from './en-starter-prompts';
+
+export type { StarterPromptCopy, StarterPromptId };
 
 export const languages = { en: 'EN', es: 'ES' } as const;
 export type Lang = keyof typeof languages;
@@ -16,6 +21,11 @@ export function getLang(url: URL): Lang {
 /** Return the full copy dictionary for a language. */
 export function useTranslations(lang: Lang): Dict {
   return dict[lang];
+}
+
+/** Return the starter-prompt copy (heading, intro, per-tool prompts) for a language. */
+export function useStarterPrompts(lang: Lang): StarterPromptCopy {
+  return lang === 'es' ? esStarterPrompts : enStarterPrompts;
 }
 
 /** Prefix an app-absolute path ("/experiments") for the given language.

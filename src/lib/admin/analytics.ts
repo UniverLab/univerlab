@@ -7,7 +7,8 @@
 // Datasets (written elsewhere, read here):
 // - `univerlab_funnel` (functions/funnel-landing.ts, functions/api/event.ts):
 //   blob1 event, blob2 tool, blob3 path, blob4 utm_source, blob5 utm_medium,
-//   blob6 utm_campaign, blob7 utm_content, blob8 country.
+//   blob6 utm_campaign, blob7 utm_content, blob8 country,
+//   blob9 copy kind ('' for landings, 'install' or 'prompt' on copy_install).
 // - `univerlab_installs` (workers/get/src/index.ts): blob1 tool,
 //   blob2 platform, blob3 clientClass, blob4 country, blob5 referrer host,
 //   blob6 outcome.
