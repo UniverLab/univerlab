@@ -1,0 +1,188 @@
+---
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import Postcard from '../../../components/Postcard.astro';
+import { useTranslations } from '../../../i18n';
+import '../../../styles/sign.css';
+
+const t = useTranslations('es');
+const a = t.admin;
+---
+<!-- The owner's WhatsApp view: who is active now, where each person is,
+     what they did last, the whole contact list and the agent's use. Like
+     the control room it is never indexed, and every request it makes
+     carries the owner's Access JWT and answers `no-store`. -->
+<BaseLayout title={a.whatsappTitle} description={a.whatsappIntro} circadian noindex>
+  <section
+    class="wrap sign-owner"
+    id="admin-whatsapp"
+    data-contacts-unavailable={a.contactsUnavailable}
+    data-contacts-empty={a.contactsEmpty}
+    data-contacts-th-name={a.contactsThName}
+    data-contacts-th-phone={a.contactsThPhone}
+    data-contacts-th-news={a.contactsThNews}
+    data-contacts-th-stage={a.thStage}
+    data-contacts-th-last={a.contactsThLast}
+    data-contacts-th-seen={a.contactsThSeen}
+    data-contacts-trail-title={a.contactsTrailTitle}
+    data-contacts-trail-empty={a.contactsTrailEmpty}
+    data-rel-now={a.relNow}
+    data-rel-minute-one={a.relMinuteOne}
+    data-rel-minute-other={a.relMinuteOther}
+    data-rel-hour-one={a.relHourOne}
+    data-rel-hour-other={a.relHourOther}
+    data-rel-day-one={a.relDayOne}
+    data-rel-day-other={a.relDayOther}
+    data-contacts-csv-filename={a.contactsCsvFilename}
+  >
+    <div class="page-open">
+      <div class="page-open-text">
+        <span class="label">{a.analyticsWaTitle}</span>
+        <h1>{a.whatsappTitle}</h1>
+        <p class="intro">{a.whatsappIntro}</p>
+      </div>
+      <Postcard page="status" alt={t.postcards.status} />
+    </div>
+
+    <p class="sign-error" id="admin-contacts-notice" hidden></p>
+
+    <div class="admin-card">
+      <div class="wa-filters">
+        <p class="sign-field">
+          <label for="admin-contacts-search">{a.contactsSearchLabel}</label>
+          <input type="search" id="admin-contacts-search" placeholder={a.contactsSearchPlaceholder} autocomplete="off" />
+        </p>
+        <p class="sign-field">
+          <label for="admin-contacts-stage">{a.contactsStageLabel}</label>
+          <select id="admin-contacts-stage">
+            <option value="all">{a.contactsStageAll}</option>
+          </select>
+        </p>
+        <p class="sign-field">
+          <label for="admin-contacts-news">{a.contactsNewsLabel}</label>
+          <select id="admin-contacts-news">
+            <option value="all">{a.contactsNewsAll}</option>
+            <option value="granted">{a.contactsNewsGranted}</option>
+            <option value="asked">{a.contactsNewsAsked}</option>
+            <option value="declined">{a.contactsNewsDeclined}</option>
+            <option value="withdrawn">{a.contactsNewsWithdrawn}</option>
+            <option value="none">{a.contactsNewsNone}</option>
+          </select>
+        </p>
+      </div>
+      <p class="admin-upload-buttons">
+        <button type="button" id="admin-contacts-csv" class="sign-btn-secondary">{a.contactsCsv}</button>
+        <span class="admin-note" id="admin-contacts-total" role="status"></span>
+      </p>
+      <div class="wa-scroll">
+        <table class="sign-table admin-table" id="admin-contacts-table" hidden>
+          <thead>
+            <tr><th>{a.contactsThName}</th><th>{a.contactsThPhone}</th><th>{a.thStage}</th><th>{a.contactsThNews}</th><th>{a.contactsThLast}</th><th>{a.contactsThSeen}</th></tr>
+          </thead>
+          <tbody id="admin-contacts-rows"></tbody>
+        </table>
+      </div>
+      <div id="admin-contacts-trail" hidden>
+        <h3 id="admin-contacts-trail-title"></h3>
+        <ul id="admin-contacts-trail-list" class="wa-trail"></ul>
+      </div>
+    </div>
+
+    <section
+      class="admin-card"
+      id="admin-contacts-usage"
+      data-analytics-usage-unknown={a.analyticsUsageUnknown}
+      data-th-day={a.thDay}
+      data-th-received={a.thReceived}
+      data-th-sent={a.thSent}
+      data-th-provider={a.thProvider}
+      data-th-calls={a.thCalls}
+      data-th-tokens={a.thTokens}
+    >
+      <h2>{a.analyticsUsageTitle}</h2>
+      <p class="admin-upload-buttons">
+        <button type="button" class="sign-btn-secondary" data-usage-window="7">{a.analyticsWindow7}</button>
+        <button type="button" class="sign-btn-secondary" data-usage-window="30">{a.analyticsWindow30}</button>
+        <button type="button" class="sign-btn-secondary" data-usage-window="90">{a.analyticsWindow90}</button>
+      </p>
+      <div class="wa-scroll">
+        <table class="sign-table admin-table" id="admin-analytics-usage-table" hidden>
+          <thead>
+            <tr><th>{a.thDay}</th><th>{a.thReceived}</th><th>{a.thSent}</th><th>{a.thProvider}</th><th>{a.thCalls}</th><th>{a.thTokens}</th></tr>
+          </thead>
+          <tbody id="admin-analytics-usage"></tbody>
+        </table>
+      </div>
+    </section>
+  </section>
+
+  <style>
+    .wa-filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem 1.25rem;
+    }
+    .wa-filters .sign-field {
+      flex: 1 1 10rem;
+      min-width: 0;
+    }
+    .wa-scroll {
+      overflow-x: auto;
+    }
+    /* The stage chip speaks the status page's visual language: small-caps
+       monospace metadata, uppercase with wide tracking. */
+    .wa-stage {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+    .wa-trail {
+      list-style: none;
+      margin: 1rem 0 0;
+      padding: 0;
+    }
+    .wa-trail li {
+      padding: 0.4rem 0;
+      border-top: 1px solid var(--line);
+      font-size: 0.9rem;
+    }
+    .wa-trail .wa-when {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--ink-faint);
+    }
+    #admin-contacts-rows tr {
+      cursor: pointer;
+    }
+  </style>
+
+  <script>
+    import { initContactsPage } from '../../../lib/admin/contacts';
+    import { renderUsageSection } from '../../../lib/admin/usage-table';
+    initContactsPage();
+    const usage = document.getElementById('admin-contacts-usage');
+    const usageStrings = {
+      analyticsUsageUnknown: usage?.dataset['analyticsUsageUnknown'] ?? '',
+      thDay: usage?.dataset['thDay'] ?? '',
+      thReceived: usage?.dataset['thReceived'] ?? '',
+      thSent: usage?.dataset['thSent'] ?? '',
+      thProvider: usage?.dataset['thProvider'] ?? '',
+      thCalls: usage?.dataset['thCalls'] ?? '',
+      thTokens: usage?.dataset['thTokens'] ?? '',
+    };
+    let current = 30;
+    for (const btn of document.querySelectorAll<HTMLButtonElement>('[data-usage-window]')) {
+      btn.addEventListener('click', () => {
+        const next = Number.parseInt(btn.dataset['usageWindow'] ?? '', 10);
+        current = next === 7 || next === 30 || next === 90 ? next : 30;
+        for (const peer of document.querySelectorAll<HTMLButtonElement>('[data-usage-window]')) {
+          if (peer === btn) peer.setAttribute('aria-current', 'true');
+          else peer.removeAttribute('aria-current');
+        }
+        void renderUsageSection(usageStrings, current);
+      });
+    }
+    void renderUsageSection(usageStrings, current);
+  </script>
+</BaseLayout>

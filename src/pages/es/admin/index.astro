@@ -44,6 +44,17 @@ const bookingApi = import.meta.env.PUBLIC_BOOKING_API || 'https://booking.univer
         <p class="admin-stat" id="admin-analytics-counts" role="status"></p>
         <p><a href="#admin-analytics">{a.analyticsFunnelTitle}</a></p>
       </div>
+      <div class="admin-card">
+        <h2>{a.whatsappTitle}</h2>
+        <p
+          class="admin-stat"
+          id="admin-whatsapp-counts"
+          role="status"
+          data-whatsapp-card-line={a.whatsappCardLine}
+          data-contacts-unavailable={a.contactsUnavailable}
+        ></p>
+        <p><a href="/es/admin/whatsapp/">{a.openWhatsapp}</a></p>
+      </div>
     </div>
 
     <section id="admin-audits-section">
@@ -242,6 +253,7 @@ const bookingApi = import.meta.env.PUBLIC_BOOKING_API || 'https://booking.univer
 
   <script>
     import { initAdminPage } from '../../../lib/admin/panel-client';
+    import { renderWhatsappGlance } from '../../../lib/admin/contacts';
     const el = document.getElementById('admin-audits');
     const up = document.getElementById('admin-upload');
     const an = document.getElementById('admin-analytics');
@@ -358,5 +370,14 @@ const bookingApi = import.meta.env.PUBLIC_BOOKING_API || 'https://booking.univer
       },
       { bookingApi: document.getElementById('admin-booking-status')?.dataset['bookingApi'] ?? '' },
     );
+    {
+      const glance = document.getElementById('admin-whatsapp-counts');
+      if (glance) {
+        void renderWhatsappGlance({
+          whatsappCardLine: glance.dataset['whatsappCardLine'] ?? '',
+          contactsUnavailable: glance.dataset['contactsUnavailable'] ?? '',
+        });
+      }
+    }
   </script>
 </BaseLayout>
