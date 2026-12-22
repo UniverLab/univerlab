@@ -37,7 +37,7 @@ const roman = (n: number): string => {
   return d[n] ?? String(n);
 };
 const num = (id: (typeof railSections)[number]['id']) => roman(railSections.findIndex((s) => s.id === id) + 1);
-const PDF = 'https://papers.univerlab.org/pensamiento-cosmico/pensamiento-cosmico.pdf';
+const PDF = 'https://library.univerlab.org/pensamiento-cosmico/pensamiento-cosmico.pdf';
 ---
 <BaseLayout title={m.metaTitle} description={m.description} circadian>
   <div class="manifesto">
@@ -48,7 +48,7 @@ const PDF = 'https://papers.univerlab.org/pensamiento-cosmico/pensamiento-cosmic
         <span class="label">{m.kicker}</span>
         <h1>{m.title}</h1>
         <p class="sub label">{m.sub}</p>
-        <!-- The paper itself, citable: a PDF on papers.univerlab.org (published
+        <!-- The paper itself, citable: a PDF on library.univerlab.org (published
              to R2 by hand before this ships — no upload step here). -->
         <a class="paper-link" href={PDF} target="_blank" rel="noopener noreferrer" type="application/pdf">{m.paper}</a>
         <!-- Living-document header. Mono voice, --ink-faint. Version, year and

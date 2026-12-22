@@ -24,6 +24,18 @@ Different problems, one method: take work that lives in fragile, manual procedur
 - [DemoStage](https://univerlab.org/demostage/): EXP-007 (active) — records terminal and app demos as editable event files you can prune, pace, and replay, exporting to cast, html, or gif.
 - [Quorum](https://univerlab.org/quorum/): EXP-008 (active) — serverless planning poker that runs peer-to-peer over WebRTC: share a link, estimate together, no sign-up required.
 
+## Starter prompts
+
+Each installable tool page carries a copyable starter prompt under its `#starter-prompt` anchor: paste it into an AI agent and it walks you from install to your first result, one step at a time. Agents can also fetch a prompt through the `get_starter_prompt` WebMCP/MCP tool (`tool` is the id, `lang` is `en` or `es`).
+
+- [Canopy](https://univerlab.org/canopy/): starter prompt under `#starter-prompt`
+- [Letria](https://univerlab.org/letria/): starter prompt under `#starter-prompt`
+- [GitKit](https://univerlab.org/gitkit/): starter prompt under `#starter-prompt`
+- [ghScaff](https://univerlab.org/ghscaff/): starter prompt under `#starter-prompt`
+- [DemoStage](https://univerlab.org/demostage/): starter prompt under `#starter-prompt`
+- [facetMedia](https://univerlab.org/facetmedia/): starter prompt under `#starter-prompt`
+- [Agent skill: UniverLab onboarding](https://univerlab.org/.well-known/agent-skills/univerlab-onboarding/SKILL.md): all six prompts in English, with when-to-use guidance
+
 ## Optional
 
 - [GitHub organization](https://github.com/UniverLab): Source code for every experiment.

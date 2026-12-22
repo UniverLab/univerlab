@@ -219,6 +219,9 @@ function makeCtx() {
       fn();
     },
   };
+  // The operator recently wrote, so the 24-hour window starts open: tests
+  // for the closed window delete or age this key explicitly.
+  guard.set('operatorLastInbound', String(T0));
   return { ctx, rows, guard, storage, promo };
 }
 
@@ -920,12 +923,13 @@ test('the guard denies other phones sends while a passthrough is open', async ()
 });
 
 test('the Worker-wide model counter admits, then denies, and tells the operator once', async () => {
-  const { ctx } = makeCtx();
+  const { ctx, guard } = makeCtx();
   const env = makeEnv();
   (env as Record<string, unknown>).GUARD_CONFIG = JSON.stringify({ modelsPerDay: 2 });
   const op = new Operator(ctx as never, env as never);
   const now = Date.UTC(2026, 10, 9, 17, 0, 0);
   jest.spyOn(Date, 'now').mockReturnValue(now);
+  guard.set('operatorLastInbound', String(now));
   const call = (body: Record<string, unknown>) =>
     op.fetch(new Request('https://guard/call', { method: 'POST', body: JSON.stringify(body) })).then((r) => r.json());
 
@@ -2094,4 +2098,290 @@ test('/promo with an unknown code points at /help', async () => {
   await op.command(opMsg({ text: '/promo XXX' }));
 
   expect(toOperator()).toEqual(['No hay promoción con ese código. · /help']);
+});
+
+// The 24-hour operator window: past 23h50m without an operator message (or
+// with none recorded) the text is never attempted. The alert template wakes
+// the operator once per notice, the email carries the content once, and the
+// note stays queued until the operator's next message drains it as text.
+
+test('a closed window with no inbound recorded sends template and email and queues without text', async () => {
+  const { ctx, guard } = makeCtx();
+  guard.delete('operatorLastInbound');
+  const env = mailEnv({ OPERATOR_ALERT_TEMPLATE: 'operator_alert' });
+  const op = new Operator(ctx as never, env as never);
+  await register(op, { name: 'Ana' });
+  (sendText as jest.Mock).mockClear();
+  (sendTextDetailed as jest.Mock).mockClear();
+  (sendTemplate as jest.Mock).mockClear();
+  const { realFetch, mock } = stubResend(200);
+  try {
+    await postNote(op, { name: 'ana', text: 'hola', tag: 'MENSAJE', priority: 'normal' });
+  } finally {
+    global.fetch = realFetch;
+  }
+
+  expect(sendTextDetailed as jest.Mock).not.toHaveBeenCalled();
+  expect(sendTemplate as jest.Mock).toHaveBeenCalledTimes(1);
+  expect(sendTemplate as jest.Mock).toHaveBeenCalledWith(env, OPERATOR, 'operator_alert');
+  expect(mock).toHaveBeenCalledTimes(1);
+
+  // The operator's next write drains the queued note as text.
+  (sendText as jest.Mock).mockClear();
+  await op.command(opMsg({ text: '/recap' }));
+  expect(toOperator().some((t) => t.includes('hola'))).toBe(true);
+});
+
+test('a window older than 23h50m sends template and email and queues without text', async () => {
+  const { ctx, guard } = makeCtx();
+  const env = mailEnv({ OPERATOR_ALERT_TEMPLATE: 'operator_alert' });
+  const op = new Operator(ctx as never, env as never);
+  await register(op, { name: 'Ana' });
+  guard.set('operatorLastInbound', String(T0 - (23 * 60 + 51) * 60 * 1000));
+  (sendText as jest.Mock).mockClear();
+  (sendTextDetailed as jest.Mock).mockClear();
+  (sendTemplate as jest.Mock).mockClear();
+  const { realFetch, mock } = stubResend(200);
+  try {
+    await postNote(op, { name: 'ana', text: 'hola', tag: 'MENSAJE', priority: 'normal' });
+  } finally {
+    global.fetch = realFetch;
+  }
+
+  expect(sendTextDetailed as jest.Mock).not.toHaveBeenCalled();
+  expect(sendTemplate as jest.Mock).toHaveBeenCalledTimes(1);
+  expect(mock).toHaveBeenCalledTimes(1);
+
+  (sendText as jest.Mock).mockClear();
+  await op.command(opMsg({ text: '/recap' }));
+  expect(toOperator().some((t) => t.includes('hola'))).toBe(true);
+});
+
+test('an open window sends text only: no template and no email', async () => {
+  const { ctx, guard } = makeCtx();
+  const env = mailEnv({ OPERATOR_ALERT_TEMPLATE: 'operator_alert' });
+  const op = new Operator(ctx as never, env as never);
+  await register(op, { name: 'Ana' });
+  guard.set('operatorLastInbound', String(T0));
+  (sendText as jest.Mock).mockClear();
+  (sendTextDetailed as jest.Mock).mockClear();
+  (sendTemplate as jest.Mock).mockClear();
+  const { realFetch, mock } = stubResend(200);
+  try {
+    await postNote(op, { name: 'ana', text: 'hola', tag: 'MENSAJE', priority: 'normal' });
+  } finally {
+    global.fetch = realFetch;
+  }
+
+  expect(sendTextDetailed as jest.Mock).toHaveBeenCalledTimes(1);
+  expect(sendTemplate as jest.Mock).not.toHaveBeenCalled();
+  expect(mock).not.toHaveBeenCalled();
+
+  // Delivered at once, so the next contact finds nothing held.
+  (sendText as jest.Mock).mockClear();
+  await op.command(opMsg({ text: '/recap' }));
+  expect(toOperator().every((t) => !t.includes('hola'))).toBe(true);
+});
+
+test('a late 131047 status falls back to template and email once and requeues', async () => {
+  const { ctx, guard } = makeCtx();
+  const env = mailEnv({ OPERATOR_ALERT_TEMPLATE: 'operator_alert' });
+  const op = new Operator(ctx as never, env as never);
+  await register(op, { name: 'Ana' });
+  (sendTextDetailed as jest.Mock).mockResolvedValueOnce({ ok: true, status: 200, messageId: 'wamid.out1' });
+  (sendText as jest.Mock).mockClear();
+  (sendTemplate as jest.Mock).mockClear();
+  await postNote(op, { name: 'ana', text: 'hola', tag: 'MENSAJE', priority: 'normal' });
+  expect(sendTemplate as jest.Mock).not.toHaveBeenCalled();
+
+  // The operator writes after the send: the newer inbound survives the fallback.
+  jest.spyOn(Date, 'now').mockReturnValue(T0 + 60 * 1000);
+  await op.command(opMsg({ text: '/recap' }));
+  expect(guard.get('operatorLastInbound')).toBe(String(T0 + 60 * 1000));
+
+  const { realFetch, mock } = stubResend(200);
+  const delivery = (
+    op as unknown as { deliveryStatus: (s: unknown) => Promise<void> }
+  ).deliveryStatus.bind(op);
+  try {
+    await delivery({ id: 'wamid.out1', status: 'failed', recipient: OPERATOR, errorCodes: [131047] });
+    await delivery({ id: 'wamid.out1', status: 'failed', recipient: OPERATOR, errorCodes: [131047] });
+  } finally {
+    global.fetch = realFetch;
+  }
+
+  expect(sendTemplate as jest.Mock).toHaveBeenCalledTimes(1);
+  expect(mock).toHaveBeenCalledTimes(1);
+  expect(guard.get('operatorLastInbound')).toBe(String(T0 + 60 * 1000));
+
+  // The requeued note drains on the next contact.
+  (sendText as jest.Mock).mockClear();
+  await op.command(opMsg({ text: '/recap' }));
+  expect(toOperator().some((t) => t.includes('hola'))).toBe(true);
+});
+
+test('a second closed-window notice sends at most one template per notice and re-flush sends none', async () => {
+  const { ctx, guard } = makeCtx();
+  guard.delete('operatorLastInbound');
+  const env = mailEnv({ OPERATOR_ALERT_TEMPLATE: 'operator_alert' });
+  const op = new Operator(ctx as never, env as never);
+  await register(op, { name: 'Ana' });
+  (sendText as jest.Mock).mockClear();
+  (sendTextDetailed as jest.Mock).mockClear();
+  (sendTemplate as jest.Mock).mockClear();
+  const { realFetch, mock } = stubResend(200);
+  try {
+    await postNote(op, { name: 'ana', text: 'primero', tag: 'MENSAJE', priority: 'normal' });
+    await postNote(op, { name: 'ana', text: 'segundo', tag: 'MENSAJE', priority: 'normal' });
+  } finally {
+    global.fetch = realFetch;
+  }
+
+  expect(sendTextDetailed as jest.Mock).not.toHaveBeenCalled();
+  expect((sendTemplate as jest.Mock).mock.calls.length).toBeLessThanOrEqual(2);
+  expect(mock).toHaveBeenCalledTimes(2);
+
+  // A re-flush while the window stays closed repeats no channel.
+  const flush = (op as unknown as { flush: () => Promise<void> }).flush.bind(op);
+  const seed = stubResend(200);
+  try {
+    await flush();
+  } finally {
+    global.fetch = seed.realFetch;
+  }
+  expect((sendTemplate as jest.Mock).mock.calls.length).toBeLessThanOrEqual(2);
+  expect(seed.mock).not.toHaveBeenCalled();
+
+  // The operator's next write drains both queued notes in order.
+  (sendText as jest.Mock).mockClear();
+  await op.command(opMsg({ text: '/recap' }));
+  const bodies = toOperator().join('\n');
+  expect(bodies).toContain('primero');
+  expect(bodies).toContain('segundo');
+  expect(bodies.indexOf('primero')).toBeLessThan(bodies.indexOf('segundo'));
+});
+
+test('a closed-window flush keeps fallback flags so a second flush repeats no channel', async () => {
+  const { ctx, guard } = makeCtx();
+  const env = mailEnv({ OPERATOR_ALERT_TEMPLATE: 'operator_alert' });
+  const op = new Operator(ctx as never, env as never);
+  await register(op, { name: 'Ana' });
+  guard.set(
+    'passQueue',
+    JSON.stringify([{ name: 'ana', text: 'retenido', tag: 'MENSAJE', priority: 'normal' }])
+  );
+  guard.delete('operatorLastInbound');
+  (sendText as jest.Mock).mockClear();
+  (sendTextDetailed as jest.Mock).mockClear();
+  (sendTemplate as jest.Mock).mockClear();
+  const flush = (op as unknown as { flush: () => Promise<void> }).flush.bind(op);
+  const first = stubResend(200);
+  try {
+    await flush();
+  } finally {
+    global.fetch = first.realFetch;
+  }
+  expect(sendTextDetailed as jest.Mock).not.toHaveBeenCalled();
+  expect(sendTemplate as jest.Mock).toHaveBeenCalledTimes(1);
+  expect(first.mock).toHaveBeenCalledTimes(1);
+
+  const second = stubResend(200);
+  try {
+    await flush();
+  } finally {
+    global.fetch = second.realFetch;
+  }
+  expect(sendTemplate as jest.Mock).toHaveBeenCalledTimes(1);
+  expect(second.mock).not.toHaveBeenCalled();
+
+  (sendText as jest.Mock).mockClear();
+  await op.command(opMsg({ text: '/recap' }));
+  expect(toOperator().some((t) => t.includes('retenido'))).toBe(true);
+});
+
+test('a closed-window flushSummary wakes once, adds no synthetic summary note, and drains original notes in order', async () => {
+  const { ctx, guard } = makeCtx();
+  const env = mailEnv({ OPERATOR_ALERT_TEMPLATE: 'operator_alert' });
+  const op = new Operator(ctx as never, env as never);
+  await register(op, { phone: CLIENT, name: 'Ana' });
+  await register(op, { phone: '573003334444', name: 'Beto' });
+  guard.set(
+    'passQueue',
+    JSON.stringify([
+      { name: 'ana', text: 'primero', tag: 'MENSAJE', priority: 'normal' },
+      { name: 'beto', text: 'segundo', tag: 'SOPORTE', priority: 'normal' },
+    ])
+  );
+  guard.delete('operatorLastInbound');
+  (sendText as jest.Mock).mockClear();
+  (sendTextDetailed as jest.Mock).mockClear();
+  (sendTemplate as jest.Mock).mockClear();
+  const flushSummary = (
+    op as unknown as { flushSummary: () => Promise<void> }
+  ).flushSummary.bind(op);
+  const first = stubResend(200);
+  try {
+    await flushSummary();
+  } finally {
+    global.fetch = first.realFetch;
+  }
+  expect(sendTextDetailed as jest.Mock).not.toHaveBeenCalled();
+  expect(sendTemplate as jest.Mock).toHaveBeenCalledTimes(1);
+  expect(first.mock).toHaveBeenCalledTimes(1);
+  const stored = JSON.parse(guard.get('passQueue') ?? '[]') as Array<{ name: string; tag: string }>;
+  expect(stored.map((n) => n.name)).toEqual(['ana', 'beto']);
+
+  const second = stubResend(200);
+  try {
+    await flushSummary();
+  } finally {
+    global.fetch = second.realFetch;
+  }
+  expect(sendTemplate as jest.Mock).toHaveBeenCalledTimes(1);
+  expect(second.mock).not.toHaveBeenCalled();
+
+  (sendText as jest.Mock).mockClear();
+  await op.command(opMsg({ text: '/recap' }));
+  const sent = toOperator();
+  expect(sent.every((t) => !t.includes('[resumen]'))).toBe(true);
+  const bodies = sent.join('\n');
+  expect(bodies).toContain('primero');
+  expect(bodies).toContain('segundo');
+  expect(bodies.indexOf('primero')).toBeLessThan(bodies.indexOf('segundo'));
+});
+
+test('a second message id for the same notice does not repeat fallback on late 131047', async () => {
+  const { ctx } = makeCtx();
+  const env = mailEnv({ OPERATOR_ALERT_TEMPLATE: 'operator_alert' });
+  const op = new Operator(ctx as never, env as never);
+  await register(op, { name: 'Ana' });
+  (sendTextDetailed as jest.Mock).mockResolvedValueOnce({ ok: true, status: 200, messageId: 'wamid.m1' });
+  (sendTemplate as jest.Mock).mockClear();
+  await postNote(op, { name: 'ana', text: 'hola', tag: 'MENSAJE', priority: 'normal' });
+
+  const delivery = (
+    op as unknown as { deliveryStatus: (s: unknown) => Promise<void> }
+  ).deliveryStatus.bind(op);
+  const first = stubResend(200);
+  try {
+    await delivery({ id: 'wamid.m1', status: 'failed', recipient: OPERATOR, errorCodes: [131047] });
+  } finally {
+    global.fetch = first.realFetch;
+  }
+  expect(sendTemplate as jest.Mock).toHaveBeenCalledTimes(1);
+  expect(first.mock).toHaveBeenCalledTimes(1);
+
+  // Operator writes, flush re-sends the same notice with a new message id,
+  // and that second message also fails late with 131047.
+  (sendTextDetailed as jest.Mock).mockResolvedValueOnce({ ok: true, status: 200, messageId: 'wamid.m2' });
+  await op.command(opMsg({ text: '/recap' }));
+
+  const second = stubResend(200);
+  try {
+    await delivery({ id: 'wamid.m2', status: 'failed', recipient: OPERATOR, errorCodes: [131047] });
+  } finally {
+    global.fetch = second.realFetch;
+  }
+  expect(sendTemplate as jest.Mock).toHaveBeenCalledTimes(1);
+  expect(second.mock).not.toHaveBeenCalled();
 });

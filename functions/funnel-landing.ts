@@ -140,6 +140,7 @@ function writePoint(
   tool: string,
   path: string,
   utm: FunnelUtm,
+  kind = '',
 ): void {
   if (!funnel) return;
   try {
@@ -155,6 +156,9 @@ function writePoint(
         utm.utm_campaign ?? '',
         utm.utm_content ?? '',
         (req as CfRequest).cf?.country ?? '',
+        // Which copy button fired `copy_install`: '' (older rows),
+        // 'install' or 'prompt'.
+        kind,
       ],
       doubles: [1],
     });
@@ -199,7 +203,8 @@ export function recordLanding(request: Request, env: unknown): void {
   }
 }
 
-/** Shared writer for `POST /api/event`: same aggregate shape as landings. */
+/** Shared writer for `POST /api/event`: same aggregate shape as landings,
+ *  plus the copy `kind` in blob9 (`''` for landings and older rows). */
 export function recordFunnelEvent(
   request: Request,
   env: FunnelEnv,
@@ -207,9 +212,10 @@ export function recordFunnelEvent(
   tool: string,
   path: string,
   utm: FunnelUtm,
+  kind = '',
 ): void {
   try {
-    writePoint(env.FUNNEL, request, name, tool, path, utm);
+    writePoint(env.FUNNEL, request, name, tool, path, utm, kind);
   } catch {
     // Never throws.
   }

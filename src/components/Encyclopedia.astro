@@ -20,161 +20,87 @@ const statusMark: Record<string, string> = {
 // they live on /archive under "Built and archived".
 const entries = entryModels((path) => localizePath(path, lang), { includeArchived: false });
 const expCopy = (id: string) => t.experiments[id as keyof typeof t.experiments];
+const tiers = ['flagship', 'system', 'research', 'instrument'] as const;
 const byTier = (tier: string) => entries.filter((entry) => entry.homeTier === tier);
-const flagship = byTier('flagship');
-const systems = byTier('system');
-const research = byTier('research');
-const instruments = byTier('instrument');
 const metaOf = (entry: { id: string; status: string }) =>
   enc.meta
     .replace('{n}', byId(entry.id).number.replace('EXP-', ''))
     .replace('{status}', enc.statuses[entry.status as keyof typeof enc.statuses] ?? entry.status);
 
-// Live version badge for the flagship plate, read at build time from status.json.
+// Live version badge for the Part I plate, read at build time from status.json.
 const canopyVersion = loadStatus().find((s) => s.id === 'canopy')?.version;
 ---
 
 <div class="bands">
-  <section class="band" aria-label={enc.tiers.flagship}>
-    <h2 class="band-head">{enc.tiers.flagship}</h2>
-    {flagship.map((entry) => {
-      const exp = byId(entry.id);
-      const ec = expCopy(entry.id);
-      const mark = statusMark[entry.status] ?? '';
-      const statusName = enc.titleStatus[entry.status as keyof typeof enc.titleStatus] ?? entry.status;
-      const installCmd = entry.install;
-      return (
-        <article class="mono-plate" id={entry.anchor} data-exp={entry.id}>
-          <div class="mono-fig">
-            <a class="plate-link" href={entry.href} aria-label={enc.use.open.replace('{name}', exp.name)}>
-              <Machine id={entry.id} ink="theme" height="var(--plate-h)" />
-            </a>
-          </div>
-          <div class="mono-body">
-            <h3 class="hw"><a class="hw-link" href={entry.href}><b>{exp.name}</b><span class="ipa" lang="und-fonipa">{exp.ipa}</span><span class="mark" title={statusName}>{mark}</span></a></h3>
-            <p class="meta">{metaOf(entry)}{canopyVersion && (<><span aria-hidden="true">{' · '}</span><a class="ver" href={localizePath('/status', lang)}>{enc.use.version.replace('{v}', canopyVersion)}</a></>)}</p>
-            <p class="def">
-              <span class="ety" set:html={ec.etymology} />
-              {' '}
-              <span class="n">{enc.definitionNumber}</span>
-              {' '}
-              {ec.tagline}
-            </p>
-            <p class="def fig"><span class="n">{enc.definitionNumber2}</span>{' '}<i>{enc.figLabel}</i>{' '}{ec.figure}</p>
-            {installCmd && (
-              <p class="install">
-                <span class="chip-wrap">
-                  <code class="chip" title={installCmd}>{installCmd}</code>
-                  <button
-                    type="button"
-                    class="copy-btn"
-                    data-cmd={installCmd}
-                    data-tool={entry.id}
-                    data-copy={enc.use.copy}
-                    data-copied={enc.use.copied}
-                    aria-label={enc.use.copy}
-                    title={enc.use.copy}
-                  ><span class="copy-icon" set:html={iconSvg(copy, { size: 16 })} /></button>
-                </span>
-                {exp.docsInstall && (
-                  <a class="verify" href={exp.docsInstall}>{enc.use.verify}</a>
-                )}
-              </p>
-            )}
-            <p class="links">
-              <a href={entry.href}>{enc.use.plate}</a>
-              <span class="links-sep" aria-hidden="true">{' · '}</span>
-              <a href={exp.github} target="_blank" rel="noopener noreferrer">{enc.use.repo}</a>
-            </p>
-          </div>
-        </article>
-      );
-    })}
-  </section>
-
-  <div class="tier-sep" aria-hidden="true"><span>⁂</span></div>
-
-  <section class="band" aria-label={enc.tiers.system}>
-    <h2 class="band-head">{enc.tiers.system}</h2>
-    <div class="cards">
-      {systems.map((entry) => {
-        const exp = byId(entry.id);
-        const ec = expCopy(entry.id);
-        const mark = statusMark[entry.status] ?? '';
-        const statusName = enc.titleStatus[entry.status as keyof typeof enc.titleStatus] ?? entry.status;
-        return (
-          <article class="card" id={entry.anchor} data-exp={entry.id}>
-            <a class="card-link" href={entry.href} aria-label={enc.use.open.replace('{name}', exp.name)}>
-              <Machine id={entry.id} ink="theme" height="var(--card-h)" />
-            </a>
-            <h3 class="hw"><a class="hw-link" href={entry.href}><b>{exp.name}</b><span class="ipa" lang="und-fonipa">{exp.ipa}</span><span class="mark" title={statusName}>{mark}</span></a></h3>
-            <p class="meta">{metaOf(entry)}</p>
-            <p class="def">
-              <span class="ety" set:html={ec.etymology} />
-              {' '}
-              <span class="n">{enc.definitionNumber}</span>
-              {' '}
-              {ec.tagline}
-            </p>
-            <p class="links"><a href={entry.href}>{enc.use.plate}</a></p>
-          </article>
-        );
-      })}
-    </div>
-  </section>
-
-  <div class="tier-sep" aria-hidden="true"><span>⁂</span></div>
-
-  <section class="band" aria-label={enc.tiers.research}>
-    <h2 class="band-head">{enc.tiers.research}</h2>
-    {research.map((entry) => {
-      const exp = byId(entry.id);
-      const ec = expCopy(entry.id);
-      const statusName = enc.titleStatus[entry.status as keyof typeof enc.titleStatus] ?? entry.status;
-      return (
-        <article class="feature" id={entry.anchor} data-exp={entry.id}>
-          <a class="feature-link" href={entry.href} aria-label={enc.use.open.replace('{name}', exp.name)}>
-            <Machine id={entry.id} ink="theme" height="var(--plate-h)" />
-          </a>
-          <div class="feature-body">
-            <h3 class="hw"><a class="hw-link" href={entry.href}><b>{exp.name}</b><span class="ipa" lang="und-fonipa">{exp.ipa}</span><span class="mark" title={statusName}>¶</span></a></h3>
-            <p class="meta">{metaOf(entry)}</p>
-            <p class="def">
-              <span class="ety" set:html={ec.etymology} />
-              {' '}
-              <span class="n">{enc.definitionNumber}</span>
-              {' '}
-              {ec.tagline}
-            </p>
-            <p class="def fig"><span class="n">{enc.definitionNumber2}</span>{' '}<i>{enc.figLabel}</i>{' '}{ec.figure}</p>
-            <p class="links"><a href={entry.href}>{enc.use.plate}</a></p>
-          </div>
-        </article>
-      );
-    })}
-  </section>
-
-  <div class="tier-sep" aria-hidden="true"><span>⁂</span></div>
-
-  <section class="band" aria-label={enc.tiers.instrument}>
-    <h2 class="band-head">{enc.tiers.instrument}</h2>
-    <ul class="ledger">
-      {instruments.map((entry) => {
-        const exp = byId(entry.id);
-        const ec = expCopy(entry.id);
-        const mark = statusMark[entry.status] ?? '';
-        const statusName = enc.titleStatus[entry.status as keyof typeof enc.titleStatus] ?? entry.status;
-        return (
-          <li class="row" id={entry.anchor} data-exp={entry.id}>
-            <a class="row-name" href={entry.href}><b>{exp.name}</b><span class="mark" title={statusName}>{mark}</span></a>
-            <span class="row-num">{exp.number}</span>
-            <span class="row-desc">{ec.tagline}</span>
-          </li>
-        );
-      })}
-    </ul>
-    <p class="enc-archive"><a href={localizePath('/archive', lang)}>{enc.archiveNote}</a></p>
-  </section>
+  {tiers.map((tier, ti) => {
+    const list = byTier(tier);
+    return (
+      <>
+        <section class="band" aria-label={enc.tiers[tier]}>
+          <h2 class="band-head">{enc.tiers[tier]}</h2>
+          {list.map((entry) => {
+            const exp = byId(entry.id);
+            const ec = expCopy(entry.id);
+            const mark = statusMark[entry.status] ?? '';
+            const statusName = enc.titleStatus[entry.status as keyof typeof enc.titleStatus] ?? entry.status;
+            const installCmd = entry.install;
+            return (
+              <article class={`enc-entry tier-${tier}`} id={entry.anchor} data-exp={entry.id} data-tier={tier}>
+                <div class="enc-fig">
+                  <a class="plate-link" href={entry.href} aria-label={enc.use.open.replace('{name}', exp.name)}>
+                    <Machine id={entry.id} ink="theme" height="var(--plate-h)" />
+                  </a>
+                </div>
+                <div class="enc-body">
+                  <h3 class="hw"><a class="hw-link" href={entry.href}><b>{exp.name}</b><span class="ipa" lang="und-fonipa">{exp.ipa}</span><span class="mark" title={statusName}>{mark}</span></a></h3>
+                  <p class="meta">{metaOf(entry)}{entry.id === 'canopy' && canopyVersion && (<><span aria-hidden="true">{' · '}</span><a class="ver" href={localizePath('/status', lang)}>{enc.use.version.replace('{v}', canopyVersion)}</a></>)}</p>
+                  <p class="def">
+                    <span class="ety" set:html={ec.etymology} />
+                    {' '}
+                    <span class="n">{enc.definitionNumber}</span>
+                    {' '}
+                    {ec.tagline}
+                  </p>
+                  <p class="def fig"><span class="n">{enc.definitionNumber2}</span>{' '}<i>{enc.figLabel}</i>{' '}{ec.figure}</p>
+                  {installCmd && (
+                    <p class="install">
+                      <span class="chip-wrap">
+                        <code class="chip" title={installCmd}>{installCmd}</code>
+                        <button
+                          type="button"
+                          class="copy-btn"
+                          data-cmd={installCmd}
+                          data-tool={entry.id}
+                          data-copy={enc.use.copy}
+                          data-copied={enc.use.copied}
+                          aria-label={enc.use.copy}
+                          title={enc.use.copy}
+                        ><span class="copy-icon" set:html={iconSvg(copy, { size: 16 })} /></button>
+                      </span>
+                      {exp.docsInstall && (
+                        <a class="verify" href={exp.docsInstall}>{enc.use.verify}</a>
+                      )}
+                    </p>
+                  )}
+                  <p class="links">
+                    <a href={entry.href}>{enc.use.plate}</a>
+                    <span class="links-sep" aria-hidden="true">{' · '}</span>
+                    <a href={exp.github} target="_blank" rel="noopener noreferrer">{enc.use.repo}</a>
+                  </p>
+                </div>
+              </article>
+            );
+          })}
+          {tier === 'instrument' && (
+            <p class="enc-archive"><a href={localizePath('/archive', lang)}>{enc.archiveNote}</a></p>
+          )}
+        </section>
+        {ti < 3 && (
+          <div class="tier-sep" aria-hidden="true"><span>⁂</span></div>
+        )}
+      </>
+    );
+  })}
 </div>
 
 <p class="enc-key" set:html={enc.key.replace(/§/g, '<span>§</span>').replace(/‡/g, '<span>‡</span>').replace(/¶/g, '<span>¶</span>')} />
@@ -227,12 +153,24 @@ const canopyVersion = loadStatus().find((s) => s.id === 'canopy')?.version;
   .links a { color: var(--bench-copper); text-underline-offset: 3px; }
   .links-sep { color: var(--bench-line-soft); }
 
-  /* Lámina I · flagship monograph plate: engraving left, text right. */
-  .mono-plate { display: grid; grid-template-columns: minmax(16rem, 25rem) minmax(0, 1fr); gap: 2rem; align-items: center; }
-  .mono-fig { --plate-h: clamp(220px, 24vw, 310px); }
-  .mono-body, .feature-body { min-width: 0; }
-  .plate-link, .card-link, .feature-link { display: block; text-decoration: none; }
-  .mono-fig :global(.machine img), .feature-link :global(.machine img) { height: auto; max-height: var(--plate-h); max-width: 100%; }
+  /* Every experiment is a full encyclopedia entry; hierarchy is scale. */
+  .enc-entry { display: grid; align-items: center; min-width: 0; }
+  .band .enc-entry + .enc-entry { margin-top: 2rem; }
+  .enc-fig { min-width: 0; }
+  .enc-fig :global(.machine img) { height: var(--plate-h); width: auto; max-width: 100%; object-fit: contain; }
+  .enc-body { min-width: 0; }
+  .plate-link { display: block; text-decoration: none; }
+
+  /* Part I · the principal work at the largest scale. */
+  .tier-flagship { grid-template-columns: minmax(16rem, 25rem) minmax(0, 1fr); gap: 2rem; --plate-h: clamp(220px, 24vw, 310px); }
+  .tier-flagship .def { max-width: 68ch; }
+
+  /* Parts II and III · systems and research at the middle scale. */
+  .tier-system, .tier-research { grid-template-columns: minmax(12rem, 18rem) minmax(0, 1fr); gap: 2rem; --plate-h: clamp(150px, 13vw, 190px); }
+
+  /* Part IV · workshop instruments: small marginal plate, full entry text. */
+  .tier-instrument { grid-template-columns: minmax(6rem, 8rem) minmax(0, 1fr); gap: 1.25rem; --plate-h: clamp(88px, 8vw, 112px); }
+
   .install { margin: 10px 0 0; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; font-family: var(--font-mono); font-size: 12.5px; }
   .chip-wrap { display: flex; align-items: center; gap: 6px; max-width: 100%; min-width: 0; }
   .chip { flex: 0 1 auto; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; display: block; background: color-mix(in srgb, var(--bench-line) 7%, transparent); padding: 2px 6px; }
@@ -242,38 +180,14 @@ const canopyVersion = loadStatus().find((s) => s.id === 'canopy')?.version;
   .copy-btn .copy-icon[data-icon='check'] { color: var(--bench-copper); }
   .verify { color: var(--bench-copper); text-underline-offset: 3px; font-size: 12px; }
 
-  /* Tomo I · three-column encyclopedia cards, spaced not ruled. */
-  .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2.5rem; align-items: start; }
-  .card { min-width: 0; }
-  .card-link { --card-h: clamp(120px, 11vw, 150px); margin-bottom: 10px; }
-  .card-link :global(.machine img) { height: auto; max-height: var(--card-h); max-width: 100%; }
-  .card .def { font-size: 16px; line-height: 1.55; }
-
-  /* Investigación · engraved plate on the same axis as Lámina I. */
-  .feature { display: grid; grid-template-columns: minmax(14rem, 22rem) minmax(0, 1fr); gap: 2rem; align-items: center; }
-  .feature-link { --plate-h: clamp(150px, 13vw, 190px); }
-
-  /* Apéndice · quiet two-column typographic index. */
-  .ledger { list-style: none; margin: 0; padding: 0; border: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 2rem; }
-  .row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding-block: 10px 12px; border: 0; font-size: 15px; min-width: 0; }
-  .row-name { color: inherit; text-decoration: none; font-variant: small-caps; letter-spacing: 0.05em; font-weight: 700; }
-  .row-name:hover { color: var(--bench-copper); text-decoration: underline; text-underline-offset: 3px; }
-  .row-name .mark { color: var(--bench-emphasis); margin-left: 4px; }
-  .row-num { font-family: var(--font-mono); font-size: 11.5px; color: var(--bench-line-soft); }
-  .row-desc { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; color: var(--bench-line); font-family: 'Old Standard TT', serif; font-size: 15.5px; line-height: 1.55; }
   .enc-archive { margin: 14px 0 0; text-align: center; font-family: var(--font-mono); font-size: 12.5px; }
   .enc-archive a { color: var(--bench-copper); text-underline-offset: 3px; }
 
   .enc-key { margin: 18px 0 0; text-align: center; font-family: var(--font-mono); font-size: 12px; color: var(--bench-line-soft); }
   .enc-key :global(span) { color: var(--bench-emphasis); font-family: 'Old Standard TT', serif; font-size: 15px; }
 
-  @media (max-width: 56.25rem) {
-    .cards { grid-template-columns: minmax(0, 1fr); }
-  }
-
   @media (max-width: 40rem) {
-    .mono-plate, .feature { grid-template-columns: minmax(0, 1fr); gap: 14px; }
-    .ledger { grid-template-columns: minmax(0, 1fr); }
+    .enc-entry { grid-template-columns: minmax(0, 1fr); gap: 14px; }
     .chip { white-space: nowrap; overflow-x: auto; overflow-wrap: normal; }
   }
 </style>

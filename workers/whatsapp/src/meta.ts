@@ -190,6 +190,63 @@ export function parseInbound(payload: unknown): Inbound[] {
   }
 }
 
+/** A delivery status callback for one outgoing message: Meta reports the
+ *  131047 window failure here when the send call itself was accepted. */
+export interface DeliveryStatus {
+  id: string;
+  status: string;
+  recipient: string;
+  errorCodes: number[];
+}
+
+/** Every delivery status in the payload, oldest first. Inbound `messages`
+ *  are never included; malformed entries are skipped without logging. */
+export function parseStatuses(payload: unknown): DeliveryStatus[] {
+  const out: DeliveryStatus[] = [];
+  try {
+    if (!isPlainObject(payload)) return out;
+    const entries = payload['entry'];
+    if (!Array.isArray(entries)) return out;
+    for (const entry of entries) {
+      if (!isPlainObject(entry)) continue;
+      const changes = entry['changes'];
+      if (!Array.isArray(changes)) continue;
+      for (const change of changes) {
+        if (!isPlainObject(change)) continue;
+        const value = change['value'];
+        if (!isPlainObject(value)) continue;
+        const statuses = value['statuses'];
+        if (!Array.isArray(statuses)) continue;
+        for (const item of statuses) {
+          if (!isPlainObject(item)) continue;
+          const id = item['id'];
+          const status = item['status'];
+          if (typeof id !== 'string' || !id) continue;
+          if (typeof status !== 'string' || !status) continue;
+          const recipientId = item['recipient_id'];
+          const recipientUserId = item['recipient_user_id'];
+          const recipient =
+            typeof recipientId === 'string' && recipientId !== ''
+              ? recipientId
+              : typeof recipientUserId === 'string' && recipientUserId.trim() !== ''
+                ? BSUID_PREFIX + recipientUserId
+                : '';
+          const errors = item['errors'];
+          const errorCodes = Array.isArray(errors)
+            ? errors
+                .map((e) => (isPlainObject(e) ? e['code'] : undefined))
+                .filter((c): c is number => typeof c === 'number' && Number.isFinite(c))
+            : [];
+          out.push({ id, status, recipient, errorCodes });
+        }
+      }
+    }
+    return out;
+  } catch {
+    return out;
+  }
+}
+
 interface SendEnv {
   WA_ACCESS_TOKEN: string;
   WA_PHONE_NUMBER_ID: string;
@@ -198,6 +255,7 @@ export interface SendDetailed {
   ok: boolean;
   status?: number;
   errorCode?: number;
+  messageId?: string;
 }
 
 interface MetaErrorPayload {
@@ -225,7 +283,16 @@ export async function sendTextDetailed(
       text: { body },
     }),
   });
-  if (res.ok) return { ok: true, status: res.status };
+  if (res.ok) {
+    try {
+      const data = (await res.json()) as { messages?: Array<{ id?: unknown }> };
+      const id = Array.isArray(data?.messages) ? data.messages[0]?.id : undefined;
+      if (typeof id === 'string' && id) return { ok: true, status: res.status, messageId: id };
+    } catch {
+      /* a non-JSON ok body carries no message id */
+    }
+    return { ok: true, status: res.status };
+  }
   let errorCode: number | undefined;
   let message: string | undefined;
   try {

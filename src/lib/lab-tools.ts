@@ -7,9 +7,10 @@
  * plumbing — finding `document.modelContext`, deferred scheduling, swallowing
  * a failed registration so the page never breaks.
  *
- * The four tools are read-only and make no mutations. `get_roadmap` and
- * `list_announcements` fetch the public announcements API; `about_univerlab`
- * and `translate_mission_date` are pure and make no network calls.
+ * The five tools are read-only and make no mutations. `get_roadmap` and
+ * `list_announcements` fetch the public announcements API; `about_univerlab`,
+ * `translate_mission_date` and `get_starter_prompt` are pure and make no
+ * network calls.
  */
 import { liveExperiments } from './experiments';
 import {
@@ -26,6 +27,9 @@ import {
   type Lane,
 } from './lab-feed';
 import { translateMissionDate } from './mission-time';
+import { starterPromptCopy as enStarterPrompts } from '../i18n/en-starter-prompts';
+import { starterPromptCopy as esStarterPrompts } from '../i18n/es-starter-prompts';
+import type { StarterPromptId } from '../i18n/en-starter-prompts';
 
 /** The topics a tool accepts: the registry's experiment slugs plus `general`. */
 export const TOPICS: readonly string[] = ['general', ...liveExperiments.map((e) => e.id)];
@@ -77,7 +81,7 @@ function clampLimit(raw: unknown): number {
   return Math.min(ENTRIES_MAX_LIMIT, Math.max(1, Math.trunc(n)));
 }
 
-/** The four tools. Pure construction — nothing is fetched until an `execute` runs. */
+/** The five tools. Pure construction — nothing is fetched until an `execute` runs. */
 export function buildTools(deps: ToolDeps): McpTool[] {
   const roadmap: McpTool = {
     name: 'get_roadmap',
@@ -213,5 +217,42 @@ export function buildTools(deps: ToolDeps): McpTool[] {
     },
   };
 
-  return [roadmap, announcements, about, translateMissionDateTool];
+  const starterPrompt: McpTool = {
+    name: 'get_starter_prompt',
+    title: 'Starter prompt for a lab tool',
+    description:
+      'The copyable starter prompt for one of the lab’s installable tools — the same ' +
+      'text the tool’s page shows under “Starter prompt”. Paste it into an AI agent and ' +
+      'it walks you from install to first result. ' +
+      `Valid tool ids: ${Object.keys(enStarterPrompts.prompts).join(', ')}. ` +
+      'English by default, Spanish with lang "es".',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        tool: {
+          type: 'string',
+          description: `One of: ${Object.keys(enStarterPrompts.prompts).join(', ')}.`,
+        },
+        lang: {
+          type: 'string',
+          enum: ['en', 'es'],
+          description: 'Prompt language: "en" (default) or "es".',
+        },
+      },
+      required: ['tool'],
+      additionalProperties: false,
+    },
+    annotations: READ_ONLY,
+    execute: async (input = {}) => {
+      const raw = str(input.tool);
+      const id = raw.toLowerCase();
+      if (!(id in enStarterPrompts.prompts)) {
+        return `Unknown tool "${raw}". Valid ids: ${Object.keys(enStarterPrompts.prompts).join(', ')}.`;
+      }
+      const copy = str(input.lang) === 'es' ? esStarterPrompts : enStarterPrompts;
+      return copy.prompts[id as StarterPromptId].text;
+    },
+  };
+
+  return [roadmap, announcements, about, translateMissionDateTool, starterPrompt];
 }

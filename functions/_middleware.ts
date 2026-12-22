@@ -371,7 +371,8 @@ function isOwnerPath(pathname: string): boolean {
 function isAdminAssetPath(pathname: string): boolean {
   if (ASSET_PREFIXES.some((p) => pathname.startsWith(p)) || pathname === '/favicon.ico' || pathname === '/favicon.svg') return true;
   const ext = (pathname.split('/').pop() ?? '').split('.').pop()?.toLowerCase() ?? '';
-  return ext === 'woff' || ext === 'woff2' || ext === 'ttf' || ext === 'otf' || ext === 'eot' || ext === 'ico';
+  return ext === 'woff' || ext === 'woff2' || ext === 'ttf' || ext === 'otf' || ext === 'eot' || ext === 'ico' ||
+    ext === 'png' || ext === 'jpg' || ext === 'jpeg' || ext === 'webp' || ext === 'avif' || ext === 'gif' || ext === 'svg';
 }
 const SIGN_PAGE_RE = /^\/sign\/([0-9a-f]{32})\/?$/;
 const SIGN_PAGE_ES_RE = /^\/es\/sign\/([0-9a-f]{32})\/?$/;

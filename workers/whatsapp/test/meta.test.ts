@@ -1,5 +1,5 @@
 /** @jest-environment node */
-import { cleanName, markRead, parseInbound, sendMedia, sendText, sendTextDetailed, sendTemplate, verifySignature } from '../src/meta';
+import { cleanName, markRead, parseInbound, parseStatuses, sendMedia, sendText, sendTextDetailed, sendTemplate, verifySignature } from '../src/meta';
 
 const SEND_ENV = { WA_ACCESS_TOKEN: 'token', WA_PHONE_NUMBER_ID: 'phone-id' };
 
@@ -180,6 +180,99 @@ test('sendTextDetailed stays silent on a non-JSON error body', async () => {
     status: 500,
     errorCode: undefined,
   });
+});
+
+test('sendTextDetailed reports the accepted message id', async () => {
+  global.fetch = jest.fn(async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({ messages: [{ id: 'wamid.out1' }] }),
+  })) as never;
+
+  await expect(sendTextDetailed(SEND_ENV, '15551234567', 'Hola')).resolves.toEqual({
+    ok: true,
+    status: 200,
+    messageId: 'wamid.out1',
+  });
+});
+
+test('sendTextDetailed stays silent when the ok body carries no id', async () => {
+  global.fetch = jest.fn(async () => ({ ok: true, status: 200 })) as never;
+
+  await expect(sendTextDetailed(SEND_ENV, '15551234567', 'Hola')).resolves.toEqual({
+    ok: true,
+    status: 200,
+  });
+});
+
+test('parseStatuses reads failed 131047 statuses with phone and BSUID recipients', () => {
+  const payload = {
+    object: 'whatsapp_business_account',
+    entry: [
+      {
+        changes: [
+          {
+            value: {
+              statuses: [
+                {
+                  id: 'wamid.out1',
+                  status: 'failed',
+                  recipient_id: '15551234567',
+                  errors: [{ code: 131047, title: 'window closed' }],
+                },
+                { id: 'wamid.out2', status: 'sent', recipient_id: '15551234567' },
+                {
+                  id: 'wamid.out3',
+                  status: 'failed',
+                  recipient_user_id: 'US.999',
+                  errors: [{ code: 131047 }],
+                },
+              ],
+            },
+          },
+        ],
+      },
+    ],
+  };
+  expect(parseStatuses(payload)).toEqual([
+    { id: 'wamid.out1', status: 'failed', recipient: '15551234567', errorCodes: [131047] },
+    { id: 'wamid.out2', status: 'sent', recipient: '15551234567', errorCodes: [] },
+    { id: 'wamid.out3', status: 'failed', recipient: 'u:US.999', errorCodes: [131047] },
+  ]);
+});
+
+test('parseStatuses skips malformed entries and non-numeric codes', () => {
+  for (const bad of [{}, null, 'x', 42, [], { entry: 'x' }, { entry: [{ changes: 'x' }] }]) {
+    expect(parseStatuses(bad)).toEqual([]);
+  }
+  const payload = {
+    entry: [
+      {
+        changes: [
+          {
+            value: {
+              statuses: [{ no: 1 }, null, { id: '', status: 'failed' }, { id: 'x' }],
+            },
+          },
+        ],
+      },
+    ],
+  };
+  expect(parseStatuses(payload)).toEqual([]);
+  const codes = {
+    entry: [
+      {
+        changes: [
+          {
+            value: {
+              statuses: [{ id: 'wamid.c', status: 'failed', recipient_id: '1', errors: [{ code: '131047' }, {}] }],
+            },
+          },
+        ],
+      },
+    ],
+  };
+  expect(parseStatuses(codes)).toEqual([{ id: 'wamid.c', status: 'failed', recipient: '1', errorCodes: [] }]);
 });
 
 test('sendTemplate posts a template payload addressed to the operator', async () => {

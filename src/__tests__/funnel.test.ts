@@ -64,6 +64,7 @@ describe('recordLanding', () => {
       'launch',
       '',
       '',
+      '',
     ]);
     expect(p.doubles).toEqual([1]);
   });
@@ -160,9 +161,35 @@ describe('POST /api/event', () => {
     // Path normalized; the injection and the ad id never stored.
     expect(points[0]).toEqual({
       indexes: ['copy_install'],
-      blobs: ['copy_install', 'canopy', '/canopy', 'x', '', '', '', 'CO'],
+      blobs: ['copy_install', 'canopy', '/canopy', 'x', '', '', '', 'CO', ''],
       doubles: [1],
     });
+  });
+
+  it.each(['install', 'prompt'] as const)(
+    '204s and records kind %s in blob9 on a valid copy_install',
+    async (kind) => {
+      const { env, points } = funnel();
+      const res = await onRequestPost({
+        request: post({ event: 'copy_install', tool: 'letria', kind }),
+        env,
+      });
+      expect(res.status).toBe(204);
+      expect(points).toHaveLength(1);
+      expect(points[0].blobs[8]).toBe(kind);
+    },
+  );
+
+  it('400s an invalid kind, or any kind outside copy_install', async () => {
+    const { env, points } = funnel();
+    expect(
+      (await onRequestPost({ request: post({ event: 'copy_install', tool: 'x', kind: 'banner' }), env }))
+        .status,
+    ).toBe(400);
+    expect(
+      (await onRequestPost({ request: post({ event: 'page_view', kind: 'install' }), env })).status,
+    ).toBe(400);
+    expect(points).toHaveLength(0);
   });
 
   it('204s and writes one aggregate point on a valid page_view', async () => {
@@ -180,7 +207,7 @@ describe('POST /api/event', () => {
     // Path normalized (query/hash stripped, lowercased); the ad id dropped.
     expect(points[0]).toEqual({
       indexes: ['page_view'],
-      blobs: ['page_view', '', '/letria', 'x', '', 'launch', '', ''],
+      blobs: ['page_view', '', '/letria', 'x', '', 'launch', '', '', ''],
       doubles: [1],
     });
   });

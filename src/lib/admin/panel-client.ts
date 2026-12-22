@@ -5,7 +5,7 @@
 // in from R2.
 import { validateAuditDocument } from '../audit/validate-document';
 import { formatBytes } from '../audit/util';
-import { coarseClientClass } from './analytics';
+import { analyticsFailureMessage, coarseClientClass } from './analytics';
 import { renderWaTable, type WaPayloadRow } from './wa-funnel';
 import {
   forcePrivate,
@@ -60,6 +60,9 @@ export interface AdminClientStrings {
  *  share this module. */
 export interface AdminAnalyticsStrings {
   analyticsUnconfigured: string;
+  analyticsUnavailable?: string;
+  analyticsUnauthorized?: string;
+  analyticsError?: string;
   analyticsEmpty: string;
   analyticsSummary: string;
   analyticsFunnelTitle: string;
@@ -606,19 +609,15 @@ export async function renderAnalytics(s: Pick<AdminClientStrings, 'loadError'> &
     showTables(false);
     return;
   }
-  if (!res.ok) {
-    say(s.loadError);
+  const data = await readJson(res);
+  const failure = analyticsFailureMessage(res.status, data, s);
+  if (failure) {
+    say(failure);
     showTables(false);
     return;
   }
-  const data = await readJson(res);
   if (!data || typeof data !== 'object') {
     say(s.loadError);
-    showTables(false);
-    return;
-  }
-  if ((data as Record<string, unknown>)['state'] === 'unconfigured' || (data as Record<string, unknown>)['ok'] === false) {
-    say(s.analyticsUnconfigured ?? 'Analytics is not configured.');
     showTables(false);
     return;
   }

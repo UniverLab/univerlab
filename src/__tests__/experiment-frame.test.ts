@@ -110,6 +110,24 @@ describe('experiment frame: no floating machine', () => {
   });
 });
 
+describe('experiment frame: starter prompt', () => {
+  it('renders the block inside the install gate, after the note and before the Banner', () => {
+    const gate = layout.indexOf('{exp.install && (');
+    const note = layout.indexOf('<p class="install-note">');
+    const block = layout.indexOf('data-starter-prompt');
+    const banner = layout.indexOf('<Banner');
+    expect(gate).toBeGreaterThan(-1);
+    expect(block).toBeGreaterThan(gate);
+    expect(block).toBeGreaterThan(note);
+    expect(banner).toBeGreaterThan(block);
+  });
+
+  it('keys the block by experiment and renders the per-tool prompt text', () => {
+    expect(layout).toContain('data-tool={id}');
+    expect(layout).toContain('{starter.text}');
+  });
+});
+
 describe('DemoStage removals', () => {
   it('drops the fake player, the spectrum bars and the demo-player CTA', () => {
     expect(demoStage).not.toContain('demo-player');

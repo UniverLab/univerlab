@@ -244,7 +244,7 @@ export const en = {
     // `<title>`/og:title only — `title` above is the visible <h1> and must stay.
     metaTitle: 'Pensamiento Cósmico — the UniverLab manifesto',
     sub: 'A philosophy for the present and a heuristic of transcendence',
-    // The paper itself, citable: a PDF on papers.univerlab.org (R2). Opens in
+    // The paper itself, citable: a PDF on library.univerlab.org (R2). Opens in
     // a new tab; the MIME type is declared so the browser renders, not
     // downloads, it.
     paper: 'Read the paper: Pensamiento Cósmico (PDF) ↗',
@@ -715,10 +715,10 @@ export const en = {
     tome: 'Volume I · The lab’s experiments',
     intro: 'The lab’s live systems, the research in progress, and the workshop instruments — each with its machine.',
     tiers: {
-      flagship: 'Plate I · Principal work',
-      system: 'Volume I · Systems',
-      research: 'Research',
-      instrument: 'Appendix · Workshop instruments',
+      flagship: 'Part I · Principal work',
+      system: 'Part II · Systems',
+      research: 'Part III · Research',
+      instrument: 'Part IV · Workshop instruments',
     },
     statuses: {
       active: 'active',

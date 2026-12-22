@@ -126,10 +126,10 @@ describe('registration with a fake modelContext', () => {
     return { mc, registerTool };
   }
 
-  it('registers exactly four tools', async () => {
+  it('registers exactly five tools', async () => {
     const { mc, registerTool } = fakeMc();
     await registerUniverLabTools(mc, { about, fetchImpl: fixtureFetch().fetchImpl });
-    expect(registerTool).toHaveBeenCalledTimes(4);
+    expect(registerTool).toHaveBeenCalledTimes(5);
   });
 
   it('registers them through the API the browser exposes', async () => {
@@ -141,7 +141,7 @@ describe('registration with a fake modelContext', () => {
       initWebMcp({ about, fetchImpl: fixtureFetch().fetchImpl });
       // `schedule` defers; jsdom has no requestIdleCallback, so it is a setTimeout(0).
       await new Promise((r) => setTimeout(r, 0));
-      expect(registerTool).toHaveBeenCalledTimes(4);
+      expect(registerTool).toHaveBeenCalledTimes(5);
     } finally {
       delete (document as unknown as { modelContext?: ModelContextLike }).modelContext;
     }
@@ -161,7 +161,7 @@ describe('registration with a fake modelContext', () => {
     try {
       initWebMcp();
       await new Promise((r) => setTimeout(r, 0));
-      expect(registerTool).toHaveBeenCalledTimes(4);
+      expect(registerTool).toHaveBeenCalledTimes(5);
       const aboutTool = registerTool.mock.calls
         .map(([tool]) => tool as unknown as McpTool)
         .find((t) => t.name === 'about_univerlab')!;
@@ -180,6 +180,7 @@ describe('registration with a fake modelContext', () => {
     expect(tools.map((t) => t.name).sort()).toEqual([
       'about_univerlab',
       'get_roadmap',
+      'get_starter_prompt',
       'list_announcements',
       'translate_mission_date',
     ]);

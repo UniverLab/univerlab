@@ -18,7 +18,7 @@
  *     earlier builds of the same trial shipped, so it stays as a fallback — the spec asks for
  *     it, and it costs one guarded property read.
  *
- * The four tools are read-only. Their shapes live in `src/lib/lab-tools.ts`, shared with the
+ * The five tools are read-only. Their shapes live in `src/lib/lab-tools.ts`, shared with the
  * future remote MCP server (AGR4); this module owns only the browser plumbing: finding the
  * API, deferred registration, and the about-text read. Nothing here runs where the API is
  * absent: `findModelContext()` returns null, `initWebMcp()` returns before scheduling
@@ -70,7 +70,7 @@ export function schedule(fn: () => void): void {
   else setTimeout(fn, 0);
 }
 
-/** Register the four tools. A rejection (a duplicate name, say) is the caller's to swallow:
+/** Register the five tools. A rejection (a duplicate name, say) is the caller's to swallow:
  *  a failed registration must never break the page it was loaded from. */
 export async function registerUniverLabTools(
   mc: ModelContextLike,

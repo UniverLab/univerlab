@@ -156,6 +156,31 @@ describe('reportEvent', () => {
     expect(body['utm_source']).toBe('x');
   });
 
+  it('sends kind when the copy came from a starter prompt, omits it otherwise', async () => {
+    const calls: Array<{ url: string; data: Blob }> = [];
+    Object.defineProperty(window.navigator, 'sendBeacon', {
+      value: jest.fn((url: string, data: Blob) => {
+        calls.push({ url, data });
+        return true;
+      }),
+      configurable: true,
+    });
+    const read = (blob: Blob): Promise<Record<string, string>> =>
+      new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result as string);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsText(blob);
+      }).then((text) => JSON.parse(text) as Record<string, string>);
+    reportEvent('copy_install', { tool: 'canopy', kind: 'prompt' });
+    reportEvent('copy_install', { tool: 'canopy', kind: 'install' });
+    reportEvent('copy_install', { tool: 'canopy' });
+    expect(calls).toHaveLength(3);
+    expect((await read(calls[0].data))['kind']).toBe('prompt');
+    expect((await read(calls[1].data))['kind']).toBe('install');
+    expect(await read(calls[2].data)).not.toHaveProperty('kind');
+  });
+
   it('drops unknown events without sending anything', () => {
     const fetchMock = jest.fn(() => Promise.resolve(new Response()));
     Object.defineProperty(window, 'fetch', { value: fetchMock, configurable: true });

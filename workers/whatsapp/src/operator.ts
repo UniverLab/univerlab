@@ -1,7 +1,15 @@
 import { DurableObject } from 'cloudflare:workers';
 import type { Env } from './env';
 import { clientRef } from './address';
-import { sendText, sendTextDetailed, sendTemplate, markRead, type Inbound } from './meta';
+import { sendText, sendTextDetailed, sendTemplate, markRead, type DeliveryStatus, type Inbound } from './meta';
+import {
+  isOperatorWindowOpen,
+  noteIdOf,
+  recordSentNotice,
+  upsertQueuedNote,
+  type QueuedNote,
+  type SentNotice,
+} from './operator-window';
 import { sendOperatorEmail } from './operator-mail';
 import { bogotaDateKey, formatSlot } from './schedule';
 import { guardConfig, bogotaHourKey, OPERATOR_DAILY, operatorQueue, guardFallbackTake, type GuardConfig } from './guard';
@@ -61,13 +69,6 @@ interface Pass {
   name: string;
   phone: string;
   at: number;
-}
-
-interface QueuedNote {
-  name: string;
-  text: string;
-  tag: string;
-  priority: string;
 }
 
 type Priority = 'high' | 'normal' | 'low';
@@ -252,8 +253,40 @@ export class Operator extends DurableObject<Env> {
 
   /** Keep an undelivered note for the next operator contact, capped at 50. */
   private enqueueRetained(note: QueuedNote): void {
-    const queue = [...this.getQueue(), note];
-    this.setQueue(queue.length > 50 ? queue.slice(queue.length - 50) : queue);
+    this.setQueue(upsertQueuedNote(this.getQueue(), note));
+  }
+
+  /** Accepted operator-bound text sends, newest last, capped at 100. Kept
+   *  in the guard row (like `passQueue`/`opbooking`) so a late 131047
+   *  delivery status can fall back for the notice its message carried. */
+  private getSentNotices(): SentNotice[] {
+    try {
+      const raw = this.guardGet('sentNotices');
+      if (!raw) return [];
+      const parsed = JSON.parse(raw) as unknown;
+      if (!Array.isArray(parsed)) return [];
+      return parsed.filter(
+        (n): n is SentNotice =>
+          typeof n === 'object' &&
+          n !== null &&
+          typeof (n as SentNotice).messageId === 'string' &&
+          typeof (n as SentNotice).body === 'string' &&
+          typeof (n as SentNotice).note === 'object' &&
+          (n as SentNotice).note !== null &&
+          typeof (n as SentNotice).note.name === 'string'
+      );
+    } catch {
+      return [];
+    }
+  }
+
+  private setSentNotices(notices: SentNotice[]): void {
+    this.guardSet('sentNotices', JSON.stringify(notices));
+  }
+
+  /** When the operator last wrote, or 0 when unknown. */
+  private lastOperatorInbound(): number {
+    return this.guardNum('operatorLastInbound');
   }
 
   /** Closed-window fallback: wake the operator with the configured template.
@@ -269,26 +302,157 @@ export class Operator extends DurableObject<Env> {
     }
   }
 
-  /** One failed-send path for every operator-bound WhatsApp notice: the
-   *  text send, the 131047 template wake-up, then the same note by email.
-   *  Every failure keeps the note queued exactly as today. True on a
-   *  delivered WhatsApp send, false on any failure (email or not). */
+  /** One path for every operator-bound WhatsApp notice. Past 23h50m without
+   *  an operator message (or with none recorded) the window is closed: no
+   *  text is attempted, the alert template wakes the operator once per
+   *  notice, the same note goes by email once, and the note stays queued.
+   *  Inside the window the text send decides: an accepted send records its
+   *  message id for a late 131047 status, a 131047 failure wakes with the
+   *  template, and every failure emails and queues exactly as today. True
+   *  on a delivered WhatsApp send, false on any failure (email or not). */
   private async sendWithFallback(
     operator: string,
     body: string,
-    meta: { name: string; tag: string; text: string },
-    opts: { tryTemplate?: boolean } = {}
+    meta: QueuedNote,
+    opts: { tryTemplate?: boolean; notes?: QueuedNote[] } = {}
   ): Promise<boolean> {
+    const now = Date.now();
+    const noteId = noteIdOf(meta);
+    const isSummary = Array.isArray(opts.notes) && opts.notes.length > 1;
+    if (!isOperatorWindowOpen(this.lastOperatorInbound(), now)) {
+      // Closed window: the text would fail, so it is never attempted.
+      const queue = this.getQueue();
+      const byId = new Map(queue.map((q) => [noteIdOf(q), q]));
+      const templateDone = isSummary
+        ? opts.notes!.every((n) => byId.get(noteIdOf(n))?.templateSent === true || n.templateSent === true)
+        : byId.get(noteId)?.templateSent === true || meta.templateSent === true;
+      const emailDone = isSummary
+        ? opts.notes!.every((n) => byId.get(noteIdOf(n))?.emailSent === true || n.emailSent === true)
+        : byId.get(noteId)?.emailSent === true || meta.emailSent === true;
+      const wantTemplate = opts.tryTemplate !== false && !templateDone && !!this.env.OPERATOR_ALERT_TEMPLATE;
+      // Claim both channels before the awaits: one notice, one wake, one mail.
+      // A multi-note summary flags its carried notes instead of appending a
+      // synthetic [resumen] entry that would duplicate them on drain.
+      if (isSummary) {
+        for (const n of opts.notes!) {
+          this.enqueueRetained({ ...n, templateSent: true, emailSent: true });
+        }
+      } else {
+        this.enqueueRetained({ ...meta, id: noteId, body, templateSent: true, emailSent: true });
+      }
+      if (wantTemplate) await this.templateFallback(operator, 131047);
+      if (!emailDone) {
+        await sendOperatorEmail(this.env, { name: meta.name, tag: meta.tag, text: body });
+      }
+      return false;
+    }
+    let res: Awaited<ReturnType<typeof sendTextDetailed>>;
     try {
-      const res = await sendTextDetailed(this.env, operator, body);
-      if (res.ok) return true;
-      if (opts.tryTemplate !== false) await this.templateFallback(operator, res.errorCode);
-      await sendOperatorEmail(this.env, { name: meta.name, tag: meta.tag, text: body });
-      return false;
+      res = await sendTextDetailed(this.env, operator, body);
     } catch {
-      if (opts.tryTemplate !== false) await this.templateFallback(operator, undefined);
+      // A thrown send never had a template reason: email and queue only.
+      if (isSummary) {
+        for (const n of opts.notes!) {
+          this.enqueueRetained({ ...n, emailSent: true });
+        }
+      } else {
+        this.enqueueRetained({ ...meta, id: noteId, body, emailSent: true });
+      }
       await sendOperatorEmail(this.env, { name: meta.name, tag: meta.tag, text: body });
       return false;
+    }
+    if (res.ok) {
+      if (res.messageId) {
+        this.setSentNotices(
+          recordSentNotice(this.getSentNotices(), {
+            messageId: res.messageId,
+            noteId,
+            note: { ...meta, id: noteId, body },
+            notes: opts.notes?.map((n) => ({ ...n })),
+            body,
+            sentAt: now,
+            templateSent: false,
+            emailSent: false,
+          })
+        );
+      }
+      return true;
+    }
+    const queue = this.getQueue();
+    const byId = new Map(queue.map((q) => [noteIdOf(q), q]));
+    const templateDone = isSummary
+      ? opts.notes!.every((n) => byId.get(noteIdOf(n))?.templateSent === true || n.templateSent === true)
+      : byId.get(noteId)?.templateSent === true || meta.templateSent === true;
+    const wantTemplate =
+      opts.tryTemplate !== false && !templateDone && res.errorCode === 131047 && !!this.env.OPERATOR_ALERT_TEMPLATE;
+    if (isSummary) {
+      for (const n of opts.notes!) {
+        const existing = byId.get(noteIdOf(n));
+        this.enqueueRetained({
+          ...n,
+          templateSent: wantTemplate || existing?.templateSent === true || n.templateSent === true,
+          emailSent: true,
+        });
+      }
+    } else {
+      this.enqueueRetained({
+        ...meta,
+        id: noteId,
+        body,
+        templateSent: wantTemplate || templateDone,
+        emailSent: true,
+      });
+    }
+    if (wantTemplate) await this.templateFallback(operator, res.errorCode);
+    await sendOperatorEmail(this.env, { name: meta.name, tag: meta.tag, text: body });
+    return false;
+  }
+
+  /** A late 131047 delivery status for a message sent to the operator: the
+   *  text never arrived, so the notice it carried falls back to the alert
+   *  template plus email and waits in the queue, once per notice. Statuses
+   *  for client-bound messages never reach here (see index.ts). */
+  async deliveryStatus(s: DeliveryStatus): Promise<void> {
+    this.ensureSchema();
+    if (!s || typeof s.id !== 'string' || !s.id) return;
+    if (s.status !== 'failed') return;
+    if (!Array.isArray(s.errorCodes) || !s.errorCodes.includes(131047)) return;
+    const operator = this.env.OPERATOR_PHONE.replace(/\D/g, '');
+    if (!operator || s.recipient !== operator) return;
+    const notices = this.getSentNotices();
+    const idx = notices.findIndex((n) => n.messageId === s.id);
+    if (idx < 0) return;
+    const notice = notices[idx];
+    if (notice.templateSent && notice.emailSent) return;
+    const carried = notice.notes && notice.notes.length > 0 ? notice.notes : [notice.note];
+    const priorQueue = new Map(this.getQueue().map((q) => [noteIdOf(q), q]));
+    const sameNote = notices.filter((n) => n.noteId === notice.noteId && n.messageId !== notice.messageId);
+    const templateDone =
+      notice.templateSent ||
+      sameNote.some((n) => n.templateSent) ||
+      carried.every((n) => priorQueue.get(noteIdOf(n))?.templateSent === true || n.templateSent === true);
+    const emailDone =
+      notice.emailSent ||
+      sameNote.some((n) => n.emailSent) ||
+      carried.every((n) => priorQueue.get(noteIdOf(n))?.emailSent === true || n.emailSent === true);
+    const wantTemplate = !templateDone && !!this.env.OPERATOR_ALERT_TEMPLATE;
+    const wantEmail = !emailDone;
+    // Claim both channels and requeue before the awaits: a duplicate status
+    // for the same message (or a second message for the same notice) stays silent.
+    const lastInbound = this.lastOperatorInbound();
+    if (notice.sentAt >= lastInbound) {
+      this.ctx.storage.sql.exec('DELETE FROM guard WHERE key = ?', 'operatorLastInbound');
+    }
+    notice.templateSent = true;
+    notice.emailSent = true;
+    notices[idx] = notice;
+    this.setSentNotices(notices);
+    for (const n of carried) {
+      this.enqueueRetained({ ...n, templateSent: true, emailSent: true });
+    }
+    if (wantTemplate) await this.templateFallback(operator, 131047);
+    if (wantEmail) {
+      await sendOperatorEmail(this.env, { name: notice.note.name, tag: notice.note.tag, text: notice.body });
     }
   }
 
@@ -604,8 +768,9 @@ export class Operator extends DurableObject<Env> {
     const operator = this.env.OPERATOR_PHONE.replace(/\D/g, '');
     const body = formatHeldSummary(queue.map((q) => ({ ...q, priority: asPriority(q.priority) })));
     // The summary stays held: the queue clears only on a success.
-    const meta = queue.length === 1 ? queue[0] : { name: 'resumen', tag: 'RESUMEN', text: body };
-    if (!(await this.sendWithFallback(operator, body, meta))) return;
+    const meta: QueuedNote =
+      queue.length === 1 ? queue[0] : { name: 'resumen', tag: 'RESUMEN', priority: 'normal', text: body };
+    if (!(await this.sendWithFallback(operator, body, meta, { notes: queue.map((q) => ({ ...q })) }))) return;
     this.setQueue([]);
   }
 
@@ -625,6 +790,7 @@ export class Operator extends DurableObject<Env> {
       .map((q, idx) => ({ q, idx }))
       .sort((a, b) => prioRank(a.q.priority) - prioRank(b.q.priority) || a.idx - b.idx)
       .map(({ q }) => q);
+    const orderedIds = new Set(ordered.map((n) => noteIdOf(n)));
     const failed: QueuedNote[] = [];
     for (const note of ordered) {
       const body = formatNote(note.name, note.text, note.tag, asPriority(note.priority));
@@ -632,8 +798,14 @@ export class Operator extends DurableObject<Env> {
       if (!(await this.sendWithFallback(operator, body, note, { tryTemplate: failed.length === 0 })))
         failed.push(note);
     }
-    // Only delivered notes leave the queue; failures wait for the next contact.
-    this.setQueue(failed.length > 50 ? failed.slice(failed.length - 50) : failed);
+    // Only delivered notes leave the queue; preserve flags written during
+    // sendWithFallback and any notes enqueued while flush awaited sends.
+    const latest = this.getQueue();
+    const latestById = new Map(latest.map((q) => [noteIdOf(q), q]));
+    const nextFailed = failed.map((n) => latestById.get(noteIdOf(n)) ?? n);
+    const arrived = latest.filter((q) => !orderedIds.has(noteIdOf(q)));
+    const merged = [...nextFailed, ...arrived];
+    this.setQueue(merged.length > 50 ? merged.slice(merged.length - 50) : merged);
   }
 
   /**
@@ -746,6 +918,9 @@ export class Operator extends DurableObject<Env> {
     } catch {
       /* ignored */
     }
+    // The operator wrote: the 24-hour window reopens from now. Recorded
+    // before the flush so the queued notes go out as text on this contact.
+    this.guardSet('operatorLastInbound', String(Date.now()));
     await this.expirePass(Date.now());
     // Retained handoff notes go out on any operator contact. The away,
     // quiet-hour and passthrough gates inside flush() still hold them back.

@@ -167,6 +167,8 @@ export function saveUtm(utm?: UtmFields): void {
 export interface ReportPayload {
   tool?: string;
   path?: string;
+  /** Which copy button fired `copy_install`: the install command or a starter prompt. */
+  kind?: 'install' | 'prompt';
 }
 
 /**
@@ -183,6 +185,7 @@ export function reportEvent(name: FunnelEvent, payload?: ReportPayload): void {
     const body = JSON.stringify({
       event: name,
       ...(payload?.tool !== undefined ? { tool: payload.tool } : {}),
+      ...(payload?.kind !== undefined ? { kind: payload.kind } : {}),
       path:
         payload?.path !== undefined
           ? payload.path

@@ -122,7 +122,7 @@ describe('homepage encyclopedia plates in the browser', () => {
               (el.getAttribute('style') ?? '').match(/--(tier-essence|canopy)/),
             ).length;
             const bars: string[] = [];
-            document.querySelectorAll('.bands .mono-plate, .bands .card, .bands .feature').forEach((el) => {
+            document.querySelectorAll('.bands .enc-entry').forEach((el) => {
               const style = getComputedStyle(el);
               const width = parseFloat(style.borderTopWidth);
               if (width > 0) bars.push(`${el.className}: ${style.borderTopWidth} ${style.borderTopColor}`);
@@ -175,7 +175,7 @@ describe('homepage encyclopedia plates in the browser', () => {
           }, mode);
           await tab.waitForTimeout(300);
           const result = await tab.evaluate(() => {
-            const canopy = document.querySelector('.bands [data-exp="canopy"] .mono-fig');
+            const canopy = document.querySelector('.bands [data-exp="canopy"] .enc-fig');
             const machine = canopy?.querySelector('.machine') as HTMLElement | null;
             const dayPic = canopy?.querySelector('picture.machine-day') as HTMLElement | null;
             const nightPic = canopy?.querySelector('picture.machine-night') as HTMLElement | null;
@@ -191,16 +191,64 @@ describe('homepage encyclopedia plates in the browser', () => {
             const seps = Array.from(document.querySelectorAll('.bands .tier-sep'));
             const sepBorders = seps.map((el) => getComputedStyle(el).borderTopWidth);
             const sepTexts = seps.map((el) => el.textContent?.trim());
-            const cardBorders = Array.from(document.querySelectorAll('.bands .card')).map(
+            const entryBorders = Array.from(document.querySelectorAll('.bands .enc-entry')).map(
               (el) => getComputedStyle(el).borderLeftWidth,
             );
-            const ledger = document.querySelector('.bands .ledger');
-            const rowBorders = Array.from(document.querySelectorAll('.bands .ledger .row')).map(
-              (el) => getComputedStyle(el).borderBottomWidth,
-            );
+            const entries = Array.from(document.querySelectorAll('.bands .enc-entry'));
             const researchVideo = document.querySelector(
               '.bands [data-exp="astro-denoise"] video',
             );
+            // Rendered visible plate heights per tier: hierarchy by actual scale,
+            // not merely the declared max-height (sizes can cap height: auto).
+            const plateHeights: Record<string, number> = {};
+            const defWidths: Record<string, number> = {};
+            const entryFields: Array<{
+              id: string | null;
+              complete: boolean;
+              hasInstall: boolean;
+              linkCount: number;
+            }> = [];
+            for (const el of entries) {
+              const id = el.getAttribute('data-exp');
+              const img = Array.from(el.querySelectorAll('.enc-fig .machine img')).find(
+                (node) => {
+                  const pic = node.closest('picture');
+                  return !!pic && getComputedStyle(pic).display !== 'none';
+                },
+              ) as HTMLElement | undefined;
+              const def = el.querySelector('.def:not(.fig)') as HTMLElement | null;
+              if (id) {
+                plateHeights[id] = img ? img.getBoundingClientRect().height : NaN;
+                defWidths[id] = def ? def.getBoundingClientRect().width : NaN;
+              }
+              entryFields.push({
+                id,
+                complete:
+                  !!el.querySelector('.hw b')?.textContent?.trim() &&
+                  !!el.querySelector('.ipa')?.textContent?.trim() &&
+                  !!el.querySelector('.mark')?.textContent?.trim() &&
+                  !!el.querySelector('.meta')?.textContent?.trim() &&
+                  !!el.querySelector('.ety')?.textContent?.trim() &&
+                  !!el.querySelector('.def:not(.fig) .n')?.textContent?.trim() &&
+                  !!el.querySelector('.def.fig')?.textContent?.trim() &&
+                  !!img,
+                hasInstall: !!el.querySelector('.install .chip'),
+                linkCount: el.querySelectorAll('.links a').length,
+              });
+            }
+            // At phone width each entry stacks: one grid column, fig above text.
+            const stacked = entries.map((el) => {
+              const cols = getComputedStyle(el).gridTemplateColumns.split(' ').filter(Boolean);
+              const fig = el.querySelector('.enc-fig');
+              const body = el.querySelector('.enc-body');
+              const figRect = fig?.getBoundingClientRect() ?? null;
+              const bodyRect = body?.getBoundingClientRect() ?? null;
+              return {
+                singleColumn: cols.length === 1,
+                figAboveText:
+                  !!figRect && !!bodyRect && figRect.bottom <= bodyRect.top + 1,
+              };
+            });
             return {
               hasVideo: !!canopy?.querySelector('video'),
               hasMachine: !!machine,
@@ -213,14 +261,18 @@ describe('homepage encyclopedia plates in the browser', () => {
               visibleSrc: visibleImg?.currentSrc || visibleImg?.getAttribute('src') || null,
               imgCount: machineImgs.length,
               figBg,
-              maxHeight: visibleImg ? getComputedStyle(visibleImg).maxHeight : null,
+              renderedHeight: visibleImg ? visibleImg.getBoundingClientRect().height : null,
               hrs: document.querySelectorAll('.bands hr').length,
               sepCount: seps.length,
               sepBorders,
               sepTexts,
-              cardBorders,
-              ledgerBorderTop: ledger ? getComputedStyle(ledger).borderTopWidth : null,
-              rowBorders,
+              entryBorders,
+              entryCount: entries.length,
+              entryTiers: entries.map((el) => el.getAttribute('data-tier')),
+              plateHeights,
+              defWidths,
+              entryFields,
+              stacked,
               researchVideo: !!researchVideo,
             };
           });
@@ -241,9 +293,9 @@ describe('homepage encyclopedia plates in the browser', () => {
           // No opaque baked background on the figure: transparent so the
           // circadian parchment/chalkboard shows through.
           expect(result.figBg === 'transparent' || /rgba\([^)]*,\s*0\s*\)/.test(result.figBg ?? '')).toBe(true);
-          // The flagship plate resolves inside the new clamp at desktop width.
+          // The flagship plate actually renders inside the new clamp at desktop width.
           if (viewport.width === 1440) {
-            const px = parseFloat(result.maxHeight ?? '');
+            const px = result.renderedHeight ?? NaN;
             expect(Number.isFinite(px)).toBe(true);
             expect(px).toBeGreaterThanOrEqual(220);
             expect(px).toBeLessThanOrEqual(310);
@@ -253,9 +305,42 @@ describe('homepage encyclopedia plates in the browser', () => {
           expect(result.sepCount).toBe(3);
           expect(result.sepBorders).toEqual(['0px', '0px', '0px']);
           expect(result.sepTexts).toEqual(['⁂', '⁂', '⁂']);
-          expect(result.cardBorders.every((w) => w === '0px')).toBe(true);
-          expect(result.ledgerBorderTop).toBe('0px');
-          expect(result.rowBorders.every((w) => w === '0px')).toBe(true);
+          expect(result.entryBorders.every((w) => w === '0px')).toBe(true);
+          // Eight live experiments, each a full entry, in tier order.
+          expect(result.entryCount).toBe(8);
+          expect(result.entryTiers).toEqual([
+            'flagship',
+            'system',
+            'system',
+            'system',
+            'research',
+            'instrument',
+            'instrument',
+            'instrument',
+          ]);
+          for (const field of result.entryFields) {
+            expect(field.complete).toBe(true);
+            expect(field.linkCount).toBe(2);
+            expect(field.hasInstall).toBe(
+              field.id !== 'astro-denoise' && field.id !== 'quorum',
+            );
+          }
+          // Hierarchy by actual rendered scale: Part I > Parts II–III > Part IV.
+          expect(result.plateHeights.canopy).toBeGreaterThan(result.plateHeights.facetmedia);
+          expect(result.plateHeights.canopy).toBeGreaterThan(result.plateHeights['astro-denoise']);
+          expect(result.plateHeights.facetmedia).toBeGreaterThan(result.plateHeights.gitkit);
+          expect(result.plateHeights['astro-denoise']).toBeGreaterThan(result.plateHeights.gitkit);
+          if (viewport.width === 1440) {
+            expect(result.defWidths.canopy).toBeGreaterThan(result.defWidths.facetmedia);
+          }
+          // At phone width the parts stack in order, fig above text.
+          if (viewport.width < 500) {
+            expect(result.stacked.length).toBe(8);
+            for (const row of result.stacked) {
+              expect(row.singleColumn).toBe(true);
+              expect(row.figAboveText).toBe(true);
+            }
+          }
           // Research keeps its calm static engraving: no video there.
           expect(result.researchVideo).toBe(false);
           await context.close();
@@ -272,12 +357,17 @@ describe('homepage encyclopedia plates in the browser', () => {
         await tab.goto(`http://127.0.0.1:${port}${page2}`, { waitUntil: 'load' });
         await tab.waitForTimeout(300);
         const result = await tab.evaluate(() => {
-          const canopy = document.querySelector('.bands [data-exp="canopy"] .mono-fig');
-          const machineImg = canopy?.querySelector('.machine img') as HTMLElement | null;
+          const canopy = document.querySelector('.bands [data-exp="canopy"] .enc-fig');
+          const visibleImg = Array.from(canopy?.querySelectorAll('.machine img') ?? []).find(
+            (img) => {
+              const pic = img.closest('picture');
+              return !!pic && getComputedStyle(pic).display !== 'none';
+            },
+          ) as HTMLElement | undefined;
           return {
             hasVideo: !!canopy?.querySelector('video'),
-            machineDisplay: machineImg ? getComputedStyle(machineImg).display : null,
-            machineVisible: !!machineImg && machineImg.getBoundingClientRect().height > 0,
+            machineDisplay: visibleImg ? getComputedStyle(visibleImg).display : null,
+            machineVisible: !!visibleImg && visibleImg.getBoundingClientRect().height > 0,
           };
         });
         expect(result.hasVideo).toBe(false);

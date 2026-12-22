@@ -242,7 +242,7 @@ export const es: Dict = {
     // Solo para `<title>`/og:title — `title` de arriba es el <h1> visible.
     metaTitle: 'Pensamiento Cósmico — el manifiesto de UniverLab',
     sub: 'Filosofía para el hoy y heurística de trascendencia',
-    // El paper mismo, citable: un PDF en papers.univerlab.org (R2). Abre en
+    // El paper mismo, citable: un PDF en library.univerlab.org (R2). Abre en
     // una pestaña nueva; el tipo MIME está declarado para que el navegador lo
     // renderice, no lo descargue.
     paper: 'Lee el paper: Pensamiento Cósmico (PDF) ↗',
@@ -707,13 +707,13 @@ export const es: Dict = {
     intro: 'Señala una máquina y la linterna la proyecta. Haz clic para abrir su página.',
   },
   encyclopedia: {
-    tome: 'Tomo I · Los experimentos del laboratorio',
+    tome: 'Volumen I · Los experimentos del laboratorio',
     intro: 'Los sistemas en vivo del laboratorio, la investigación en curso y los instrumentos del taller — cada uno con su máquina.',
     tiers: {
-      flagship: 'Lámina I · Obra principal',
-      system: 'Tomo I · Sistemas',
-      research: 'Investigación',
-      instrument: 'Apéndice · Instrumentos del taller',
+      flagship: 'Parte I · Obra principal',
+      system: 'Parte II · Sistemas',
+      research: 'Parte III · Investigación',
+      instrument: 'Parte IV · Instrumentos del taller',
     },
     statuses: {
       active: 'activo',

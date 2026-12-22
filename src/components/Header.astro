@@ -438,6 +438,11 @@ const signals = [
   /* Product landings: the single repo link reads like a nav entry. */
   .repo-link { text-decoration: none; color: #8a8d93; white-space: nowrap; letter-spacing: 0.08em; }
   .repo-link:hover { color: var(--ink); }
+  /* On phones the brand releases its reserved width here too: a product bar has
+     no nav to fold, so the repo link would push the page past the screen. */
+  @media (max-width: 640px) {
+    .bar:has(> .repo-link) .home { width: auto !important; flex: 0 1 auto !important; min-width: 0; }
+  }
   nav a.sponsor { color: var(--accent, var(--bench-emphasis)); display: inline-flex; align-items: center; animation: heartbeat 2s ease-in-out infinite; margin-right: 0.25rem; }
   nav a.sponsor svg { display: block; }
   nav a.sponsor .heart-icon { display: inline-flex; line-height: 0; }
