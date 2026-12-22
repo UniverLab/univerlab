@@ -7,7 +7,9 @@
  *
  * This runs the `changes` step's own shell body in temp git repos (no tag ->
  * all true; single-worker change -> only that worker true; unrelated change
- * -> all false), auto-discovers every manual deploy workflow (so a new worker
+ * -> all false; shared src/ change -> every importing worker true, via the
+ * real scripts/worker-deps.mjs copied into each temp repo), auto-discovers
+ * every manual deploy workflow (so a new worker
  * with a deploy workflow but no release coverage fails here), and asserts the
  * shared workflow wires the outputs through to gated steps with one approval,
  * the get wrangler pin, the worker bindings, and a summary that fails the run
@@ -89,8 +91,23 @@ function commitFile(dir: string, name: string, content: string): void {
   execSync(`git add -A && git commit -qm change`, { cwd: dir });
 }
 
+/** Every deployable worker the release loops over. */
+const SIX_WORKERS = ['announcements', 'get', 'status', 'whatsapp', 'booking', 'sign-reminders'];
+
+/** Minimal temp-repo files with all six worker src/ dirs present, so the step's dependency scan runs for each one. */
+function sixWorkers(extra: Record<string, string> = {}): Record<string, string> {
+  const files: Record<string, string> = {};
+  for (const w of SIX_WORKERS) files[`workers/${w}/src/index.ts`] = `export const present = 1;\n`;
+  return { ...files, ...extra };
+}
+
 /** Run the changes step body in `dir`, returning its GITHUB_OUTPUT entries. */
 function runChanges(dir: string): Record<string, string> {
+  // The step resolves shared files with scripts/worker-deps.mjs, so the temp
+  // repo gets the real script (an untracked file never affects the diff).
+  const depScript = join(dir, 'scripts', 'worker-deps.mjs');
+  mkdirSync(dirname(depScript), { recursive: true });
+  writeFileSync(depScript, readFileSync(resolve(ROOT, 'scripts/worker-deps.mjs'), 'utf8'), 'utf8');
   const script = mkdtempSync(join(tmpdir(), 'deploy-changes-run-'));
   const file = join(script, 'step.sh');
   const out = join(script, 'outputs');
@@ -167,7 +184,7 @@ const ALL_OUTPUTS: Record<string, string> = {
 
 describe('deploy-site.yml worker change detection', () => {
   it('deploys every worker when there is no release tag yet', () => {
-    const dir = makeRepo({ 'workers/status/src/index.ts': 'x' });
+    const dir = makeRepo(sixWorkers());
     try {
       expect(runChanges(dir)).toEqual(ALL_OUTPUTS);
     } finally {
@@ -176,7 +193,7 @@ describe('deploy-site.yml worker change detection', () => {
   });
 
   it('deploys only the whatsapp worker when just workers/whatsapp changed', () => {
-    const dir = makeRepo({ 'workers/whatsapp/src/index.ts': 'a' }, 'v1.0.0');
+    const dir = makeRepo(sixWorkers({ 'workers/whatsapp/src/index.ts': 'a' }), 'v1.0.0');
     try {
       commitFile(dir, 'workers/whatsapp/src/index.ts', 'b');
       const outputs = runChanges(dir);
@@ -188,7 +205,7 @@ describe('deploy-site.yml worker change detection', () => {
   });
 
   it('deploys only the sign-reminders worker when just workers/sign-reminders changed', () => {
-    const dir = makeRepo({ 'workers/sign-reminders/src/index.ts': 'a' }, 'v1.0.0');
+    const dir = makeRepo(sixWorkers({ 'workers/sign-reminders/src/index.ts': 'a' }), 'v1.0.0');
     try {
       commitFile(dir, 'workers/sign-reminders/src/index.ts', 'b');
       const outputs = runChanges(dir);
@@ -202,11 +219,188 @@ describe('deploy-site.yml worker change detection', () => {
   });
 
   it('skips every worker when the change is unrelated', () => {
-    const dir = makeRepo({ 'workers/booking/src/index.ts': 'a' }, 'v1.0.0');
+    const dir = makeRepo(sixWorkers({ 'workers/booking/src/index.ts': 'a' }), 'v1.0.0');
     try {
       commitFile(dir, 'src/pages/index.astro', 'unrelated');
       const outputs = runChanges(dir);
       expect(Object.values(outputs)).toEqual(['false', 'false', 'false', 'false', 'false', 'false']);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('deploys a worker when a directly imported src/ file changed', () => {
+    const dir = makeRepo(sixWorkers({
+      'workers/whatsapp/src/index.ts': `import { en } from '../../../src/i18n/en.ts';\nexport const lang = en;\n`,
+      'src/i18n/en.ts': 'export const en = 1;\n',
+    }), 'v1.0.0');
+    try {
+      commitFile(dir, 'src/i18n/en.ts', 'export const en = 2;\n');
+      const outputs = runChanges(dir);
+      expect(outputs.whatsapp).toBe('true');
+      for (const [key, value] of Object.entries(outputs)) {
+        if (key !== 'whatsapp') expect(value).toBe('false');
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('deploys every worker sharing one directly imported src/ file', () => {
+    const usesSpots = `import { spots } from '../../../src/lib/founding-spots.ts';\nexport const left = spots;\n`;
+    const dir = makeRepo(sixWorkers({
+      'workers/whatsapp/src/uses-spots.ts': usesSpots,
+      'workers/announcements/src/index.ts': usesSpots,
+      'src/lib/founding-spots.ts': 'export const spots = 70;\n',
+    }), 'v1.0.0');
+    try {
+      commitFile(dir, 'src/lib/founding-spots.ts', 'export const spots = 69;\n');
+      const outputs = runChanges(dir);
+      expect(outputs.whatsapp).toBe('true');
+      expect(outputs.announcements).toBe('true');
+      for (const [key, value] of Object.entries(outputs)) {
+        if (key !== 'whatsapp' && key !== 'announcements') expect(value).toBe('false');
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('deploys a worker when a transitively imported src/ file changed', () => {
+    const dir = makeRepo(sixWorkers({
+      'workers/sign-reminders/src/index.ts':
+        `import { run } from './runner';\nimport type { Cfg } from './config';\nexport const start = (c: Cfg) => run(c);\n`,
+      'workers/sign-reminders/src/runner.ts': `export { run } from './steps';\n`,
+      'workers/sign-reminders/src/steps.ts':
+        `import type { Cfg } from './config';\nimport('./lazy');\nimport { mid } from '../../../src/mid.ts';\nexport const run = (c: Cfg) => mid + c.n;\n`,
+      'workers/sign-reminders/src/config.ts': `import './runner';\nexport interface Cfg { n: number }\n`,
+      'workers/sign-reminders/src/lazy.ts': 'export const lazy = 1;\n',
+      'src/mid.ts': `import { deep } from './deep';\nexport const mid = deep;\n`,
+      'src/deep.ts': 'export const deep = 1;\n',
+    }), 'v1.0.0');
+    try {
+      commitFile(dir, 'src/deep.ts', 'export const deep = 2;\n');
+      const outputs = runChanges(dir);
+      expect(outputs.sign_reminders).toBe('true');
+      for (const [key, value] of Object.entries(outputs)) {
+        if (key !== 'sign_reminders') expect(value).toBe('false');
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('ignores commented-out imports when deciding a src/ change', () => {
+    const dir = makeRepo(sixWorkers({
+      'workers/whatsapp/src/index.ts':
+        `// import { ghost } from '../../../src/ghost.ts';\n/* import { ghost } from '../../../src/ghost.ts'; */\nexport const w = 1;\n`,
+      'src/ghost.ts': 'export const ghost = 1;\n',
+    }), 'v1.0.0');
+    try {
+      commitFile(dir, 'src/ghost.ts', 'export const ghost = 2;\n');
+      const outputs = runChanges(dir);
+      expect(Object.values(outputs)).toEqual(['false', 'false', 'false', 'false', 'false', 'false']);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('ignores import-like text inside strings and keeps comment stripping intact after regex quotes', () => {
+    const dir = makeRepo(sixWorkers({
+      'workers/whatsapp/src/index.ts': [
+        `const esc = (s: string) => s.replace(/"/g, '&quot;').replace(/'/g, '&#39;');`,
+        `// import { ghost } from '../../../src/ghost.ts';`,
+        `const msg = "loaded from './not-an-import' and import('./also-not')";`,
+        `const tpl = \`see from './still-not'\`;`,
+        `export { esc, msg, tpl };`,
+      ].join('\n') + '\n',
+      'src/ghost.ts': 'export const ghost = 1;\n',
+    }), 'v1.0.0');
+    try {
+      commitFile(dir, 'src/ghost.ts', 'export const ghost = 2;\n');
+      const outputs = runChanges(dir);
+      expect(Object.values(outputs)).toEqual(['false', 'false', 'false', 'false', 'false', 'false']);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('ignores imports from a worker test folder when deciding a src/ change', () => {
+    const dir = makeRepo(sixWorkers({
+      'workers/whatsapp/test/helper.ts': `import { en } from '../../../src/i18n/en.ts';\nexport const e = en;\n`,
+      'src/i18n/en.ts': 'export const en = 1;\n',
+    }), 'v1.0.0');
+    try {
+      commitFile(dir, 'src/i18n/en.ts', 'export const en = 2;\n');
+      const outputs = runChanges(dir);
+      expect(Object.values(outputs)).toEqual(['false', 'false', 'false', 'false', 'false', 'false']);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('worker-deps.mjs tracks the real shared imports', () => {
+  function realDeps(worker: string): string[] {
+    const out = execFileSync('node', [resolve(ROOT, 'scripts/worker-deps.mjs'), worker], {
+      cwd: ROOT,
+      encoding: 'utf8',
+    }) as unknown as string;
+    return out.split('\n').filter((line) => line.length > 0);
+  }
+
+  it('tracks the whatsapp shared files, direct and transitive', () => {
+    const deps = realDeps('whatsapp');
+    for (const file of [
+      'src/i18n/en.ts',
+      'src/i18n/es.ts',
+      'src/lib/contact-email.ts',
+      'src/lib/experiments.ts',
+      'src/lib/founding-spots.ts',
+      'src/lib/prices.ts',
+    ]) {
+      expect(deps).toContain(file);
+    }
+    expect(deps).toEqual([...deps].sort());
+  });
+
+  it('tracks the announcements shared file', () => {
+    expect(realDeps('announcements')).toEqual(['src/lib/founding-spots.ts']);
+  });
+
+  it('tracks the sign-reminders shared files, direct and transitive', () => {
+    const deps = realDeps('sign-reminders');
+    for (const file of [
+      'src/lib/sign/handlers.ts',
+      'src/lib/sign/store.ts',
+      'src/lib/sign/evidence.ts',
+      'src/lib/sign/mail.ts',
+      'src/i18n/en.ts',
+      'src/i18n/es.ts',
+    ]) {
+      expect(deps).toContain(file);
+    }
+  });
+
+  it('reports no shared files for get, status and booking', () => {
+    expect(realDeps('get')).toEqual([]);
+    expect(realDeps('status')).toEqual([]);
+    expect(realDeps('booking')).toEqual([]);
+  });
+
+  it('fails on a missing worker and on an unresolvable import', () => {
+    expect(() => execFileSync('node', [resolve(ROOT, 'scripts/worker-deps.mjs'), 'nope'], {
+      cwd: ROOT,
+      stdio: 'pipe',
+    })).toThrow();
+    const dir = makeRepo(sixWorkers({
+      'workers/whatsapp/src/index.ts': `import { x } from './missing';\nexport const w = x;\n`,
+    }));
+    const target = join(dir, 'scripts', 'worker-deps.mjs');
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, readFileSync(resolve(ROOT, 'scripts/worker-deps.mjs'), 'utf8'), 'utf8');
+    try {
+      expect(() => execFileSync('node', [target, 'whatsapp'], { cwd: dir, stdio: 'pipe' })).toThrow();
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

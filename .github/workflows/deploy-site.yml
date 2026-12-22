@@ -59,12 +59,22 @@ jobs:
           last=$(git describe --tags --abbrev=0 --match 'v*' HEAD 2>/dev/null || true)
           for w in announcements get status whatsapp booking sign-reminders; do
             k="${w//-/_}"
-            if [ -z "$last" ] || ! git diff --quiet "$last" HEAD -- "workers/$w"; then
+            if [ -z "$last" ]; then
               echo "$k=true" >> $GITHUB_OUTPUT
-              echo "workers/$w changed since ${last:-the beginning}: deploying"
+              echo "workers/$w changed since the beginning: deploying"
             else
-              echo "$k=false" >> $GITHUB_OUTPUT
-              echo "workers/$w unchanged since $last: skipping"
+              deps_out=$(node scripts/worker-deps.mjs "$w")
+              paths=("workers/$w")
+              while IFS= read -r dep; do
+                [ -n "$dep" ] && paths+=("$dep")
+              done <<< "$deps_out"
+              if ! git diff --quiet "$last" HEAD -- "${paths[@]}"; then
+                echo "$k=true" >> $GITHUB_OUTPUT
+                echo "workers/$w changed since $last: deploying"
+              else
+                echo "$k=false" >> $GITHUB_OUTPUT
+                echo "workers/$w unchanged since $last: skipping"
+              fi
             fi
           done
 
