@@ -244,7 +244,7 @@ export const en = {
     // `<title>`/og:title only — `title` above is the visible <h1> and must stay.
     metaTitle: 'Pensamiento Cósmico — the UniverLab manifesto',
     sub: 'A philosophy for the present and a heuristic of transcendence',
-    // The paper itself, citable: a PDF on papers.univerlab.org (R2). Opens in
+    // The paper itself, citable: a PDF on library.univerlab.org (R2). Opens in
     // a new tab; the MIME type is declared so the browser renders, not
     // downloads, it.
     paper: 'Read the paper: Pensamiento Cósmico (PDF) ↗',

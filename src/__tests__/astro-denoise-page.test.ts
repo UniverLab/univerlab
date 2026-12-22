@@ -245,7 +245,7 @@ describe('Astro Denoise page copy', () => {
       // Given: the view source
       // When: we read the proposal url
       // Then: it is the stable proposal key
-      expect(view).toContain("const proposalUrl = 'https://papers.univerlab.org/astro-denoise/proposal.pdf';");
+      expect(view).toContain("const proposalUrl = 'https://library.univerlab.org/astro-denoise/proposal.pdf';");
     });
   });
 });

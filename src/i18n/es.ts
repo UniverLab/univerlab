@@ -242,7 +242,7 @@ export const es: Dict = {
     // Solo para `<title>`/og:title — `title` de arriba es el <h1> visible.
     metaTitle: 'Pensamiento Cósmico — el manifiesto de UniverLab',
     sub: 'Filosofía para el hoy y heurística de trascendencia',
-    // El paper mismo, citable: un PDF en papers.univerlab.org (R2). Abre en
+    // El paper mismo, citable: un PDF en library.univerlab.org (R2). Abre en
     // una pestaña nueva; el tipo MIME está declarado para que el navegador lo
     // renderice, no lo descargue.
     paper: 'Lee el paper: Pensamiento Cósmico (PDF) ↗',

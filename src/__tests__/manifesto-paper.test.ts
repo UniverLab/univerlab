@@ -16,7 +16,7 @@ import { es } from '../i18n/es';
 const ROOT = resolve(__dirname, '..', '..');
 const src = readFileSync(resolve(ROOT, 'src', 'views', 'Manifesto.astro'), 'utf8');
 
-const PDF = 'https://papers.univerlab.org/pensamiento-cosmico/pensamiento-cosmico.pdf';
+const PDF = 'https://library.univerlab.org/pensamiento-cosmico/pensamiento-cosmico.pdf';
 
 describe('manifesto paper link', () => {
   it('links the paper PDF in the opening section, right after the intro', () => {

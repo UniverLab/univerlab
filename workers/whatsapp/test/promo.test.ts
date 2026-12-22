@@ -38,7 +38,7 @@ import {
 } from '../src/promo';
 import { WA_PROMO_EVENTS, recordWa } from '../src/funnel';
 
-const GUIDE_LINK = 'https://papers.univerlab.org/guias/fabrica-de-software.pdf';
+const GUIDE_LINK = 'https://library.univerlab.org/guias/fabrica-de-software.pdf';
 
 /** A slots promotion that lives only in tests, never in the catalogue. */
 function testSlotsDef(): PromoDef {
