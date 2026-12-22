@@ -22,6 +22,7 @@ import {
   getContactTrail,
   handleContactsList,
   handleContactTrail,
+  isNewsStatus,
   listContacts,
   nextContactPurgeAt,
   purgeExpiredContacts,
@@ -203,6 +204,33 @@ test('after withdrawing, the six months from the last message apply again', () =
   expect(getContact(sql as never, 'w')).toBeNull();
 });
 
+test('asking never replaces a decision already stored', () => {
+  const sql = makeSql();
+  expect(isNewsStatus('granted')).toBe(true);
+  expect(isNewsStatus('maybe')).toBe(false);
+  expect(isNewsStatus(null)).toBe(false);
+  for (const status of ['asked', 'granted', 'declined', 'withdrawn'] as const) {
+    const phone = 's-' + status;
+    upsertContact(sql as never, { phone, name: '', lang: 'es', origin: 'direct', at: OLD });
+    setNewsState(sql as never, phone, { status, decidedAt: OLD, wording: NEWS_ASK.es, lang: 'es', at: OLD });
+    const before = getContact(sql as never, phone)!;
+    setNewsState(sql as never, phone, { status: 'asked', askedAt: NOW, lang: 'en', at: NOW });
+    const after = getContact(sql as never, phone)!;
+    expect(after).toMatchObject({
+      news_status: status,
+      news_asked_at: before.news_asked_at,
+      news_decided_at: before.news_decided_at,
+      news_wording: before.news_wording,
+      news_lang: before.news_lang,
+      last_at: before.last_at,
+    });
+  }
+  // A first ask on a new contact still records.
+  upsertContact(sql as never, { phone: 'fresh', name: '', lang: 'es', origin: 'direct', at: OLD });
+  setNewsState(sql as never, 'fresh', { status: 'asked', askedAt: OLD, lang: 'es', at: OLD });
+  expect(getContact(sql as never, 'fresh')!.news_status).toBe('asked');
+});
+
 test('english consent wording is stored in full without truncating STOP NEWS', () => {
   const sql = makeSql();
   upsertContact(sql as never, { phone: 'en1', name: 'Grace', lang: 'en', origin: 'direct', at: NOW });
@@ -321,6 +349,48 @@ test('the operator answers the contact actions, arms the purge alarm and purges 
   await call({ action: 'contactSetNews', phone: '573001112222', status: 'asked', askedAt: OLD, at: OLD });
   await op.alarm();
   expect(getContact(sql as never, '573001112222')).toBeNull();
+});
+
+test('the operator reads one contact news status without the trail', async () => {
+  const sql = makeSql();
+  const ctx = operatorCtx(sql);
+  const op = new Operator(ctx as never, { OPERATOR_PHONE: '+57 300 999 8888' } as never);
+  const call = (body: unknown) =>
+    op.fetch(new Request('https://operator/call', { method: 'POST', body: JSON.stringify(body) }));
+  // Unknown phones read as none, never as an error.
+  const unknown = await call({ action: 'contactNewsStatus', phone: '573009999999' });
+  expect(unknown.status).toBe(200);
+  expect(await unknown.json()).toEqual({ ok: true, newsStatus: 'none' });
+  await call({ action: 'contactUpsert', phone: '573001112222', name: 'Ada', lang: 'es', origin: 'direct', at: OLD });
+  await call({ action: 'contactSetNews', phone: '573001112222', status: 'granted', decidedAt: OLD, wording: NEWS_ASK.es, lang: 'es', at: OLD });
+  const stored = await call({ action: 'contactNewsStatus', phone: '573001112222' });
+  expect(await stored.json()).toEqual({ ok: true, newsStatus: 'granted' });
+  // Phones travel trimmed: blank is a bad request.
+  const blank = await call({ action: 'contactNewsStatus', phone: '   ' });
+  expect(blank.status).toBe(400);
+  const missing = await call({ action: 'contactNewsStatus' });
+  expect(missing.status).toBe(400);
+});
+
+test('a broken contact store answers the news status read with a 500', async () => {
+  const broken = {
+    exec: jest.fn((query: string, ..._params: unknown[]) => {
+      if (query.trimStart().startsWith('SELECT * FROM contacts WHERE phone')) throw new Error('disk gone');
+      return { toArray: () => [] };
+    }),
+  };
+  const ctx = {
+    storage: { sql: broken, setAlarm: jest.fn(async () => {}), deleteAlarm: jest.fn(async () => {}) },
+    blockConcurrencyWhile: (fn: () => unknown) => {
+      fn();
+    },
+  } as never;
+  const op = new Operator(ctx as never, { OPERATOR_PHONE: '+57 300 999 8888' } as never);
+  const res = await op.fetch(
+    new Request('https://operator/call', { method: 'POST', body: JSON.stringify({ action: 'contactNewsStatus', phone: '573001112222' }) })
+  );
+  expect(res.status).toBe(500);
+  expect(await res.json()).toEqual({ ok: false });
 });
 
 test('contactsAuthOk refuses everything but the exact bearer', () => {

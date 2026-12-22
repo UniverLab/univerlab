@@ -84,6 +84,11 @@ function cleanStatus(raw: unknown): NewsStatus | null {
   return typeof raw === 'string' && NEWS_STATUSES.has(raw) ? (raw as NewsStatus) : null;
 }
 
+/** Type guard for a stored news status read back over the registry. */
+export function isNewsStatus(raw: unknown): raw is NewsStatus {
+  return typeof raw === 'string' && NEWS_STATUSES.has(raw);
+}
+
 function rowOf(raw: unknown): ContactRow | null {
   if (typeof raw !== 'object' || raw === null) return null;
   const r = raw as Record<string, unknown>;
@@ -257,6 +262,10 @@ export function setNewsState(sql: ContactSql, phone: string, patch: NewsStatePat
     if (!clean) return;
     const at = cleanMs(patch.at, Date.now());
     let existing = getContact(sql, clean);
+    // Asking never replaces a decision already stored: a contact who was
+    // asked, accepted, declined or withdrew keeps that status (with its
+    // dates, wording, language and last activity) when asked again.
+    if (patch.status === 'asked' && existing && existing.news_status !== 'none') return;
     if (!existing) {
       upsertContact(sql, { phone: clean, at });
       existing = getContact(sql, clean);

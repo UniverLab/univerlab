@@ -37,6 +37,7 @@ import { contactKey } from './limits';
 import {
   ensureContactsSchema,
   eraseContact,
+  getContact,
   getContactTrail,
   listContacts,
   nextContactPurgeAt,
@@ -790,6 +791,22 @@ export class Operator extends DurableObject<Env> {
       const trail = getContactTrail(this.ctx.storage.sql, b.phone);
       if (!trail) return Response.json({ ok: false }, { status: 404 });
       return Response.json({ ok: true, ...trail });
+    }
+    // The one news-permission read for the per-chat objects: a phone with
+    // no contact row reads as `none` (200), never as an error, so unknown
+    // stays distinct from a broken store (500). Lighter than contactTrail:
+    // no 500-event history crosses the wire for one status lookup.
+    if (action === 'contactNewsStatus') {
+      const b = body as { phone?: unknown };
+      if (typeof b.phone !== 'string' || b.phone.trim() === '') {
+        return Response.json({ ok: false }, { status: 400 });
+      }
+      try {
+        const row = getContact(this.ctx.storage.sql, b.phone);
+        return Response.json({ ok: true, newsStatus: row?.news_status ?? 'none' });
+      } catch {
+        return Response.json({ ok: false }, { status: 500 });
+      }
     }
     return Response.json({ ok: false }, { status: 400 });
   }

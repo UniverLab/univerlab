@@ -44,6 +44,18 @@ export function newsWithdrawalRequest(text: string): Lang | null {
   return null;
 }
 
+/**
+ * Whether the agent's own reply asks the person something: the news
+ * question waits for a later reply that asks nothing, so a bare "sí"
+ * meant for the reply is never stored as permission. URLs are stripped
+ * first so a `?` inside a link never counts; `?` or `¿` anywhere after
+ * that catches a question followed by a brief sign-off.
+ */
+export function asksQuestion(text: string): boolean {
+  const stripped = text.replace(/https?:\/\/\S+/g, (url) => (/\?[)\]"']*$/.test(url) ? '?' : ''));
+  return stripped.includes('?') || stripped.includes('¿');
+}
+
 /** A yes/no answer to the pending ask: SÍ/sí/yes or NO/no, else null. */
 export function parseNewsReply(text: string): 'yes' | 'no' | null {
   const n = normalize(text);

@@ -39,7 +39,8 @@ import {
 } from './guard';
 import { logHandoff, type HandoffCause } from './handoff-log';
 import { parseOrigin, recordWa } from './funnel';
-import { NEWS_ASK, NEWS_DECLINED, NEWS_GRANTED, NEWS_WITHDRAWN, newsWithdrawalRequest, parseNewsReply } from './news';
+import { asksQuestion, NEWS_ASK, NEWS_DECLINED, NEWS_GRANTED, NEWS_WITHDRAWN, newsWithdrawalRequest, parseNewsReply } from './news';
+import { isNewsStatus, type NewsStatus } from './contacts';
 import { chainRunner, WORKERS_AI_PROVIDER } from './provider';
 import {
   MESSAGING_MODEL,
@@ -1067,12 +1068,62 @@ export class Conversation extends DurableObject<Env> {
     await this.armNext(now);
   }
 
+  /** The contact's stored news status, or null when it cannot be read:
+   *  no REGISTRY, a thrown fetch, a non-200 answer, bad JSON, `ok`
+   *  anything but true, or a status outside the known set. A null read
+   *  asks nothing this turn: the question waits instead of guessing. */
+  private async readContactNewsStatus(phone: string): Promise<NewsStatus | null> {
+    try {
+      const ns = this.env.REGISTRY;
+      if (!ns) return null;
+      const stub = ns.get(ns.idFromName('operator'));
+      const res = await stub.fetch(
+        new Request('https://operator/call', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ action: 'contactNewsStatus', phone }),
+        })
+      );
+      if (!res.ok) return null;
+      let payload: unknown = null;
+      try {
+        payload = await res.json();
+      } catch {
+        return null;
+      }
+      if (typeof payload !== 'object' || payload === null) return null;
+      const p = payload as { ok?: unknown; newsStatus?: unknown };
+      if (p.ok !== true || !isNewsStatus(p.newsStatus)) return null;
+      return p.newsStatus;
+    } catch {
+      return null;
+    }
+  }
+
   /**
    * Ask the one-time news question after an answered message: never during
    * a handoff or a takeover, never inside a booking, intake or capture
-   * flow, and never twice. The next message resolves the pending ask.
+   * flow, never after a reply that asks the person something (a bare
+   * "sí" meant for that question must not read as permission), never
+   * twice, and never when the contact record already holds asked,
+   * granted, declined or withdrawn — the conversation wipe after six
+   * silent months must not ask again. A contact the registry cannot
+   * confirm as new is not asked in that turn. The next message resolves
+   * the pending ask.
    */
-  private async maybeAskNews(m: Inbound, lang: Lang): Promise<void> {
+  private async maybeAskNews(m: Inbound, lang: Lang, replyText: string): Promise<void> {
+    if (asksQuestion(replyText)) return;
+    if (this.state('newsAsked') !== null || this.state('newsPending') !== null) return;
+    if (this.state('handoff') !== null || this.state('taken') !== null) return;
+    if (this.state('booking') !== null || this.state('intake') !== null || this.state('capture') !== null) {
+      return;
+    }
+    const status = await this.readContactNewsStatus(m.from);
+    if (status === null) return;
+    if (status !== 'none') {
+      this.state('newsAsked', '1');
+      return;
+    }
     if (this.state('newsAsked') !== null || this.state('newsPending') !== null) return;
     if (this.state('handoff') !== null || this.state('taken') !== null) return;
     if (this.state('booking') !== null || this.state('intake') !== null || this.state('capture') !== null) {
@@ -2487,7 +2538,7 @@ export class Conversation extends DurableObject<Env> {
         if (this.state('justOpened') === '1') return;
         const hello = reasonFixed('greeting', lang);
         await this.sendClient(m.from, hello, m.timestamp, 'a-' + m.id + '-greeting', lang);
-        await this.maybeAskNews(m, lang);
+        await this.maybeAskNews(m, lang, hello);
         return;
       }
       // Code/general-work requests and prompt-extraction framings get one
@@ -2495,7 +2546,7 @@ export class Conversation extends DurableObject<Env> {
       if (isRefusalRequest(joined, lang)) {
         const noWork = reasonFixed('noWork', lang);
         await this.sendClient(m.from, noWork, m.timestamp, 'a-' + m.id + '-nowork', lang);
-        await this.maybeAskNews(m, lang);
+        await this.maybeAskNews(m, lang, noWork);
         return;
       }
       // A new topic (no booking, intake or capture in progress) is
@@ -2558,7 +2609,7 @@ export class Conversation extends DurableObject<Env> {
           }
           await this.sendClient(m.from, a.reply, m.timestamp, 'a-' + m.id, lang);
           if (a.handoff) await this.notify(m, 'model-handoff', 'question');
-          await this.maybeAskNews(m, lang);
+          await this.maybeAskNews(m, lang, a.reply);
           return;
         }
         case 'booking-first-call':
@@ -2639,19 +2690,19 @@ export class Conversation extends DurableObject<Env> {
           const page = f && isWhereQuestion(said) ? pageAnswer(said, lang) : undefined;
           const text = f ? toolAnswer(lang, f, page) : a.handoff ? toolAnswer(lang, undefined) : a.reply;
           await this.sendClient(m.from, text, m.timestamp, 'a-' + m.id, lang);
-          await this.maybeAskNews(m, lang);
+          await this.maybeAskNews(m, lang, text);
           return;
         }
         case 'vendor': {
           const text = reasonFixed('vendor', lang);
           await this.sendClient(m.from, text, m.timestamp, 'a-' + m.id + '-vendor', lang);
-          await this.maybeAskNews(m, lang);
+          await this.maybeAskNews(m, lang, text);
           return;
         }
         case 'off-topic': {
           const text = reasonFixed('offTopic', lang);
           await this.sendClient(m.from, text, m.timestamp, 'a-' + m.id + '-offtopic', lang);
-          await this.maybeAskNews(m, lang);
+          await this.maybeAskNews(m, lang, text);
           return;
         }
         default: {

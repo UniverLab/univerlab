@@ -1,5 +1,6 @@
 /** @jest-environment node */
 import {
+  asksQuestion,
   NEWS_ASK,
   NEWS_DECLINED,
   NEWS_GRANTED,
@@ -31,6 +32,22 @@ test('only the fixed phrases withdraw, each in its language', () => {
   expect(newsWithdrawalRequest('stop')).toBeNull();
   expect(newsWithdrawalRequest('borrar mis datos')).toBeNull();
   expect(newsWithdrawalRequest('hola')).toBeNull();
+});
+
+test('a reply that asks something defers the news question', () => {
+  expect(asksQuestion('¿Quieres agendar?')).toBe(true);
+  expect(asksQuestion('Do you want to book?')).toBe(true);
+  expect(asksQuestion('Claro que sí. ¿Quieres agendar? Saludos')).toBe(true);
+  expect(asksQuestion('Listo, te aviso')).toBe(false);
+  expect(asksQuestion('')).toBe(false);
+});
+
+test('a question mark inside a link never counts as asking', () => {
+  expect(asksQuestion('Mira https://univerlab.org/ayuda?tema=citas cuando puedas')).toBe(false);
+  expect(asksQuestion('Mira https://univerlab.org/ayuda?tema=citas cuando puedas. ¿Te sirve?')).toBe(true);
+  expect(asksQuestion('Did you see https://univerlab.org?')).toBe(true);
+  expect(asksQuestion('Did you see https://univerlab.org/ayuda?tema=citas?')).toBe(true);
+  expect(asksQuestion('Did you see (https://univerlab.org?)')).toBe(true);
 });
 
 test('only an exact yes or no answers the pending ask', () => {
