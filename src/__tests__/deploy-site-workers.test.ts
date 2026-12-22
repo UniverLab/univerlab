@@ -280,6 +280,14 @@ describe('deploy-production.yml release guards', () => {
     expect(production).toContain(`if: github.ref == 'refs/heads/main'`);
   });
 
+  it('uses an IndexNow key the site really serves', () => {
+    // The step only warns when the key file is missing, so a wrong key would
+    // stop every notification without failing a deploy.
+    const key = readProduction().match(/^\s+INDEXNOW_KEY: (\S+)$/m)?.[1] ?? '';
+    expect(key).toMatch(/^[0-9a-f]{32}$/);
+    expect(readFileSync(resolve(ROOT, 'public', `${key}.txt`), 'utf8').trim()).toBe(key);
+  });
+
   it('keeps the release workflow_dispatch only with no push trigger', () => {
     const site = readSite();
     expect(site).toContain('workflow_dispatch:');

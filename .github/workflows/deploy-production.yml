@@ -212,7 +212,7 @@ jobs:
         working-directory: univerlab
         env:
           # IndexNow keys are public by design (served at the keyLocation URL).
-          INDEXNOW_KEY: 3af27270f75a7a2e2f2c55b12e13bba7
+          INDEXNOW_KEY: 3af77270f75a7a2e2f2c55b12e13bba7
         run: |
           set -euo pipefail
           HOST="univerlab.org"
