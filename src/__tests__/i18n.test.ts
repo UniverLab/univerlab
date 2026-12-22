@@ -318,8 +318,10 @@ describe('i18n system', () => {
       // speak as a one-person lab
       expect(en.home.hero.subtitle).toMatch(/^I build/);
       expect(es.home.hero.subtitle).toMatch(/^Construyo/);
-      expect(en.home.hero.title).toContain('built solo');
-      expect(es.home.hero.title).toContain('hecho solo');
+      expect(en.home.hero.subtitle).toContain('Every technology was once frontier knowledge');
+      expect(es.home.hero.subtitle).toContain(
+        'Toda tecnología fue alguna vez conocimiento de frontera',
+      );
       expect(en.home.hero.lede).toContain('my solo one-person lab');
       expect(es.home.hero.lede).toContain('mi taller unipersonal de oficio');
       expect(en.home.hero.ctaExperiments).toContain('the tools I build');
