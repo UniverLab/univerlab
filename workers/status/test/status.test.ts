@@ -1,10 +1,18 @@
 /**
  * @jest-environment node
  */
+import { createHash } from 'node:crypto';
+import vm from 'node:vm';
 import worker from '../src/index';
 import type { Env } from '../src/index';
 import { HISTORY_LIMIT, computeOverall, pushHistory } from '../src/probes';
 import type { HistoryEntry } from '../src/probes';
+import {
+  PLATE_SWAP_SCRIPT,
+  PLATE_SWAP_SCRIPT_CSP_HASH,
+  THEME_SCRIPT,
+  THEME_SCRIPT_CSP_HASH,
+} from '../src/render';
 
 const NOW = '2026-06-01T12:00:00.000Z';
 
@@ -157,7 +165,7 @@ describe('status worker', () => {
     expect(en).toContain('Public surfaces');
   });
 
-  it('page wears the Canopy look: tokens, fonts, cards, hero and responsive strip', async () => {
+  it('page wears the UniverLab retro look: parchment/slate, plate, mark and states', async () => {
     const store = kvStore();
     const env = { ...fullEnv(), STATUS_KV: store.ns };
     await runScheduled(env, publicOk as unknown as typeof fetch);
@@ -182,12 +190,11 @@ describe('status worker', () => {
       )
     );
 
-    const html = await (
-      await worker.fetch(new Request('https://status.univerlab.org/'), env)
-    ).text();
+    const res = await worker.fetch(new Request('https://status.univerlab.org/'), env);
+    const html = await res.text();
 
-    // Canopy palette tokens.
-    for (const hex of [
+    // No Canopy colour remains (tokens, comment, diamond).
+    for (const token of [
       '#011d1c',
       '#012624',
       '#003734',
@@ -195,17 +202,103 @@ describe('status worker', () => {
       '#bbc7c6',
       '#9aa8a7',
       '#3fb8b0',
-      '#011d1c',
       '#3fd07a',
       '#e09a2b',
       '#e08086',
       'rgba(255,255,255,.10)',
+      '--card-r:16px',
+      '--ctl-r:6px',
+      '◆',
+      'circadian',
+      'Canopy',
+    ]) {
+      expect(html).not.toContain(token);
+    }
+
+    // Parchment by day, slate by night, chosen the site's way with a no-JS fallback.
+    for (const hex of [
+      '#f4f0ea',
+      '#eee7dc',
+      '#1d1510',
+      '#6b5a43',
+      '#5d5852',
+      '#d9cfbf',
+      '#87222c',
+      '#9a5530',
+      '#2c5e3b',
+      '#8a5a10',
+      '#222928',
+      '#1a201f',
+      '#ecebe4',
+      '#b9bdb5',
+      '#9aa198',
+      '#3a4240',
+      '#c9a227',
+      '#d9b878',
+      '#78b88a',
+      '#d9b04e',
+      '#e0a2a6',
     ]) {
       expect(html).toContain(hex);
     }
-    expect(html).toContain('--card-r:16px');
+    expect(html).toContain('pergamino.webp');
+    expect(html).toContain('pizarra.webp');
+    expect(html).toContain('color-scheme:light');
+    expect(html).toContain('color-scheme:dark');
+    expect(html).toContain("data-bench-theme='night'");
+    expect(html).toContain('prefers-color-scheme:dark');
+    expect(html).toContain('univerlab-theme');
 
-    // Canopy fonts from Google Fonts with the required fallbacks.
+    // Theme and plate-swap scripts are inline and their sha256s are allow-listed in CSP.
+    expect(createHash('sha256').update(THEME_SCRIPT, 'utf8').digest('base64')).toBe(
+      THEME_SCRIPT_CSP_HASH
+    );
+    expect(createHash('sha256').update(PLATE_SWAP_SCRIPT, 'utf8').digest('base64')).toBe(
+      PLATE_SWAP_SCRIPT_CSP_HASH
+    );
+    expect(html).toContain(`<script>${THEME_SCRIPT}</script>`);
+    expect(html).toContain(`</figure><script>${PLATE_SWAP_SCRIPT}</script>`);
+    const csp = res.headers.get('Content-Security-Policy') ?? '';
+    expect(csp).toContain(`script-src 'sha256-${THEME_SCRIPT_CSP_HASH}' 'sha256-${PLATE_SWAP_SCRIPT_CSP_HASH}'`);
+    expect(csp).toContain('img-src https://univerlab.org');
+
+    // Non-overlapping desktop/mobile plate breakpoint and styled alt fallback.
+    expect(html).toContain('@media (max-width:63.99rem)');
+    expect(html).toContain('@media (min-width:64rem)');
+    expect(html).toContain('font-style:italic');
+
+    // Status plate from univerlab.org: day/night, mobile/desktop, avif+webp.
+    for (const url of [
+      'https://univerlab.org/bench/postcards/status-day-mobile.avif',
+      'https://univerlab.org/bench/postcards/status-day-mobile.webp',
+      'https://univerlab.org/bench/postcards/status-day-800.avif',
+      'https://univerlab.org/bench/postcards/status-day-1600.webp',
+      'https://univerlab.org/bench/postcards/status-night-mobile.avif',
+      'https://univerlab.org/bench/postcards/status-night-mobile.webp',
+      'https://univerlab.org/bench/postcards/status-night-800.avif',
+      'https://univerlab.org/bench/postcards/status-night-1600.webp',
+    ]) {
+      expect(html).toContain(url);
+    }
+    expect(html).toContain(
+      'alt="Un escritorio grabado con un teletipo bajo una campana de cristal, un libro abierto y una lámpara de latón"'
+    );
+    expect(html).toContain('decoding="async"');
+    expect(html).toContain('fetchpriority="high"');
+    expect(html).toContain('loading="lazy"');
+
+    // UniverLab brand mark, inlined (three faces, current-colour fill).
+    expect(html).toContain('<svg width="18" height="18" viewBox="0 0 500 500"');
+    expect(html).toContain('fill="currentColor"');
+    expect(html).toContain('UniverLab · Status');
+
+    // Retro rules: hairlines, flat 2px corners, tabular numerals.
+    expect(html).toContain('1px solid var(--line)');
+    expect(html).toContain('border-radius:2px');
+    expect(html).toContain('tabular-nums');
+    expect(html).not.toContain('box-shadow:0 0 12px');
+
+    // Fonts from Google Fonts with the required fallbacks.
     expect(html).toContain('fonts.googleapis.com');
     expect(html).toContain('Old Standard TT');
     expect(html).toContain('EB Garamond');
@@ -218,7 +311,7 @@ describe('status worker', () => {
     expect(html).toContain('Todos los sistemas operativos');
     expect(html).toContain('class="dot d-up"');
 
-    // One card per service: name, state with adjacent dot, latency, last check.
+    // One card per service: name, state text with adjacent dot, latency, last check.
     for (const svc of latest.services) {
       expect(html).toContain(`>${svc.id}<`);
     }
@@ -229,20 +322,183 @@ describe('status worker', () => {
     expect(html).toContain('height:6px');
     expect(html).toContain('title="sample 1/288: up"');
 
-    // Narrow screens: single full-width column, no fixed cell widths.
+    // 360px: clipped overflow, wrapped header/footer, single column.
+    expect(html).toContain('overflow-x:clip');
     expect(html).toContain('@media (max-width:600px)');
     expect(html).toContain('grid-template-columns:1fr');
-
-    // Fixed palette: no circadian switch, no light-scheme overrides.
-    expect(html).not.toContain('circadian');
-    expect(html).not.toContain('prefers-color-scheme');
+    expect(html).toContain('flex-wrap:wrap');
 
     // Copy and group contract unchanged.
-    expect(html).toContain('◆');
-    expect(html).toContain('UniverLab · Status');
     expect(html).toContain('Superficies públicas');
     expect(html).toContain('Workers y agentes');
     expect(html).toContain('GET /api/status (JSON)');
+  });
+
+  it('theme and plate-swap scripts honour stored expiry, solar day length and phase swap', () => {
+    function runTheme(opts: {
+      nowIso: string;
+      stored?: Record<string, string>;
+      dst?: boolean;
+    }): { theme: string; stored: Map<string, string> } {
+      const stored = new Map<string, string>(Object.entries(opts.stored ?? {}));
+      const fixedNow = Date.parse(opts.nowIso);
+      const RealDate = Date;
+      class FakeDate extends RealDate {
+        constructor(...args: unknown[]) {
+          if (args.length === 0) super(fixedNow);
+          else super(...(args as [number]));
+        }
+        static now() {
+          return fixedNow;
+        }
+        override getTimezoneOffset() {
+          if (!opts.dst) return 0;
+          return this.getMonth() >= 3 && this.getMonth() <= 9 ? 240 : 300;
+        }
+      }
+      const dataset: Record<string, string> = {};
+      vm.runInNewContext(THEME_SCRIPT, {
+        Date: FakeDate,
+        localStorage: {
+          getItem: (k: string) => stored.get(k) ?? null,
+          removeItem: (k: string) => {
+            stored.delete(k);
+          },
+        },
+        document: { documentElement: { dataset } },
+      });
+      return { theme: dataset.benchTheme ?? '', stored };
+    }
+
+    // Stored future choice wins over the clock.
+    const nightOverride = runTheme({
+      nowIso: '2026-06-21T12:00:00',
+      stored: {
+        'univerlab-theme': 'night',
+        'univerlab-theme-until': String(Date.parse('2026-06-21T18:00:00')),
+      },
+    });
+    expect(nightOverride.theme).toBe('night');
+
+    // Expired choice is dropped and falls back to solar time.
+    const expired = runTheme({
+      nowIso: '2026-06-21T12:00:00',
+      stored: {
+        'univerlab-theme': 'night',
+        'univerlab-theme-until': String(Date.parse('2026-06-21T06:00:00')),
+      },
+    });
+    expect(expired.theme).toBe('day');
+    expect(expired.stored.has('univerlab-theme')).toBe(false);
+    expect(expired.stored.has('univerlab-theme-until')).toBe(false);
+
+    // Solar day-of-year uses 864e5 (ms/day): in DST northern hemisphere,
+    // 05:00 local is daytime at summer solstice and nighttime at winter solstice.
+    expect(runTheme({ nowIso: '2026-06-21T05:00:00', dst: true }).theme).toBe('day');
+    expect(runTheme({ nowIso: '2026-12-21T05:00:00', dst: true }).theme).toBe('night');
+
+    // Plate swap flips eager/lazy based on dataset.benchTheme.
+    function makeImg(init: Record<string, string>) {
+      const attrs = new Map<string, string>(Object.entries(init));
+      return {
+        attrs,
+        setAttribute: (k: string, v: string) => attrs.set(k, v),
+        removeAttribute: (k: string) => attrs.delete(k),
+      };
+    }
+    function runSwap(theme: 'day' | 'night') {
+      const dayImg = makeImg({ fetchpriority: 'high' });
+      const nightImg = makeImg({ loading: 'lazy' });
+      vm.runInNewContext(PLATE_SWAP_SCRIPT, {
+        document: {
+          documentElement: { dataset: { benchTheme: theme } },
+          querySelector: (sel: string) =>
+            sel === 'picture.pc-day > img' ? dayImg : sel === 'picture.pc-night > img' ? nightImg : null,
+        },
+      });
+      return { dayImg, nightImg };
+    }
+    const nightSwap = runSwap('night');
+    expect(nightSwap.dayImg.attrs.get('loading')).toBe('lazy');
+    expect(nightSwap.dayImg.attrs.has('fetchpriority')).toBe(false);
+    expect(nightSwap.nightImg.attrs.get('fetchpriority')).toBe('high');
+    expect(nightSwap.nightImg.attrs.has('loading')).toBe(false);
+
+    const daySwap = runSwap('day');
+    expect(daySwap.dayImg.attrs.get('fetchpriority')).toBe('high');
+    expect(daySwap.dayImg.attrs.has('loading')).toBe(false);
+    expect(daySwap.nightImg.attrs.get('loading')).toBe('lazy');
+    expect(daySwap.nightImg.attrs.has('fetchpriority')).toBe(false);
+  });
+
+  it('english page carries the english plate alt text', async () => {
+    const env = fullEnv();
+    const html = await (
+      await worker.fetch(new Request('https://status.univerlab.org/en'), env)
+    ).text();
+    expect(html).toContain(
+      'alt="An engraved desk with a ticker under a glass dome, an open ledger and a brass lamp"'
+    );
+    expect(html).toContain('https://univerlab.org/bench/postcards/status-day-800.webp');
+  });
+
+  it('every state stays readable as text, class and colour in both palettes', async () => {
+    const env = fullEnv();
+    const cases: Array<{ overall: string; hero: string; pill: RegExp; dot: string }> = [
+      {
+        overall: 'operational',
+        hero: 'All systems operational',
+        pill: /<span class="pill p-operational">.*Operational<\/span>/,
+        dot: 'class="dot d-up"',
+      },
+      {
+        overall: 'degraded',
+        hero: 'Partial degradation',
+        pill: /<span class="pill p-degraded">.*Degraded<\/span>/,
+        dot: 'class="dot d-warn"',
+      },
+      {
+        overall: 'outage',
+        hero: 'Active outage',
+        pill: /<span class="pill p-outage">.*Down<\/span>/,
+        dot: 'class="dot d-down"',
+      },
+    ];
+    for (const c of cases) {
+      const store = kvStore();
+      const withEnv = { ...env, STATUS_KV: store.ns };
+      store.map.set(
+        'latest',
+        JSON.stringify({
+          overall: c.overall,
+          updated_at: NOW,
+          services: [
+            {
+              id: 'site',
+              group: 'public',
+              ok: c.overall !== 'outage',
+              status_code: c.overall === 'outage' ? 500 : 200,
+              latency_ms: c.overall === 'degraded' ? 2500 : 42,
+              checked_at: NOW,
+            },
+          ],
+        })
+      );
+      store.map.set('history', JSON.stringify([]));
+      const html = await (
+        await worker.fetch(new Request('https://status.univerlab.org/en'), withEnv)
+      ).text();
+      expect(html).toContain(c.hero);
+      expect(html).toContain(c.dot);
+      expect(html).toMatch(c.pill);
+    }
+    const html = await (
+      await worker.fetch(new Request('https://status.univerlab.org/'), env)
+    ).text();
+    // State colours exist in both the day and the night palettes.
+    for (const hex of ['#2c5e3b', '#8a5a10', '#87222c', '#78b88a', '#d9b04e', '#e0a2a6']) {
+      expect(html).toContain(hex);
+    }
   });
 
   it('one non-core timeout -> degraded without failing the Cron run', async () => {
