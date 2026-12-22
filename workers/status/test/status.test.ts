@@ -12,6 +12,7 @@ import {
   PLATE_SWAP_SCRIPT_CSP_HASH,
   THEME_SCRIPT,
   THEME_SCRIPT_CSP_HASH,
+  checkedLabel,
 } from '../src/render';
 
 const NOW = '2026-06-01T12:00:00.000Z';
@@ -90,6 +91,16 @@ function runScheduled(env: Env, fetchImpl: typeof fetch): Promise<void> {
     globalThis.fetch = realFetch;
   }
 }
+
+describe('checkedLabel', () => {
+  it('shows the hour of a check in UTC', () => {
+    expect(checkedLabel('2026-12-22T16:20:52.000Z')).toBe('16:20 UTC');
+  });
+
+  it('keeps a value that is not a date', () => {
+    expect(checkedLabel('never')).toBe('never');
+  });
+});
 
 describe('status worker', () => {
   beforeEach(() => {

@@ -203,12 +203,18 @@ function cardHtml(result: ProbeResult, history: HistoryEntry[], lang: StatusLang
     `</div>` +
     `<div class="meta">` +
     `<span class="lat">${escapeHtml(latency)}</span>` +
-    `<span class="checked">${escapeHtml(result.checked_at)}</span>` +
+    `<time class="checked" datetime="${escapeHtml(result.checked_at)}">${escapeHtml(checkedLabel(result.checked_at))}</time>` +
     `</div>` +
     `</div>` +
     `<div class="strip" role="img" aria-label="${escapeHtml(stripLabel)}">${ticksHtml(cells)}</div>` +
     `</div>`
   );
+}
+
+/** The time of a check as `16:20 UTC`; a value that is not a date stays as it is. */
+export function checkedLabel(iso: string): string {
+  const at = new Date(iso);
+  return Number.isNaN(at.getTime()) ? iso : `${at.toISOString().slice(11, 16)} UTC`;
 }
 
 export interface RenderInput {
@@ -307,13 +313,14 @@ html:not([data-bench-theme='day']) .plate .pc-night{display:block}
 @media (max-width:40rem){
 .plate img{aspect-ratio:720/900}
 }
-.hero{display:flex;gap:.9rem;align-items:center;margin-bottom:.75rem;flex-wrap:wrap;min-width:0}
+.hero{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 .9rem;align-items:start;margin-bottom:.75rem;min-width:0}
 .dot{width:.9rem;height:.9rem;border-radius:50%;flex:none;border:1px solid var(--line)}
 .d-up{background:var(--ok)}
 .d-warn{background:var(--warn)}
 .d-down{background:var(--down)}
-.hero h1{font-family:var(--display);font-size:2rem;font-weight:400;margin:0;color:var(--ink)}
-.hero p{font-family:var(--mono);font-size:.8rem;color:var(--ink-dim);width:100%;margin:.5rem 0 0}
+.hero .dot{margin-top:.85rem}
+.hero h1{text-wrap:balance;line-height:1.3;font-family:var(--display);font-size:2rem;font-weight:400;margin:0;color:var(--ink)}
+.hero p{font-family:var(--mono);font-size:.8rem;color:var(--ink-dim);grid-column:1/-1;margin:.7rem 0 0}
 .group{border-top:1px solid var(--line);padding:1.5rem 0 2rem;min-width:0}
 .group-head{display:flex;justify-content:space-between;align-items:baseline;gap:.75rem;flex-wrap:wrap;margin-bottom:1rem}
 .group-head h2{font-family:var(--mono);font-size:.875rem;letter-spacing:.18em;

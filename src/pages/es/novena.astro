@@ -14,7 +14,7 @@ const n = t.novena;
 // workers/whatsapp/src/promo.ts): enlazado, nunca contado en el servidor.
 const GUIDE_PDF_LINK = 'https://library.univerlab.org/guias/fabrica-de-software.pdf';
 ---
-<BaseLayout title={n.title} description={n.blurb} noindex>
+<BaseLayout title={n.title} description={n.blurb} noindex circadian>
   <section class="wrap opening">
     <div class="page-open">
       <div class="page-open-text">
@@ -48,6 +48,9 @@ const GUIDE_PDF_LINK = 'https://library.univerlab.org/guias/fabrica-de-software.
 </BaseLayout>
 
 <style>
+  .opening {
+    padding-block: 3rem 4rem;
+  }
   .novena-open {
     display: inline-block;
     margin-top: 0.6rem;

@@ -3440,7 +3440,7 @@ describe('NOVENA24 promotion', () => {
 
     expect(clientTexts()).toContain(GIFT_ES);
     expect(clientTexts()).toContain(GIFT.texts.es.already);
-    expect(clientTexts().filter((t) => t.includes('univerlab.org/novena/'))).toHaveLength(2);
+    expect(clientTexts().filter((t) => t.includes('univerlab.org/es/novena/'))).toHaveLength(2);
     expect(clientTexts().some((t) => t.includes('fabrica-de-software.pdf'))).toBe(false);
     expect(gifts.size).toBe(1);
     expect(answer).not.toHaveBeenCalled();
