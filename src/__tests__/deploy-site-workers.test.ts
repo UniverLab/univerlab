@@ -531,12 +531,21 @@ describe('deploy-production.yml release guards', () => {
 describe('deploy-production.yml worker bindings', () => {
   it('deploys whatsapp with its secrets, vars and renames', () => {
     const deploy = stepChunk(readProduction(), 'Deploy the whatsapp worker');
-    for (const name of ['WA_APP_SECRET', 'WA_VERIFY_TOKEN', 'WA_ACCESS_TOKEN', 'OPERATOR_PHONE', 'INTERNAL_CALL_SECRET', 'META_API_KEY', 'RESEND_API_KEY', 'OPERATOR_EMAIL']) {
+    for (const name of ['WA_APP_SECRET', 'WA_VERIFY_TOKEN', 'WA_ACCESS_TOKEN', 'WA_CONTACTS_SECRET', 'WA_USAGE_SECRET', 'OPERATOR_PHONE', 'INTERNAL_CALL_SECRET', 'META_API_KEY', 'RESEND_API_KEY', 'OPERATOR_EMAIL']) {
       expect(deploy).toContain(name);
     }
     expect(deploy).toContain('${{ secrets.BOOKING_INTERNAL_CALL_SECRET }}');
     expect(deploy).toContain('${{ vars.WA_TEXT_MODEL }}');
     expect(deploy).toContain('${{ vars.WA_GUARD_CONFIG }}');
+    expect(deploy).toContain('${{ secrets.WA_CONTACTS_SECRET }}');
+    expect(deploy).toContain('${{ secrets.WA_USAGE_SECRET }}');
+  });
+
+  it('documents both admin-view secrets in the whatsapp README', () => {
+    const readme = readFileSync(resolve(ROOT, 'workers/whatsapp/README.md'), 'utf8');
+    for (const name of ['WA_CONTACTS_SECRET', 'WA_USAGE_SECRET', 'WA_API_URL']) {
+      expect(readme).toContain(name);
+    }
   });
 
   it('deploys booking with its secrets, vars and renames', () => {

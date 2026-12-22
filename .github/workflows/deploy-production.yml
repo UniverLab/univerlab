@@ -352,7 +352,9 @@ jobs:
             WA_APP_SECRET
             WA_VERIFY_TOKEN
             WA_ACCESS_TOKEN
+            WA_CONTACTS_SECRET
             WA_PHONE_NUMBER_ID
+            WA_USAGE_SECRET
             OPERATOR_PHONE
             INTERNAL_CALL_SECRET
             META_API_KEY
@@ -381,7 +383,9 @@ jobs:
           WA_APP_SECRET: ${{ secrets.WA_APP_SECRET }}
           WA_VERIFY_TOKEN: ${{ secrets.WA_VERIFY_TOKEN }}
           WA_ACCESS_TOKEN: ${{ secrets.WA_ACCESS_TOKEN }}
+          WA_CONTACTS_SECRET: ${{ secrets.WA_CONTACTS_SECRET }}
           WA_PHONE_NUMBER_ID: ${{ secrets.WA_PHONE_NUMBER_ID }}
+          WA_USAGE_SECRET: ${{ secrets.WA_USAGE_SECRET }}
           OPERATOR_PHONE: ${{ secrets.OPERATOR_PHONE }}
           INTERNAL_CALL_SECRET: ${{ secrets.BOOKING_INTERNAL_CALL_SECRET }}
           META_API_KEY: ${{ secrets.META_API_KEY }}
