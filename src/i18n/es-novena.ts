@@ -16,5 +16,5 @@ export const novena = {
   blurb:
     'Gracias por seguir la Novena con UniverLab. Aquí está tu regalo: la guía para montar tu fábrica de software, en pocas páginas para leer hoy y guardar.',
   open: 'Abrir la guía (PDF) →',
-  note: 'La guía misma está escrita en español.',
+  note: 'Es un PDF: puedes guardarlo en el celular.',
 };

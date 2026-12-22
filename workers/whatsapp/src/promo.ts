@@ -48,9 +48,13 @@ export interface PromoDef {
  */
 export const GUIDE_PDF_LINK = 'https://library.univerlab.org/guias/fabrica-de-software.pdf';
 
-/** The gift: the Novena site page with its UTM tags, counted on arrival. */
-const GUIDE_LINK =
-  'https://univerlab.org/novena/?utm_source=whatsapp&utm_medium=chat&utm_campaign=novena-guia';
+const GIFT_UTM = '?utm_source=whatsapp&utm_medium=chat&utm_campaign=novena-guia';
+
+/** The gift: the Novena site page in the reader's language, with its UTM tags. */
+const GUIDE_LINK: Record<Lang, string> = {
+  es: `https://univerlab.org/es/novena/${GIFT_UTM}`,
+  en: `https://univerlab.org/novena/${GIFT_UTM}`,
+};
 
 /** Window edges in UTC: 24 Dec 2026 00:00 through 31 Jan 2027 23:59 Bogota. */
 export const PROMO_OPEN_MS = Date.UTC(2026, 11, 24, 5, 0, 0);
@@ -66,13 +70,13 @@ export const PROMO_CATALOGUE: PromoDef[] = [
       es: {
         main:
           'Gracias por seguir la Novena con UniverLab. Aquí está tu guía para montar tu fábrica de software: ' +
-          GUIDE_LINK,
+          GUIDE_LINK.es,
         already:
           'Ya la habías pedido: aquí está otra vez tu guía de la Novena para montar tu fábrica de software: ' +
-          GUIDE_LINK,
+          GUIDE_LINK.es,
         full:
           'La guía de la Novena sigue disponible para ti aquí: ' +
-          GUIDE_LINK,
+          GUIDE_LINK.es,
         retry: 'No pude guardar tu solicitud en este momento. Envía el código NOVENA24 otra vez en un minuto, por favor.',
         early:
           'El código NOVENA24 se abre el 24 de diciembre. Envíalo desde ese día y recibe la guía de la Novena.',
@@ -82,13 +86,13 @@ export const PROMO_CATALOGUE: PromoDef[] = [
       en: {
         main:
           'Thanks for following the Novena with UniverLab. Here is your guide to setting up your software factory (the guide is in Spanish): ' +
-          GUIDE_LINK,
+          GUIDE_LINK.en,
         already:
           'You already asked for it: here is the Novena guide again, for setting up your software factory (the guide is in Spanish): ' +
-          GUIDE_LINK,
+          GUIDE_LINK.en,
         full:
           'The Novena guide is still available for you here (the guide is in Spanish): ' +
-          GUIDE_LINK,
+          GUIDE_LINK.en,
         retry: 'I could not save your request right now. Please send the code NOVENA24 again in a minute.',
         early:
           'The code NOVENA24 opens on 24 December. Send it from that day and you will receive the Novena guide.',
