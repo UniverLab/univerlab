@@ -245,6 +245,64 @@ test('the notify door forwards the digest and operator notes', async () => {
   ]);
 });
 
+test('an operator 131047 status reaches deliveryStatus, a client one does not', async () => {
+  const delivered: unknown[] = [];
+  const registry = {
+    idFromName: (name: string) => name,
+    get: (_id: string) => ({
+      deliveryStatus: async (s: unknown) => {
+        delivered.push(s);
+      },
+    }),
+  };
+  const env = {
+    WA_APP_SECRET: 's3cr3t',
+    OPERATOR_PHONE: '+1 555-123-4567',
+    REGISTRY: registry,
+    CONVERSATION: doNs('receive'),
+  };
+  const payload = {
+    object: 'whatsapp_business_account',
+    entry: [
+      {
+        changes: [
+          {
+            value: {
+              statuses: [
+                {
+                  id: 'wamid.op1',
+                  status: 'failed',
+                  recipient_id: '15551234567',
+                  errors: [{ code: 131047 }],
+                },
+                {
+                  id: 'wamid.cl1',
+                  status: 'failed',
+                  recipient_id: '19998887777',
+                  errors: [{ code: 131047 }],
+                },
+                { id: 'wamid.ok', status: 'sent', recipient_id: '15551234567' },
+                {
+                  id: 'wamid.other',
+                  status: 'failed',
+                  recipient_id: '15551234567',
+                  errors: [{ code: 1 }],
+                },
+              ],
+            },
+          },
+        ],
+      },
+    ],
+  };
+  const body = JSON.stringify(payload);
+  const res = await webhook(body, await sign(body, 's3cr3t'), env);
+  expect(res.status).toBe(200);
+  expect(delivered).toEqual([
+    { id: 'wamid.op1', status: 'failed', recipient: '15551234567', errorCodes: [131047] },
+  ]);
+});
+
 test('the notify door refuses forged shapes and needs its registry', async () => {
   const reg = registryNs(() => ({ ok: true }));
   const env = { REGISTRY: reg.ns };

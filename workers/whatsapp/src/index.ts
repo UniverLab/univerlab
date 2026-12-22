@@ -1,4 +1,4 @@
-import { parseInbound, verifySignature } from './meta';
+import { parseInbound, parseStatuses, verifySignature } from './meta';
 import type { Env } from './env';
 
 export { Conversation } from './conversation';
@@ -83,6 +83,22 @@ export default {
       } catch {
         console.warn(JSON.stringify({ event: 'wa_webhook_bad_json' }));
         return new Response('bad request', { status: 400 });
+      }
+      // A late 131047 failure for a message sent to the operator wakes the
+      // same template plus email fallback for the notice it carried, once
+      // per notice. Statuses for client-bound messages keep quiet handling.
+      for (const s of parseStatuses(payload)) {
+        if (s.status !== 'failed' || !s.errorCodes.includes(131047)) continue;
+        const operator = (env.OPERATOR_PHONE ?? '').replace(/\D/g, '');
+        if (!operator || s.recipient !== operator || !env.REGISTRY) continue;
+        try {
+          const stub = env.REGISTRY.get(env.REGISTRY.idFromName('operator')) as unknown as {
+            deliveryStatus?: (status: typeof s) => Promise<unknown>;
+          };
+          if (typeof stub.deliveryStatus === 'function') ctx.waitUntil(stub.deliveryStatus(s));
+        } catch {
+          /* a failed fallback never breaks the webhook */
+        }
       }
       for (const m of parseInbound(payload)) {
         // Messages from the operator's own number are commands, never
