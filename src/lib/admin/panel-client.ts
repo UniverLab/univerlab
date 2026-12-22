@@ -7,6 +7,7 @@ import { validateAuditDocument } from '../audit/validate-document';
 import { formatBytes } from '../audit/util';
 import { analyticsFailureMessage, coarseClientClass } from './analytics';
 import { renderWaTable, type WaPayloadRow } from './wa-funnel';
+import { hideUsageTable, renderUsageSection } from './usage-table';
 import {
   forcePrivate,
   formatEdition,
@@ -87,6 +88,12 @@ export interface AdminAnalyticsStrings {
   thDay?: string;
   thStage?: string;
   thOrigin?: string;
+  analyticsUsageUnknown?: string;
+  thReceived?: string;
+  thSent?: string;
+  thProvider?: string;
+  thCalls?: string;
+  thTokens?: string;
 }
 
 /** The "New audit" intake strings: a partial because older pages only
@@ -598,6 +605,7 @@ export async function renderAnalytics(s: Pick<AdminClientStrings, 'loadError'> &
       if (waTable) waTable.hidden = true;
       const waBody = document.getElementById('admin-analytics-wa');
       if (waBody) waBody.textContent = '';
+      hideUsageTable();
       if (glance) glance.textContent = '';
     }
   };
@@ -724,6 +732,7 @@ export async function renderAnalytics(s: Pick<AdminClientStrings, 'loadError'> &
     };
   }
   renderWaTable(s, wa);
+  void renderUsageSection(s, win);
   showTables(true);
   if (glance) {
     glance.textContent = fill(s.analyticsSummary ?? '{funnel} funnel · {installs} installs', {

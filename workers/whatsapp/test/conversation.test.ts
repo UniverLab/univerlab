@@ -155,6 +155,7 @@ import { classify } from '../src/reasons';
 import { checkTopic } from '../src/topic';
 import { sameDayAfterBookingDigest } from '../src/daybook';
 import { Conversation, NON_TEXT } from '../src/conversation';
+import { NEWS_ASK, NEWS_DECLINED, NEWS_GRANTED, NEWS_WITHDRAWN } from '../src/news';
 import { PROMO_CATALOGUE, promoMainText } from '../src/promo';
 import { es } from '../../../src/i18n/es';
 
@@ -1318,8 +1319,14 @@ test('a handoff registers the client and posts a named note', async () => {
 
   // Model admission, register and the handoff throttle all reach the single
   // Operator owner, and the note travels as a post, never as a sendText.
-  expect(fetchMock).toHaveBeenCalledTimes(4);
+  // The owner's contact list rides along: upsert, trail events and stage.
+  // Use totals ride the same stub as fire-and-forget usageRecords.
+  expect(fetchMock).toHaveBeenCalledTimes(12);
   const payloads = await notePosts(fetchMock);
+  const actions = payloads.map((p) => (p as { action: string }).action);
+  expect(actions.filter((a) => a === 'contactUpsert')).toHaveLength(3);
+  expect(actions.filter((a) => a === 'contactEvent')).toHaveLength(3);
+  expect(actions.filter((a) => a === 'usageRecord')).toHaveLength(2);
   expect(payloads).toContainEqual(
     expect.objectContaining({ action: 'register', phone: CLIENT, kind: 'handoff' })
   );
@@ -2998,6 +3005,9 @@ test('keeps the terms notice pending when WhatsApp rejects the reply', async () 
 
   await say(c, inbound({ id: 'wamid.tc1', text: 'cuanto cuesta' }));
 
+  // The rejected send marks nothing sent, and without a registry the
+  // one-time news ask is skipped: the notice stays pending and joins
+  // the next reply instead.
   expect(clientTexts()).toEqual([changed + '\n\n' + 'respuesta']);
   expect(termsState(ctx, 'termsVersion')).toEqual([{ value: '1' }]);
   expect(termsState(ctx, 'termsNoticePending')).toEqual([{ value: '1' }]);
@@ -3494,5 +3504,286 @@ describe('NOVENA24 promotion', () => {
     expect(classify).not.toHaveBeenCalled();
     expect(answer).not.toHaveBeenCalled();
     expect(runModel).not.toHaveBeenCalled();
+  });
+});
+
+describe('the owner contact list', () => {
+  /** A registry stub that answers the one news-status read like the
+   *  Operator does: the stored status per phone, `none` after an erase
+   *  or for an unknown phone. Writes stay fire-and-forget. */
+  function contactEnv(initial: Record<string, string> = {}) {
+    const bodies: Array<Record<string, unknown>> = [];
+    const statuses = new Map<string, string>(Object.entries(initial));
+    const fetchMock = jest.fn(async (req: Request) => {
+      const body = (await req.json()) as Record<string, unknown>;
+      bodies.push(body);
+      const phone = String(body.phone ?? '');
+      if (body.action === 'contactNewsStatus') {
+        return Response.json({ ok: true, newsStatus: statuses.get(phone) ?? 'none' });
+      }
+      if (body.action === 'contactSetNews') {
+        const next = String(body.status ?? '');
+        const cur = statuses.get(phone) ?? 'none';
+        if (!(next === 'asked' && cur !== 'none')) statuses.set(phone, next);
+        return Response.json({ ok: true });
+      }
+      if (body.action === 'contactErase') {
+        statuses.delete(phone);
+        return Response.json({ ok: true });
+      }
+      return Response.json({ ok: true });
+    });
+    return { env: REGISTRY_ENV(fetchMock), bodies, statuses };
+  }
+
+  async function flush(): Promise<void> {
+    // Contact writes float behind waitUntil so the reply never waits for
+    // them; drain the microtasks before asserting what the registry saw.
+    await new Promise((r) => setImmediate(r));
+    await new Promise((r) => setImmediate(r));
+  }
+
+  test('every message upserts the contact, backfilling people who wrote before', async () => {
+    const { ctx } = makeCtx();
+    const { env: cenv, bodies } = contactEnv();
+    const c = new Conversation(ctx as never, cenv as never);
+    (answer as jest.Mock).mockResolvedValue({ reply: 'respuesta', booking: false, handoff: false });
+
+    await say(c, inbound({ id: 'wamid.c1', text: 'hola, ¿cuánto cuesta?', name: 'Ada' }));
+    await flush();
+    const upserts = bodies.filter((b) => b.action === 'contactUpsert');
+    expect(upserts).toHaveLength(2);
+    expect(upserts[0]).toMatchObject({ phone: CLIENT, name: 'Ada', stage: 'first_contact' });
+    expect(upserts[1]).toMatchObject({ phone: CLIENT, stage: 'question' });
+    expect(bodies.filter((b) => b.action === 'contactEvent' && b.eventAction === 'first_contact')).toHaveLength(1);
+
+    await say(c, inbound({ id: 'wamid.c2', text: 'otra pregunta', timestamp: AT + 60 }));
+    await flush();
+    expect(bodies.filter((b) => b.action === 'contactUpsert')).toHaveLength(4);
+    expect(bodies.filter((b) => b.action === 'contactEvent' && b.eventAction === 'first_contact')).toHaveLength(1);
+  });
+
+  test('the agent asks once for news permission and records a yes with wording and date', async () => {
+    const { ctx } = makeCtx();
+    const { env: cenv, bodies } = contactEnv();
+    const c = new Conversation(ctx as never, cenv as never);
+    (answer as jest.Mock).mockResolvedValue({ reply: 'respuesta', booking: false, handoff: false });
+
+    await say(c, inbound({ id: 'wamid.n1', text: 'cuánto cuesta la consulta' }));
+    await flush();
+    expect(clientTexts()).toContain(NEWS_ASK.es);
+    expect(bodies.filter((b) => b.action === 'contactSetNews')).toEqual([
+      expect.objectContaining({ phone: CLIENT, status: 'asked', lang: 'es' }),
+    ]);
+
+    await say(c, inbound({ id: 'wamid.n2', text: 'SÍ', timestamp: AT + 60 }));
+    await flush();
+    expect(clientTexts()).toContain(NEWS_GRANTED.es);
+    const granted = bodies.filter((b) => b.action === 'contactSetNews' && b.status === 'granted');
+    expect(granted).toHaveLength(1);
+    expect(granted[0]).toMatchObject({ phone: CLIENT, wording: NEWS_ASK.es, lang: 'es' });
+    expect(typeof granted[0].decidedAt).toBe('number');
+
+    await say(c, inbound({ id: 'wamid.n3', text: 'otra cosa', timestamp: AT + 120 }));
+    await flush();
+    expect(clientTexts().filter((t) => t === NEWS_ASK.es)).toHaveLength(1);
+  });
+
+  test('a no declines without granting permission', async () => {
+    const { ctx } = makeCtx();
+    const { env: cenv, bodies } = contactEnv();
+    const c = new Conversation(ctx as never, cenv as never);
+    (answer as jest.Mock).mockResolvedValue({ reply: 'respuesta', booking: false, handoff: false });
+
+    await say(c, inbound({ id: 'wamid.d1', text: 'hello, prices please' }));
+    await flush();
+    expect(clientTexts()).toContain(NEWS_ASK.en);
+    await say(c, inbound({ id: 'wamid.d2', text: 'no', timestamp: AT + 60 }));
+    await flush();
+    expect(clientTexts()).toContain(NEWS_DECLINED.en);
+    expect(bodies.filter((b) => b.action === 'contactSetNews' && b.status === 'granted')).toHaveLength(0);
+  });
+
+  test('a reply that asks a question defers the ask, and a bare sí for it grants nothing', async () => {
+    const { ctx } = makeCtx();
+    const { env: cenv, bodies } = contactEnv();
+    const c = new Conversation(ctx as never, cenv as never);
+    (answer as jest.Mock)
+      .mockResolvedValueOnce({ reply: '¿Quieres agendar una llamada?', booking: false, handoff: false })
+      .mockResolvedValue({ reply: 'Listo, te aviso por aquí', booking: false, handoff: false });
+
+    await say(c, inbound({ id: 'wamid.q1', text: 'cuánto cuesta la consulta' }));
+    await flush();
+    // The reply asks something, so the news question waits: no ask, no writes.
+    expect(clientTexts()).toContain('¿Quieres agendar una llamada?');
+    expect(clientTexts()).not.toContain(NEWS_ASK.es);
+    expect(bodies.filter((b) => b.action === 'contactSetNews')).toHaveLength(0);
+
+    // A bare "sí" meant for that reply resolves no pending ask and grants nothing.
+    await say(c, inbound({ id: 'wamid.q2', text: 'sí', timestamp: AT + 60 }));
+    await flush();
+    expect(clientTexts()).not.toContain(NEWS_GRANTED.es);
+    expect(bodies.filter((b) => b.action === 'contactSetNews' && b.status === 'granted')).toHaveLength(0);
+    // The second reply asks nothing, so the news question finally goes out.
+    expect(clientTexts()).toContain(NEWS_ASK.es);
+    expect(bodies.filter((b) => b.action === 'contactSetNews' && b.status === 'asked')).toHaveLength(1);
+  });
+
+  test.each(['asked', 'granted', 'declined', 'withdrawn'] as const)(
+    'a wiped conversation with a stored %s decision is never asked again',
+    async (status) => {
+      const { ctx } = makeCtx();
+      const { env: cenv, bodies } = contactEnv({ [CLIENT]: status });
+      const c = new Conversation(ctx as never, cenv as never);
+      (answer as jest.Mock).mockResolvedValue({ reply: 'respuesta', booking: false, handoff: false });
+
+      await say(c, inbound({ id: 'wamid.r-' + status, text: 'cuánto cuesta' }));
+      await flush();
+      expect(clientTexts()).toContain('respuesta');
+      expect(clientTexts()).not.toContain(NEWS_ASK.es);
+      // The stored decision stands: the ask writes nothing, not even a re-ask.
+      expect(bodies.filter((b) => b.action === 'contactSetNews')).toHaveLength(0);
+      expect(bodies.filter((b) => b.action === 'contactNewsStatus')).toHaveLength(1);
+
+      // The local mark stops the next message from reading again, too.
+      await say(c, inbound({ id: 'wamid.r2-' + status, text: 'otra cosa', timestamp: AT + 60 }));
+      await flush();
+      expect(clientTexts()).not.toContain(NEWS_ASK.es);
+      expect(bodies.filter((b) => b.action === 'contactNewsStatus')).toHaveLength(1);
+      expect(bodies.filter((b) => b.action === 'contactSetNews')).toHaveLength(0);
+    }
+  );
+
+  test('an unreadable contact record skips the ask without marking anything', async () => {
+    const { ctx } = makeCtx();
+    const bodies: Array<Record<string, unknown>> = [];
+    const fetchMock = jest.fn(async (req: Request) => {
+      const body = (await req.json()) as Record<string, unknown>;
+      bodies.push(body);
+      if (body.action === 'contactNewsStatus') return new Response('boom', { status: 500 });
+      return Response.json({ ok: true });
+    });
+    const c = new Conversation(ctx as never, REGISTRY_ENV(fetchMock) as never);
+    (answer as jest.Mock).mockResolvedValue({ reply: 'respuesta', booking: false, handoff: false });
+
+    await say(c, inbound({ id: 'wamid.u1', text: 'cuánto cuesta' }));
+    await flush();
+    expect(clientTexts()).toContain('respuesta');
+    expect(clientTexts()).not.toContain(NEWS_ASK.es);
+    expect(bodies.filter((b) => b.action === 'contactSetNews')).toHaveLength(0);
+
+    // Nothing was marked, so a later turn with a readable record asks.
+    fetchMock.mockImplementation(async (req: Request) => {
+      const body = (await req.json()) as Record<string, unknown>;
+      bodies.push(body);
+      if (body.action === 'contactNewsStatus') return Response.json({ ok: true, newsStatus: 'none' });
+      return Response.json({ ok: true });
+    });
+    await say(c, inbound({ id: 'wamid.u2', text: 'otra cosa', timestamp: AT + 60 }));
+    await flush();
+    expect(clientTexts()).toContain(NEWS_ASK.es);
+  });
+
+  test('exact deletion erases the contact, so the next answer asks again', async () => {
+    const { ctx } = makeCtx();
+    const { env: cenv, bodies } = contactEnv();
+    const c = new Conversation(ctx as never, cenv as never);
+    (answer as jest.Mock).mockResolvedValue({ reply: 'respuesta', booking: false, handoff: false });
+
+    await say(c, inbound({ id: 'wamid.x1', text: 'cuánto cuesta' }));
+    await flush();
+    expect(clientTexts()).toContain(NEWS_ASK.es);
+    const upsertsBefore = bodies.filter((b) => b.action === 'contactUpsert').length;
+
+    // The exact phrase deletes the contact record before any touch-up.
+    await c.receive(inbound({ id: 'wamid.x2', text: 'BORRAR MIS DATOS', timestamp: AT + 60 }));
+    await flush();
+    expect(bodies.some((b) => b.action === 'contactErase' && b.phone === CLIENT)).toBe(true);
+    expect(bodies.filter((b) => b.action === 'contactUpsert')).toHaveLength(upsertsBefore);
+
+    // The person counts as new: the next answer asks once more.
+    await say(c, inbound({ id: 'wamid.x3', text: 'hola de nuevo', timestamp: AT + 120 }));
+    await flush();
+    expect(clientTexts().filter((t) => t === NEWS_ASK.es)).toHaveLength(2);
+  });
+
+  test('the agent never asks during a handoff', async () => {
+    const { ctx } = makeCtx(true);
+    const { env: cenv } = contactEnv();
+    const c = new Conversation(ctx as never, cenv as never);
+    (answer as jest.Mock).mockResolvedValue({ reply: 'respuesta', booking: false, handoff: false });
+
+    await say(c, inbound({ id: 'wamid.h1', text: 'cuánto cuesta' }));
+    await flush();
+    expect(clientTexts()).toContain('respuesta');
+    expect(clientTexts()).not.toContain(NEWS_ASK.es);
+  });
+
+  test('SIN NOTICIAS withdraws permission without asking again', async () => {
+    const { ctx } = makeCtx();
+    const { env: cenv, bodies } = contactEnv();
+    const c = new Conversation(ctx as never, cenv as never);
+    (answer as jest.Mock).mockResolvedValue({ reply: 'respuesta', booking: false, handoff: false });
+
+    await say(c, inbound({ id: 'wamid.w1', text: 'cuánto cuesta' }));
+    await flush();
+    await say(c, inbound({ id: 'wamid.w2', text: 'SIN NOTICIAS', timestamp: AT + 60 }));
+    await flush();
+    expect(clientTexts()).toContain(NEWS_WITHDRAWN.es);
+    expect(clientTexts().filter((t) => t === NEWS_ASK.es)).toHaveLength(1);
+    const withdrawn = bodies.filter((b) => b.action === 'contactSetNews' && b.status === 'withdrawn');
+    expect(withdrawn).toHaveLength(1);
+    expect(withdrawn[0]).toMatchObject({ phone: CLIENT, lang: 'es' });
+  });
+
+  test("the operator's own number is never a contact", async () => {
+    const { ctx } = makeCtx();
+    const { env: cenv, bodies } = contactEnv();
+    const c = new Conversation(ctx as never, cenv as never);
+
+    await c.receive(inbound({ id: 'wamid.op1', from: OPERATOR, text: 'hola', timestamp: AT }));
+    await c.receive(inbound({ id: 'wamid.op2', from: OPERATOR, text: 'SIN NOTICIAS', timestamp: AT + 10 }));
+    await c.receive(inbound({ id: 'wamid.op3', from: OPERATOR, text: 'STOP NEWS', timestamp: AT + 20 }));
+    await flush();
+    expect(bodies).toHaveLength(0);
+    expect(clientTexts()).toHaveLength(0);
+  });
+
+  test('duplicate withdrawal message is ignored after the first one', async () => {
+    const { ctx } = makeCtx();
+    const { env: cenv, bodies } = contactEnv();
+    const c = new Conversation(ctx as never, cenv as never);
+
+    await c.receive(inbound({ id: 'wamid.dup1', text: 'SIN NOTICIAS', timestamp: AT }));
+    await c.receive(inbound({ id: 'wamid.dup1', text: 'SIN NOTICIAS', timestamp: AT }));
+    await flush();
+    expect(clientTexts().filter((t) => t === NEWS_WITHDRAWN.es)).toHaveLength(1);
+    expect(bodies.filter((b) => b.action === 'contactSetNews' && b.status === 'withdrawn')).toHaveLength(1);
+  });
+
+  test('"borrar mis datos" deletes the contact record and its trail', async () => {
+    const { ctx } = makeCtx();
+    const { env: cenv, bodies } = contactEnv();
+    const c = new Conversation(ctx as never, cenv as never);
+    (answer as jest.Mock).mockResolvedValue({ reply: 'respuesta', booking: false, handoff: false });
+
+    await say(c, inbound({ id: 'wamid.e1', text: 'hola, una pregunta' }));
+    await flush();
+    await c.receive(inbound({ id: 'wamid.e2', text: 'BORRAR MIS DATOS', timestamp: AT + 60 }));
+    await flush();
+    expect(bodies.some((b) => b.action === 'contactErase' && b.phone === CLIENT)).toBe(true);
+  });
+
+  test('contact writes carry codes, never message text', async () => {
+    const { ctx } = makeCtx();
+    const { env: cenv, bodies } = contactEnv();
+    const c = new Conversation(ctx as never, cenv as never);
+    (answer as jest.Mock).mockResolvedValue({ reply: 'respuesta', booking: false, handoff: false });
+
+    await say(c, inbound({ id: 'wamid.s1', text: 'mi secreto es el eclipse total' }));
+    await flush();
+    expect(bodies.length).toBeGreaterThan(0);
+    expect(JSON.stringify(bodies)).not.toContain('secreto');
+    expect(JSON.stringify(bodies)).not.toContain('eclipse');
   });
 });

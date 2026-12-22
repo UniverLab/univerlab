@@ -28,9 +28,21 @@ runs:
     # refuses to date a shallow repo — which is the correct fallback, but it
     # would silently cost every page its freshness signal. Full history is
     # what makes the dates real.
+    # Canopy's docs come from its latest published release, never from main:
+    # main documents features before the release that ships them.
+    - name: Read Canopy's latest release
+      id: canopy-release
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+      run: |
+        tag=$(gh release view --repo UniverLab/harness-canopy --json tagName --jq .tagName)
+        [ -n "$tag" ] || { echo "::error::Canopy has no published release to read docs from"; exit 1; }
+        echo "tag=$tag" >> "$GITHUB_OUTPUT"
     - uses: actions/checkout@v4
       with:
         repository: UniverLab/harness-canopy
+        ref: ${{ steps.canopy-release.outputs.tag }}
         path: harness-canopy
         sparse-checkout: docs
         fetch-depth: 0

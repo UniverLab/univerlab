@@ -232,3 +232,60 @@ test('forwardUnread drops the receipt file past the hourly operator cap but keep
   expect(res!.operatorText).not.toContain('UniverLab [');
   expect((fetchFn as jest.Mock).mock.calls).toHaveLength(1);
 });
+
+test('readProof reports the receipt forward through onSend', async () => {
+  const aiRun = jest.fn(async () => ({
+    response: JSON.stringify({ amount: EXPECTED_COP, currency: 'COP' }),
+  }));
+  const fetchFn = stubFetch([downloadOk(), jsonOf({ id: 'mid-1' }), jsonOf({})]);
+  const sends: boolean[] = [];
+  const res = await readProof(
+    envOf(aiRun),
+    held(),
+    MEDIA,
+    CFG,
+    '',
+    'ab12',
+    fetchFn as never,
+    undefined,
+    (ok) => {
+      sends.push(ok);
+    }
+  );
+  expect(res).not.toBeNull();
+  expect(sends).toEqual([true]);
+});
+
+test('readProof reports a failed receipt forward through onSend', async () => {
+  const aiRun = jest.fn(async () => ({
+    response: JSON.stringify({ amount: EXPECTED_COP, currency: 'COP' }),
+  }));
+  const fetchFn = stubFetch([downloadOk(), { ok: false } as Response]);
+  const sends: boolean[] = [];
+  const res = await readProof(
+    envOf(aiRun),
+    held(),
+    MEDIA,
+    CFG,
+    '',
+    'ab12',
+    fetchFn as never,
+    undefined,
+    (ok) => {
+      sends.push(ok);
+    }
+  );
+  // The summary still goes out even when the forward fails.
+  expect(res).not.toBeNull();
+  expect(sends).toEqual([false]);
+});
+
+test('forwardUnread reports the receipt forward through onSend', async () => {
+  const fetchFn = stubFetch([downloadOk(), jsonOf({ id: 'mid-9' }), jsonOf({})]);
+  const sends: boolean[] = [];
+  const res = await forwardUnread(envOf(jest.fn()) as never, held(), MEDIA, 'ab12', fetchFn as never, (ok) => {
+    sends.push(ok);
+  });
+  expect(res).not.toBeNull();
+  expect(sends).toEqual([true]);
+});

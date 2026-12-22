@@ -1,4 +1,16 @@
 import type { Env } from './env';
+import type { ModelCall } from './usage';
+
+/** Where one text-model call reports its use: provider, model, outcome
+ *  and the raw provider response for token extraction when there is one.
+ *  Recording is the caller's job (never awaited before the answer); the
+ *  chain only reports. */
+export type UsageReport = (call: ModelCall) => void;
+
+/** The provider label for the primary Workers AI call. */
+export const WORKERS_AI_PROVIDER = 'workers-ai';
+/** The provider label for the Meta API fallback call. */
+export const META_PROVIDER = 'meta';
 
 /** Fallback Meta model when META_MODEL is unset. */
 export const DEFAULT_META_MODEL = 'muse-spark-1.3-contributor';
@@ -90,22 +102,47 @@ export async function metaRun(
     MODEL_TIMEOUT_MS?: string;
   },
   input: ChatInput,
-  fetchFn: FetchFn = fetch
+  fetchFn: FetchFn = fetch,
+  onUsage?: UsageReport
 ): Promise<string> {
   const cfg = metaConfig(env);
+  const report = (ok: boolean, raw?: unknown): void => {
+    try {
+      onUsage?.({ provider: META_PROVIDER, model: cfg.model, ok, ...(raw === undefined ? {} : { raw }) });
+    } catch {
+      /* usage reporting never breaks the call */
+    }
+  };
   const key = env.META_API_KEY;
-  if (!key) throw new Error('meta-missing-key');
+  if (!key) {
+    report(false);
+    throw new Error('meta-missing-key');
+  }
   const ms = modelTimeoutMs(env);
   const signal = typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal ? AbortSignal.timeout(ms) : undefined;
-  const res = await fetchFn(cfg.baseUrl, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key },
-    body: JSON.stringify(metaBody(cfg, input)),
-    ...(signal ? { signal } : {}),
-  });
-  if (!res.ok) throw new Error('meta-fallback-failed');
-  const text = completionText((await res.json()) as unknown);
-  if (!text) throw new Error('meta-empty-response');
+  let res: Response;
+  try {
+    res = await fetchFn(cfg.baseUrl, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key },
+      body: JSON.stringify(metaBody(cfg, input)),
+      ...(signal ? { signal } : {}),
+    });
+  } catch (e) {
+    report(false);
+    throw e;
+  }
+  if (!res.ok) {
+    report(false);
+    throw new Error('meta-fallback-failed');
+  }
+  const data = (await res.json()) as unknown;
+  const text = completionText(data);
+  if (!text) {
+    report(false, data);
+    throw new Error('meta-empty-response');
+  }
+  report(true, data);
   return text;
 }
 
@@ -136,20 +173,33 @@ export async function chainRun(
   model: string,
   input: ChatInput & Record<string, unknown>,
   onFallback?: () => void | Promise<unknown>,
-  fetchFn: FetchFn = fetch
+  fetchFn: FetchFn = fetch,
+  onUsage?: UsageReport
 ): Promise<string> {
+  const reportPrimary = (ok: boolean, raw?: unknown): void => {
+    try {
+      onUsage?.({ provider: WORKERS_AI_PROVIDER, model, ok, ...(raw === undefined ? {} : { raw }) });
+    } catch {
+      /* usage reporting never breaks the call */
+    }
+  };
   try {
     const raw = await withTimeout(primary.run(model, input), modelTimeoutMs(env));
     const text = completionText(raw);
-    if (text) return text;
+    if (text) {
+      reportPrimary(true, raw);
+      return text;
+    }
+    reportPrimary(false, raw);
   } catch (e) {
+    reportPrimary(false);
     if (!env.META_API_KEY) throw e;
     try { await onFallback?.(); } catch { /* count is best effort */ }
-    return metaRun(env, input, fetchFn);
+    return metaRun(env, input, fetchFn, onUsage);
   }
   if (!env.META_API_KEY) throw new Error('model-empty-response');
   try { await onFallback?.(); } catch { /* count is best effort */ }
-  return metaRun(env, input, fetchFn);
+  return metaRun(env, input, fetchFn, onUsage);
 }
 
 /**
@@ -159,12 +209,13 @@ export async function chainRun(
 export function chainRunner(
   env: Env,
   onFallback?: () => void | Promise<unknown>,
-  fetchFn: FetchFn = fetch
+  fetchFn: FetchFn = fetch,
+  onUsage?: UsageReport
 ): { run(model: string, input: unknown): Promise<unknown> } {
   return {
     run: async (model: string, input: unknown): Promise<unknown> => {
       const primary = env.AI.run.bind(env.AI) as (model: string, input: unknown) => Promise<unknown>;
-      const text = await chainRun(env, { run: primary }, model, (input ?? {}) as ChatInput & Record<string, unknown>, onFallback, fetchFn);
+      const text = await chainRun(env, { run: primary }, model, (input ?? {}) as ChatInput & Record<string, unknown>, onFallback, fetchFn, onUsage);
       return { choices: [{ message: { content: text } }] };
     },
   };

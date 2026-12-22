@@ -322,3 +322,59 @@ test('the notify door refuses forged shapes and needs its registry', async () =>
   const missing = await notify({ type: 'note', name: 'ana', text: 'x' }, {});
   expect(missing.status).toBe(400);
 });
+
+test('GET /internal/contacts answers 401 without the contacts secret', async () => {
+  const reg = registryNs(() => ({ ok: true }));
+  const env = { WA_CONTACTS_SECRET: 's3cret', REGISTRY: reg.ns };
+  const missing = await worker.fetch(new Request('https://agent/internal/contacts'), env as never, CTX);
+  expect(missing.status).toBe(401);
+  const wrong = await worker.fetch(
+    new Request('https://agent/internal/contacts', { headers: { Authorization: 'Bearer wrong' } }),
+    env as never,
+    CTX
+  );
+  expect(wrong.status).toBe(401);
+  expect(reg.seen).toHaveLength(0);
+});
+
+test('GET /internal/contacts forwards filters to the operator registry', async () => {
+  const reg = registryNs(() => ({ ok: true, contacts: [], nextCursor: null }));
+  const env = { WA_CONTACTS_SECRET: 's3cret', REGISTRY: reg.ns };
+  const res = await worker.fetch(
+    new Request('https://agent/internal/contacts?permission=granted&stage=handoff&limit=10', {
+      headers: { Authorization: 'Bearer s3cret' },
+    }),
+    env as never,
+    CTX
+  );
+  expect(res.status).toBe(200);
+  expect(reg.seen).toEqual([{ action: 'contactsList', permission: 'granted', stage: 'handoff', limit: '10' }]);
+  expect(await res.json()).toEqual({ ok: true, contacts: [], nextCursor: null });
+});
+
+test('POST /internal/contacts/trail carries the phone in the body, never the URL', async () => {
+  const reg = registryNs(() => ({ ok: true, contact: {}, events: [] }));
+  const env = { WA_CONTACTS_SECRET: 's3cret', REGISTRY: reg.ns };
+  const auth = { Authorization: 'Bearer s3cret', 'Content-Type': 'application/json' };
+  const res = await worker.fetch(
+    new Request('https://agent/internal/contacts/trail', {
+      method: 'POST',
+      headers: auth,
+      body: JSON.stringify({ phone: '573001112222' }),
+    }),
+    env as never,
+    CTX
+  );
+  expect(res.status).toBe(200);
+  expect(reg.seen).toEqual([{ action: 'contactTrail', phone: '573001112222' }]);
+  const bad = await worker.fetch(
+    new Request('https://agent/internal/contacts/trail', {
+      method: 'POST',
+      headers: auth,
+      body: JSON.stringify({ phone: '' }),
+    }),
+    env as never,
+    CTX
+  );
+  expect(bad.status).toBe(400);
+});

@@ -5,40 +5,90 @@
  *   GET /api/status  → JSON snapshot (`Cache-Control: public, max-age=60`)
  *   GET / and /en    → UniverLab retro HTML (`Cache-Control: public, max-age=30`)
  *
- * The Cron handler (`scheduled`) runs the probes and persists exactly 2 KV
- * keys per run (`latest` + `history`), safely inside Workers Free limits.
+ * The Cron handler (`scheduled`) runs the probes and persists exactly 1 KV
+ * key per run (`state` holding both the newest run and the 24h history),
+ * safely inside Workers Free limits. The pre-update `latest` + `history`
+ * keys stay readable for one migration run and are never written again.
  */
 
-import { HISTORY_LIMIT, pushHistory, runProbes, toSnapshot, uptimePct } from './probes';
-import type { HistoryEntry, ProbeEnv, StatusSnapshot } from './probes';
+import { pushHistory, runProbes, toSnapshot, uptimePct } from './probes';
+import type { HistoryEntry, ProbeEnv, StatusSnapshot, StatusState } from './probes';
 import { PLATE_SWAP_SCRIPT_CSP_HASH, THEME_SCRIPT_CSP_HASH, renderStatusPage } from './render';
 
 export interface Env extends ProbeEnv {
   STATUS_KV: KVNamespace;
 }
 
+const STATE_KEY = 'state';
 const LATEST_KEY = 'latest';
 const HISTORY_KEY = 'history';
 
-async function readHistory(env: Env): Promise<HistoryEntry[]> {
-  try {
-    const raw = await env.STATUS_KV.get(HISTORY_KEY);
-    if (!raw) return [];
-    const parsed: unknown = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as HistoryEntry[]) : [];
-  } catch {
-    return [];
-  }
+function isSnapshotLike(value: unknown): value is StatusSnapshot {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-async function readLatest(env: Env): Promise<StatusSnapshot | null> {
+function parseState(raw: string): StatusState | undefined {
+  let parsed: unknown;
   try {
-    const raw = await env.STATUS_KV.get(LATEST_KEY);
-    if (!raw) return null;
-    return JSON.parse(raw) as StatusSnapshot;
+    parsed = JSON.parse(raw);
+  } catch {
+    return undefined;
+  }
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return undefined;
+  const { latest, history } = parsed as { latest: unknown; history: unknown };
+  if (!Array.isArray(history)) return undefined;
+  if (latest !== null && !isSnapshotLike(latest)) return undefined;
+  return { latest, history: history as HistoryEntry[] };
+}
+
+/** One-shot read of the pre-update `latest` + `history` keys. Read-only. */
+async function readLegacyState(env: Env): Promise<StatusState | null> {
+  let latestRaw: string | null;
+  let historyRaw: string | null;
+  try {
+    [latestRaw, historyRaw] = await Promise.all([
+      env.STATUS_KV.get(LATEST_KEY),
+      env.STATUS_KV.get(HISTORY_KEY),
+    ]);
   } catch {
     return null;
   }
+  let latest: StatusSnapshot | null = null;
+  try {
+    if (latestRaw) {
+      const parsed: unknown = JSON.parse(latestRaw);
+      latest = isSnapshotLike(parsed) ? parsed : null;
+    }
+  } catch {
+    latest = null;
+  }
+  let history: HistoryEntry[] = [];
+  try {
+    if (historyRaw) {
+      const parsed: unknown = JSON.parse(historyRaw);
+      history = Array.isArray(parsed) ? (parsed as HistoryEntry[]) : [];
+    }
+  } catch {
+    history = [];
+  }
+  return { latest, history };
+}
+
+/**
+ * Steady state costs 1 KV read (`state`). The legacy keys are only read
+ * when `state` is absent (the first run after the update); a present but
+ * corrupt `state` self-heals to empty instead of resurrecting stale keys.
+ * `null` means the read itself failed and the caller must not write.
+ */
+async function readState(env: Env): Promise<StatusState | null> {
+  let raw: string | null;
+  try {
+    raw = await env.STATUS_KV.get(STATE_KEY);
+  } catch {
+    return null;
+  }
+  if (raw === null) return readLegacyState(env);
+  return parseState(raw) ?? { latest: null, history: [] };
 }
 
 const HTML_HEADERS = {
@@ -65,8 +115,9 @@ export default {
     }
 
     if (req.method === 'GET' && url.pathname === '/api/status') {
-      const latest = await readLatest(env);
-      const history = await readHistory(env);
+      const state = await readState(env);
+      const latest = state?.latest ?? null;
+      const history = state?.history ?? [];
       if (!latest) {
         return Response.json(
           { overall: 'degraded', updated_at: null, services: [], history_24h: { uptime_pct: 100, samples: 0 } },
@@ -79,8 +130,9 @@ export default {
 
     if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/en')) {
       const lang = url.pathname === '/en' ? 'en' : 'es';
-      const latest = await readLatest(env);
-      const history = await readHistory(env);
+      const state = await readState(env);
+      const latest = state?.latest ?? null;
+      const history = state?.history ?? [];
       const html = renderStatusPage(
         {
           overall: latest?.overall ?? 'degraded',
@@ -101,12 +153,30 @@ export default {
     try {
       const now = new Date(event.scheduledTime).toISOString();
       const { results, overall } = await runProbes(env, fetch, now);
-      const prev = await readHistory(env);
+      const state = await readState(env);
+      // A failed read must not clobber the stored history with a fresh write.
+      if (!state) return;
+      let prev = state.history;
+      if (
+        prev.length === 0 &&
+        state.latest &&
+        typeof state.latest.updated_at === 'string' &&
+        state.latest.updated_at.length > 0 &&
+        Array.isArray(state.latest.services) &&
+        state.latest.services.length > 0
+      ) {
+        prev = [
+          {
+            checked_at: state.latest.updated_at,
+            overall: state.latest.overall,
+            services: state.latest.services,
+          },
+        ];
+      }
       const entry: HistoryEntry = { checked_at: now, overall, services: results };
       const history = pushHistory(prev, entry);
       const snapshot = toSnapshot(overall, now, results, history);
-      await env.STATUS_KV.put(LATEST_KEY, JSON.stringify(snapshot));
-      await env.STATUS_KV.put(HISTORY_KEY, JSON.stringify(history.slice(-HISTORY_LIMIT)));
+      await env.STATUS_KV.put(STATE_KEY, JSON.stringify({ latest: snapshot, history }));
     } catch {
       // The Cron run must never throw: one bad write degrades this tick,
       // it never fails the schedule.

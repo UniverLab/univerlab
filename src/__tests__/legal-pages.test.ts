@@ -333,6 +333,32 @@ describe('one date constant, shared section ids, bounded metadata', () => {
     expect(new Set(ids(termsEn)).size).toBe(ids(termsEn).length);
   });
 
+  it('both privacy pages describe the contact record, the news permission and the withdrawal', () => {
+    const textOf = (doc: LegalDoc, id: string): string => {
+      const section = doc.sections.find((s) => s.id === id);
+      expect(section).toBeDefined();
+      return [...(section!.paras ?? []), ...(section!.items ?? [])].join('\n');
+    };
+    const enCollect = textOf(privacyEn, 'what-we-collect');
+    expect(enCollect).toContain('contact record');
+    expect(enCollect).toContain('without the text of your messages');
+    expect(enCollect).toContain('STOP NEWS');
+    expect(enCollect).toContain('DELETE MY DATA');
+    const esCollect = textOf(privacyEs, 'what-we-collect');
+    expect(esCollect).toContain('ficha de contacto');
+    expect(esCollect).toContain('sin el texto de tus mensajes');
+    expect(esCollect).toContain('SIN NOTICIAS');
+    expect(esCollect).toContain('BORRAR MIS DATOS');
+    const enRetention = textOf(privacyEn, 'retention');
+    expect(enRetention).toContain('without news permission');
+    expect(enRetention).toContain('6 months');
+    const esRetention = textOf(privacyEs, 'retention');
+    expect(esRetention).toContain('sin permiso de noticias');
+    expect(esRetention).toContain('6 meses');
+    expect(textOf(privacyEn, 'data-deletion')).toContain('contact record with its trail');
+    expect(textOf(privacyEs, 'data-deletion')).toContain('ficha de contacto con su registro');
+  });
+
   it('titles are 30–90 chars and descriptions 120–160, all distinct', () => {
     const docs = [privacyEn, termsEn, privacyEs, termsEs];
     const titles = docs.map((d) => d.title);

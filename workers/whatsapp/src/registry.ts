@@ -101,10 +101,16 @@ export async function postNote(env: Env, input: NoteInput): Promise<void> {
     const ns = env.REGISTRY;
     if (!ns) {
       // No registry binds (tests, a degraded deploy): deliver straight to
-      // the operator in the same shape instead of dropping the note.
+      // the operator in the same shape instead of dropping the note. There
+      // is no Operator store to record to here; in a healthy deploy notes
+      // route through the Operator, which counts them.
       const operator = (env.OPERATOR_PHONE ?? '').replace(/\D/g, '');
       if (!operator) return;
-      await sendText(env, operator, formatNote(input.name, input.text, input.tag, input.priority));
+      try {
+        await sendText(env, operator, formatNote(input.name, input.text, input.tag, input.priority));
+      } catch {
+        /* the note is best effort */
+      }
       return;
     }
     const stub = ns.get(ns.idFromName('operator'));

@@ -74,12 +74,18 @@ export interface UnreadForward {
   clientText: string;
 }
 
+/** Where one receipt forward reports its send: true when the messaging
+ *  API accepted the media, false when it failed or was never attempted.
+ *  The API never reports tokens, so the caller records unknown tokens. */
+export type ProofSendReport = (ok: boolean) => void;
+
 export async function forwardUnread(
   env: ProofEnv,
   st: BookingState,
   media: ProofMedia,
   name: string,
-  fetchFn: typeof fetch = fetch
+  fetchFn: typeof fetch = fetch,
+  onSend?: ProofSendReport
 ): Promise<UnreadForward | null> {
   try {
     const bytes = await downloadProof(env, media.id, fetchFn);
@@ -96,7 +102,7 @@ export async function forwardUnread(
     }
     if (mediaAllowed) {
       try {
-        await sendMedia(
+        const sent = await sendMedia(
           env,
           operator,
           kind,
@@ -105,7 +111,17 @@ export async function forwardUnread(
           kind === 'image' ? 'comprobante.jpg' : 'comprobante.pdf',
           fetchFn
         );
+        try {
+          onSend?.(sent);
+        } catch {
+          /* usage reporting never breaks the forward */
+        }
       } catch {
+        try {
+          onSend?.(false);
+        } catch {
+          /* usage reporting never breaks the forward */
+        }
         /* the summary still goes out even when the forward fails */
       }
     }
@@ -274,6 +290,11 @@ function operatorText(
   ).slice(0, 900);
 }
 
+/** Where one receipt reading reports its use: the vision model and
+ *  whether the call ran. The vision answer carries no token report, so
+ *  the caller always records it as unknown tokens. */
+export type ProofReport = (info: { model: string; ok: boolean }) => void;
+
 /** Read a held booking's receipt with the vision model and forward the file
  *  to the operator next to the extraction summary. The proof image is not
  *  stored after it is forwarded; the extraction returns with the result so
@@ -286,16 +307,29 @@ export async function readProof(
   cfg: ProofConfig,
   payee: string,
   name: string,
-  fetchFn: typeof fetch = fetch
+  fetchFn: typeof fetch = fetch,
+  onUsage?: ProofReport,
+  onSend?: ProofSendReport
 ): Promise<{ operatorText: string; clientText: string; proof: PaymentProof } | null> {
+  const report = (ok: boolean): void => {
+    try {
+      onUsage?.({ model: cfg.model, ok });
+    } catch {
+      /* usage reporting never breaks the reading */
+    }
+  };
   try {
     const bytes = await downloadProof(env, media.id, fetchFn);
-    if (bytes === null) return null;
+    if (bytes === null) {
+      report(false);
+      return null;
+    }
     const res = await env.AI.run(cfg.model, {
       ...cfg.options,
       image: [...bytes],
       prompt: PROMPT,
     });
+    report(true);
     const proof = parseProof(res, payee);
     const operator = env.OPERATOR_PHONE.replace(/\D/g, '');
     const kind = media.kind === 'image' ? 'image' : 'document';
@@ -309,7 +343,7 @@ export async function readProof(
     }
     if (mediaAllowed) {
       try {
-        await sendMedia(
+        const sent = await sendMedia(
           env,
           operator,
           kind,
@@ -318,12 +352,23 @@ export async function readProof(
           kind === 'image' ? 'comprobante.jpg' : 'comprobante.pdf',
           fetchFn
         );
+        try {
+          onSend?.(sent);
+        } catch {
+          /* usage reporting never breaks the reading */
+        }
       } catch {
+        try {
+          onSend?.(false);
+        } catch {
+          /* usage reporting never breaks the reading */
+        }
         /* the summary still goes out even when the forward fails */
       }
     }
     return { operatorText: operatorText(st.lang, name, st, proof), clientText: PROOF_RECEIVED[st.lang], proof };
   } catch {
+    report(false);
     return null;
   }
 }

@@ -133,9 +133,10 @@ describe('status worker', () => {
 
     // Seed a full 24h window so the page has 288 ticks per service.
     store.map.set(
-      'history',
-      JSON.stringify(
-        healthyHistory().map((entry) => ({
+      'state',
+      JSON.stringify({
+        latest: { overall: 'operational', updated_at: NOW, services: body.services },
+        history: healthyHistory().map((entry) => ({
           ...entry,
           services: body.services.map((s) => ({
             id: s.id,
@@ -145,12 +146,8 @@ describe('status worker', () => {
             latency_ms: 42,
             checked_at: NOW,
           })),
-        }))
-      )
-    );
-    store.map.set(
-      'latest',
-      JSON.stringify({ overall: 'operational', updated_at: NOW, services: body.services })
+        })),
+      })
     );
 
     for (const path of ['/', '/en']) {
@@ -180,14 +177,16 @@ describe('status worker', () => {
     const store = kvStore();
     const env = { ...fullEnv(), STATUS_KV: store.ns };
     await runScheduled(env, publicOk as unknown as typeof fetch);
-    const latest = JSON.parse(store.map.get('latest')!) as {
-      overall: string;
-      services: Array<{ id: string; group: string }>;
+    const state = JSON.parse(store.map.get('state')!) as {
+      latest: { overall: string; services: Array<{ id: string; group: string }> };
+      history: unknown[];
     };
+    const latest = state.latest;
     store.map.set(
-      'history',
-      JSON.stringify(
-        healthyHistory().map((entry) => ({
+      'state',
+      JSON.stringify({
+        latest,
+        history: healthyHistory().map((entry) => ({
           ...entry,
           services: latest.services.map((s) => ({
             id: s.id,
@@ -197,8 +196,8 @@ describe('status worker', () => {
             latency_ms: 42,
             checked_at: NOW,
           })),
-        }))
-      )
+        })),
+      })
     );
 
     const res = await worker.fetch(new Request('https://status.univerlab.org/'), env);
@@ -479,23 +478,25 @@ describe('status worker', () => {
       const store = kvStore();
       const withEnv = { ...env, STATUS_KV: store.ns };
       store.map.set(
-        'latest',
+        'state',
         JSON.stringify({
-          overall: c.overall,
-          updated_at: NOW,
-          services: [
-            {
-              id: 'site',
-              group: 'public',
-              ok: c.overall !== 'outage',
-              status_code: c.overall === 'outage' ? 500 : 200,
-              latency_ms: c.overall === 'degraded' ? 2500 : 42,
-              checked_at: NOW,
-            },
-          ],
+          latest: {
+            overall: c.overall,
+            updated_at: NOW,
+            services: [
+              {
+                id: 'site',
+                group: 'public',
+                ok: c.overall !== 'outage',
+                status_code: c.overall === 'outage' ? 500 : 200,
+                latency_ms: c.overall === 'degraded' ? 2500 : 42,
+                checked_at: NOW,
+              },
+            ],
+          },
+          history: [],
         })
       );
-      store.map.set('history', JSON.stringify([]));
       const html = await (
         await worker.fetch(new Request('https://status.univerlab.org/en'), withEnv)
       ).text();
@@ -527,12 +528,15 @@ describe('status worker', () => {
     const env = { ...fullEnv(), STATUS_KV: store.ns, BOOKING: slowBinding };
     await expect(runScheduled(env, publicOk as unknown as typeof fetch)).resolves.toBeUndefined();
 
-    const latest = JSON.parse(store.map.get('latest')!) as { overall: string };
-    expect(latest.overall).toBe('degraded');
-    const history = JSON.parse(store.map.get('history')!) as HistoryEntry[];
-    expect(history).toHaveLength(1);
-    // Exactly 2 KV writes per run.
-    expect(store.ns.put).toHaveBeenCalledTimes(2);
+    const state = JSON.parse(store.map.get('state')!) as {
+      latest: { overall: string };
+      history: HistoryEntry[];
+    };
+    expect(state.latest.overall).toBe('degraded');
+    expect(state.history).toHaveLength(1);
+    // Exactly 1 KV write per run.
+    expect(store.ns.put).toHaveBeenCalledTimes(1);
+    expect(store.ns.put).toHaveBeenCalledWith('state', expect.any(String));
   });
 
   it('site + remote down -> outage', async () => {
@@ -540,8 +544,8 @@ describe('status worker', () => {
     const store = kvStore();
     const env = { ...fullEnv(), STATUS_KV: store.ns };
     await runScheduled(env, down as unknown as typeof fetch);
-    const latest = JSON.parse(store.map.get('latest')!) as { overall: string };
-    expect(latest.overall).toBe('outage');
+    const state = JSON.parse(store.map.get('state')!) as { latest: { overall: string } };
+    expect(state.latest.overall).toBe('outage');
   });
 
   function siteEntry(ok: boolean): HistoryEntry['services'] {
@@ -577,8 +581,7 @@ describe('status worker', () => {
         },
       ],
     };
-    store.map.set('history', JSON.stringify(history));
-    store.map.set('latest', JSON.stringify(latest));
+    store.map.set('state', JSON.stringify({ latest, history }));
     const env = { ...fullEnv(), STATUS_KV: store.ns };
     return env;
   }
@@ -678,5 +681,163 @@ describe('status worker', () => {
     }
     expect(history).toHaveLength(HISTORY_LIMIT);
     expect(computeOverall([])).toBe('operational');
+  });
+
+  it('scheduled writes a single state key holding latest and history, never the old keys', async () => {
+    const store = kvStore();
+    const env = { ...fullEnv(), STATUS_KV: store.ns };
+    await runScheduled(env, publicOk as unknown as typeof fetch);
+
+    expect(store.ns.put).toHaveBeenCalledTimes(1);
+    const [key, value] = (store.ns.put as jest.Mock).mock.calls[0] as [string, string];
+    expect(key).toBe('state');
+    const state = JSON.parse(value) as { latest: { overall: string }; history: HistoryEntry[] };
+    expect(state.latest.overall).toBe('operational');
+    expect(state.history).toHaveLength(1);
+    // The pre-update keys are never written.
+    expect(store.map.has('latest')).toBe(false);
+    expect(store.map.has('history')).toBe(false);
+  });
+
+  it('steady state costs one KV read', async () => {
+    const store = kvStore({
+      state: JSON.stringify({
+        latest: { overall: 'operational', updated_at: NOW, services: [] },
+        history: [],
+      }),
+    });
+    const env = { ...fullEnv(), STATUS_KV: store.ns };
+    await runScheduled(env, publicOk as unknown as typeof fetch);
+
+    const gets = (store.ns.get as jest.Mock).mock.calls.map((c) => c[0] as string);
+    expect(gets).toEqual(['state']);
+    expect(store.ns.put).toHaveBeenCalledTimes(1);
+  });
+
+  it('first run after the update migrates the legacy keys and caps at 288', async () => {
+    const legacyHistory = healthyHistory(288);
+    const legacyLatest = {
+      overall: 'operational',
+      updated_at: NOW,
+      services: legacyHistory[0].services,
+    };
+    const store = kvStore({
+      latest: JSON.stringify(legacyLatest),
+      history: JSON.stringify(legacyHistory),
+    });
+    const env = { ...fullEnv(), STATUS_KV: store.ns };
+    await runScheduled(env, publicOk as unknown as typeof fetch);
+
+    // One write to `state`; the old keys are left untouched.
+    expect(store.ns.put).toHaveBeenCalledTimes(1);
+    const [key, value] = (store.ns.put as jest.Mock).mock.calls[0] as [string, string];
+    expect(key).toBe('state');
+    const state = JSON.parse(value) as { latest: { overall: string }; history: HistoryEntry[] };
+    expect(state.history).toHaveLength(288);
+    expect(state.latest.overall).toBe('operational');
+    // The 24h strip survives: all but the oldest legacy entry plus the new tick.
+    expect(state.history[state.history.length - 1].checked_at).toBe(NOW);
+
+    // The page and the API answer from the migrated state.
+    const api = await worker.fetch(new Request('https://status.univerlab.org/api/status'), env);
+    const body = (await api.json()) as { history_24h: { samples: number } };
+    expect(body.history_24h.samples).toBe(288);
+  });
+
+  it('pre-update fetch serves the legacy keys without a state key', async () => {
+    const seeded = healthyHistory(3);
+    const store = kvStore({
+      latest: JSON.stringify({ overall: 'operational', updated_at: NOW, services: seeded[0].services }),
+      history: JSON.stringify(seeded),
+    });
+    const env = { ...fullEnv(), STATUS_KV: store.ns };
+    const api = await worker.fetch(new Request('https://status.univerlab.org/api/status'), env);
+    expect(api.status).toBe(200);
+    const body = (await api.json()) as {
+      overall: string;
+      history_24h: { samples: number };
+    };
+    expect(body.overall).toBe('operational');
+    expect(body.history_24h.samples).toBe(3);
+    // One `state` probe (absent) followed by the parallel legacy read.
+    const gets = (store.ns.get as jest.Mock).mock.calls.map((c) => c[0] as string);
+    expect(gets).toEqual(['state', 'latest', 'history']);
+  });
+
+  it('empty legacy history with a valid latest seeds one entry from latest', async () => {
+    const services = healthyHistory(1)[0].services;
+    const store = kvStore({
+      latest: JSON.stringify({ overall: 'degraded', updated_at: '2026-05-31T11:55:00.000Z', services }),
+      history: JSON.stringify([]),
+    });
+    const env = { ...fullEnv(), STATUS_KV: store.ns };
+    await runScheduled(env, publicOk as unknown as typeof fetch);
+
+    const state = JSON.parse(store.map.get('state')!) as { history: HistoryEntry[] };
+    // One seeded entry from the legacy latest plus the new tick.
+    expect(state.history).toHaveLength(2);
+    expect(state.history[0].checked_at).toBe('2026-05-31T11:55:00.000Z');
+    expect(state.history[0].overall).toBe('degraded');
+    expect(state.history[0].services).toEqual(services);
+  });
+
+  it('corrupt legacy history with a valid latest still seeds from latest', async () => {
+    const services = healthyHistory(1)[0].services;
+    const store = kvStore({
+      latest: JSON.stringify({ overall: 'operational', updated_at: NOW, services }),
+      history: 'not-json{{{',
+    });
+    const env = { ...fullEnv(), STATUS_KV: store.ns };
+    await runScheduled(env, publicOk as unknown as typeof fetch);
+
+    const state = JSON.parse(store.map.get('state')!) as { history: HistoryEntry[] };
+    expect(state.history).toHaveLength(2);
+    expect(state.history[0].checked_at).toBe(NOW);
+  });
+
+  it('a failed KV read skips the write and serves degraded, never throwing', async () => {
+    const store = kvStore();
+    store.ns.get = jest.fn(async () => {
+      throw new Error('kv down');
+    });
+    const env = { ...fullEnv(), STATUS_KV: store.ns };
+    await expect(runScheduled(env, publicOk as unknown as typeof fetch)).resolves.toBeUndefined();
+    expect(store.ns.put).not.toHaveBeenCalled();
+
+    const api = await worker.fetch(new Request('https://status.univerlab.org/api/status'), env);
+    expect(api.status).toBe(200);
+    const body = (await api.json()) as { overall: string; updated_at: null };
+    expect(body.overall).toBe('degraded');
+    expect(body.updated_at).toBeNull();
+  });
+
+  it('a failed KV write resolves without throwing', async () => {
+    const store = kvStore();
+    store.ns.put = jest.fn(async () => {
+      throw new Error('kv down');
+    });
+    const env = { ...fullEnv(), STATUS_KV: store.ns };
+    await expect(runScheduled(env, publicOk as unknown as typeof fetch)).resolves.toBeUndefined();
+  });
+
+  it('a corrupt state key self-heals and never resurrects the legacy keys', async () => {
+    const store = kvStore({
+      state: 'corrupt{{{',
+      latest: JSON.stringify({ overall: 'outage', updated_at: '2020-01-01T00:00:00.000Z', services: [] }),
+      history: JSON.stringify(healthyHistory(10)),
+    });
+    const env = { ...fullEnv(), STATUS_KV: store.ns };
+
+    // Fetch degrades instead of serving the stale legacy snapshot.
+    const api = await worker.fetch(new Request('https://status.univerlab.org/api/status'), env);
+    const body = (await api.json()) as { overall: string; history_24h: { samples: number } };
+    expect(body.overall).toBe('degraded');
+    expect(body.history_24h.samples).toBe(0);
+
+    // Scheduled starts a fresh window: one entry, not the 10 stale ones.
+    await runScheduled(env, publicOk as unknown as typeof fetch);
+    const state = JSON.parse(store.map.get('state')!) as { history: HistoryEntry[] };
+    expect(state.history).toHaveLength(1);
+    expect(state.history[0].checked_at).toBe(NOW);
   });
 });

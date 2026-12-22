@@ -218,7 +218,7 @@ describe('admin host hub', () => {
   it('serves the owner console and APIs to an owner token, 404s them otherwise', async () => {
     const token = await mint({ key: signKey });
     const stranger = await mint({ key: signKey, email: 'stranger@example.com' });
-    for (const pathname of ['/admin/', '/es/admin/', '/sign/owner/', '/es/sign/owner/', '/api/admin-audits', '/api/sign-request']) {
+    for (const pathname of ['/admin/', '/es/admin/', '/admin/whatsapp/', '/es/admin/whatsapp/', '/sign/owner/', '/es/sign/owner/', '/api/admin-audits', '/api/sign-request']) {
       const ok = context(pathname, { token, host: 'admin.univerlab.org' });
       expect((await onRequest(ok)).status).toBe(200);
       expect(ok.next).toHaveBeenCalled();
@@ -282,6 +282,10 @@ describe('root domain lockdown', () => {
     ['/admin/'],
     ['/es/admin'],
     ['/es/admin/'],
+    ['/admin/whatsapp'],
+    ['/admin/whatsapp/'],
+    ['/es/admin/whatsapp'],
+    ['/es/admin/whatsapp/'],
     ['/sign/owner'],
     ['/sign/owner/'],
     ['/es/sign/owner'],

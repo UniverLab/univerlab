@@ -44,6 +44,17 @@ const bookingApi = import.meta.env.PUBLIC_BOOKING_API || 'https://booking.univer
         <p class="admin-stat" id="admin-analytics-counts" role="status"></p>
         <p><a href="#admin-analytics">{a.analyticsFunnelTitle}</a></p>
       </div>
+      <div class="admin-card">
+        <h2>{a.whatsappTitle}</h2>
+        <p
+          class="admin-stat"
+          id="admin-whatsapp-counts"
+          role="status"
+          data-whatsapp-card-line={a.whatsappCardLine}
+          data-contacts-unavailable={a.contactsUnavailable}
+        ></p>
+        <p><a href="/es/admin/whatsapp/">{a.openWhatsapp}</a></p>
+      </div>
     </div>
 
     <section id="admin-audits-section">
@@ -108,6 +119,12 @@ const bookingApi = import.meta.env.PUBLIC_BOOKING_API || 'https://booking.univer
       data-analytics-installs-title={a.analyticsInstallsTitle}
       data-analytics-wa-title={a.analyticsWaTitle}
       data-analytics-wa-handoff={a.analyticsWaHandoff}
+      data-analytics-usage-unknown={a.analyticsUsageUnknown}
+      data-th-received={a.thReceived}
+      data-th-sent={a.thSent}
+      data-th-provider={a.thProvider}
+      data-th-calls={a.thCalls}
+      data-th-tokens={a.thTokens}
       data-th-event={a.thEvent}
       data-th-source={a.thSource}
       data-th-medium={a.thMedium}
@@ -159,6 +176,13 @@ const bookingApi = import.meta.env.PUBLIC_BOOKING_API || 'https://booking.univer
           <tr><th>{a.thDay}</th><th>{a.thStage}</th><th>{a.thOrigin}</th><th>{a.thCount}</th></tr>
         </thead>
         <tbody id="admin-analytics-wa"></tbody>
+      </table>
+      <h3>{a.analyticsUsageTitle}</h3>
+      <table class="sign-table admin-table" id="admin-analytics-usage-table" hidden>
+        <thead>
+          <tr><th>{a.thDay}</th><th>{a.thReceived}</th><th>{a.thSent}</th><th>{a.thProvider}</th><th>{a.thCalls}</th><th>{a.thTokens}</th></tr>
+        </thead>
+        <tbody id="admin-analytics-usage"></tbody>
       </table>
     </section>
 
@@ -229,6 +253,7 @@ const bookingApi = import.meta.env.PUBLIC_BOOKING_API || 'https://booking.univer
 
   <script>
     import { initAdminPage } from '../../../lib/admin/panel-client';
+    import { renderWhatsappGlance } from '../../../lib/admin/contacts';
     const el = document.getElementById('admin-audits');
     const up = document.getElementById('admin-upload');
     const an = document.getElementById('admin-analytics');
@@ -318,6 +343,12 @@ const bookingApi = import.meta.env.PUBLIC_BOOKING_API || 'https://booking.univer
         analyticsInstallsTitle: an?.dataset['analyticsInstallsTitle'] ?? '',
         analyticsWaTitle: an?.dataset['analyticsWaTitle'] ?? '',
         analyticsWaHandoff: an?.dataset['analyticsWaHandoff'] ?? '',
+        analyticsUsageUnknown: an?.dataset['analyticsUsageUnknown'] ?? '',
+        thReceived: an?.dataset['thReceived'] ?? '',
+        thSent: an?.dataset['thSent'] ?? '',
+        thProvider: an?.dataset['thProvider'] ?? '',
+        thCalls: an?.dataset['thCalls'] ?? '',
+        thTokens: an?.dataset['thTokens'] ?? '',
         thEvent: an?.dataset['thEvent'] ?? '',
         thSource: an?.dataset['thSource'] ?? '',
         thMedium: an?.dataset['thMedium'] ?? '',
@@ -339,5 +370,14 @@ const bookingApi = import.meta.env.PUBLIC_BOOKING_API || 'https://booking.univer
       },
       { bookingApi: document.getElementById('admin-booking-status')?.dataset['bookingApi'] ?? '' },
     );
+    {
+      const glance = document.getElementById('admin-whatsapp-counts');
+      if (glance) {
+        void renderWhatsappGlance({
+          whatsappCardLine: glance.dataset['whatsappCardLine'] ?? '',
+          contactsUnavailable: glance.dataset['contactsUnavailable'] ?? '',
+        });
+      }
+    }
   </script>
 </BaseLayout>

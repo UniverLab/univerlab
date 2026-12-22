@@ -56,9 +56,28 @@ export interface RefuseInput {
  * Refuse a booking by fixed code wording (never the text model): tell the
  * client, register the handoff and brief the operator with the same reason.
  */
-export async function refuseAndHandOff(env: Env, input: RefuseInput): Promise<string> {
+/** Where one refusal text reports its send: the messaging API never
+ *  reports tokens, so the caller records unknown tokens. */
+export type RefuseSendReport = (ok: boolean) => void;
+
+export async function refuseAndHandOff(env: Env, input: RefuseInput, onSend?: RefuseSendReport): Promise<string> {
   const text = LIMIT_TEXT[input.reason][input.lang];
-  await sendText(env, input.phone, text);
+  let sent = false;
+  try {
+    sent = await sendText(env, input.phone, text);
+  } catch (e) {
+    try {
+      onSend?.(false);
+    } catch {
+      /* usage reporting never breaks the refusal */
+    }
+    throw e;
+  }
+  try {
+    onSend?.(sent);
+  } catch {
+    /* usage reporting never breaks the refusal */
+  }
   const name = await register(env, {
     phone: input.phone,
     name: input.name,

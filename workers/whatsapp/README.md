@@ -36,6 +36,12 @@ Secrets (set in the deploy workflow, never in code):
   queued exactly as today.
 - `OPERATOR_EMAIL`: the operator inbox the email fallback writes to.
   Only used together with `RESEND_API_KEY`.
+- `WA_CONTACTS_SECRET`: opens the contacts list/detail endpoints
+  (`src/contacts.ts`). Without it they answer that they are not available.
+- `WA_USAGE_SECRET`: opens the agent-use totals endpoint
+  (`src/index.ts`). Without it it answers that it is not available.
+  The site's Pages project needs the same two values plus `WA_API_URL`
+  (`src/lib/admin/contacts.ts`, `src/lib/admin/usage-status.ts`).
 
 Operator template (configuration, not code): when the 24-hour
 customer-service window is closed (Meta error 131047) the operator gets
