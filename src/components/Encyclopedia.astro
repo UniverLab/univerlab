@@ -153,8 +153,10 @@ const canopyVersion = loadStatus().find((s) => s.id === 'canopy')?.version;
   .links a { color: var(--bench-copper); text-underline-offset: 3px; }
   .links-sep { color: var(--bench-line-soft); }
 
-  /* Every experiment is a full encyclopedia entry; hierarchy is scale. */
-  .enc-entry { display: grid; align-items: center; min-width: 0; }
+  /* Every experiment is a full encyclopedia entry; hierarchy is the scale of
+     the plate alone. Entries are centred, and the figure column is always 16rem
+     narrower than the text column, so every text starts on the same axis. */
+  .enc-entry { display: grid; align-items: center; justify-content: center; gap: 2rem; min-width: 0; }
   .band .enc-entry + .enc-entry { margin-top: 2rem; }
   .enc-fig { min-width: 0; }
   .enc-fig :global(.machine img) { height: var(--plate-h); width: auto; max-width: 100%; object-fit: contain; }
@@ -162,14 +164,14 @@ const canopyVersion = loadStatus().find((s) => s.id === 'canopy')?.version;
   .plate-link { display: block; text-decoration: none; }
 
   /* Part I · the principal work at the largest scale. */
-  .tier-flagship { grid-template-columns: minmax(16rem, 25rem) minmax(0, 1fr); gap: 2rem; --plate-h: clamp(220px, 24vw, 310px); }
+  .tier-flagship { grid-template-columns: minmax(16rem, 22rem) minmax(0, 38rem); --plate-h: clamp(220px, 24vw, 310px); }
   .tier-flagship .def { max-width: 68ch; }
 
   /* Parts II and III · systems and research at the middle scale. */
-  .tier-system, .tier-research { grid-template-columns: minmax(12rem, 18rem) minmax(0, 1fr); gap: 2rem; --plate-h: clamp(150px, 13vw, 190px); }
+  .tier-system, .tier-research { grid-template-columns: minmax(12rem, 18rem) minmax(0, 34rem); --plate-h: clamp(150px, 13vw, 190px); }
 
   /* Part IV · workshop instruments: small marginal plate, full entry text. */
-  .tier-instrument { grid-template-columns: minmax(6rem, 8rem) minmax(0, 1fr); gap: 1.25rem; --plate-h: clamp(88px, 8vw, 112px); }
+  .tier-instrument { grid-template-columns: minmax(12rem, 18rem) minmax(0, 34rem); --plate-h: clamp(88px, 8vw, 112px); }
 
   .install { margin: 10px 0 0; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; font-family: var(--font-mono); font-size: 12.5px; }
   .chip-wrap { display: flex; align-items: center; gap: 6px; max-width: 100%; min-width: 0; }
@@ -180,7 +182,7 @@ const canopyVersion = loadStatus().find((s) => s.id === 'canopy')?.version;
   .copy-btn .copy-icon[data-icon='check'] { color: var(--bench-copper); }
   .verify { color: var(--bench-copper); text-underline-offset: 3px; font-size: 12px; }
 
-  .enc-archive { margin: 14px 0 0; text-align: center; font-family: var(--font-mono); font-size: 12.5px; }
+  .enc-archive { margin: 14px auto 0; text-align: center; font-family: var(--font-mono); font-size: 12.5px; }
   .enc-archive a { color: var(--bench-copper); text-underline-offset: 3px; }
 
   .enc-key { margin: 18px 0 0; text-align: center; font-family: var(--font-mono); font-size: 12px; color: var(--bench-line-soft); }
