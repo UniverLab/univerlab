@@ -18,15 +18,15 @@
  */
 export const PRICES = {
   consultation: { usd: 45, cop: 150_000 },
-  agents: { usd: 150, cop: 550_000 },
-  auditDiagnostic: { usd: 650, cop: 2_500_000 },
+  agents: { usd: 780, cop: 3_000_000 },
+  auditDiagnostic: { usd: 400, cop: 1_500_000 },
   audit: { usd: 1_500, cop: 5_800_000 },
 } as const;
 
 export type Prices = typeof PRICES;
 export type PriceKey = keyof Prices;
 
-/** Thousands grouping for a peso figure: en `550,000`, es `550.000`. */
+/** Thousands grouping for a peso figure: en `3,000,000`, es `3.000.000`. */
 export function formatCop(n: number, lang: 'en' | 'es'): string {
   const sep = lang === 'es' ? '.' : ',';
   return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, sep);

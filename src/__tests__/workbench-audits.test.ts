@@ -138,17 +138,17 @@ describe('workbench-audits', () => {
     expect(es.workbench.audits.scope.items[4][1]).toMatch(/normas de protección de datos/);
   });
 
-  it('the build is the workbench flow service, from USD 150, with 30 days of support', () => {
+  it('the build is the workbench flow service, from USD 780, with 30 days of support', () => {
     expect(es.workbench.audits.impl.kicker).toMatch(/servicio aparte/);
     expect(en.workbench.audits.impl.kicker).toMatch(/separate service/);
     const esImpl = es.workbench.audits.impl.paras.join(' ');
     const enImpl = en.workbench.audits.impl.paras.join(' ');
-    expect(esImpl).toMatch(/solución agéntica/);
-    expect(enImpl).toMatch(/agentic-solution service/);
-    expect(esImpl).toMatch(/USD 150/);
-    expect(enImpl).toMatch(/USD 150/);
-    expect(esImpl).toMatch(/550\.000 COP/);
-    expect(enImpl).toMatch(/550,000/);
+    expect(esImpl).toMatch(/fábrica de software/);
+    expect(enImpl).toMatch(/software-factory service/);
+    expect(esImpl).toMatch(/USD 780/);
+    expect(enImpl).toMatch(/USD 780/);
+    expect(esImpl).toMatch(/3\.000\.000 COP/);
+    expect(enImpl).toMatch(/3,000,000/);
     expect(esImpl).toMatch(/con el informe/);
     expect(esImpl).toMatch(/consulta/);
     expect(enImpl).toMatch(/from the report/);
@@ -206,13 +206,13 @@ describe('workbench-audits', () => {
     for (const dict of [en.workbench.tags, es.workbench.tags]) {
       expect(dict.items).toHaveLength(3);
     }
-    expect(es.workbench.tags.items[1][1]).toBe('Desde USD 150');
-    expect(en.workbench.tags.items[1][1]).toBe('From USD 150');
-    expect(es.workbench.tags.items[2][1]).toBe('Desde USD 650');
-    expect(en.workbench.tags.items[2][1]).toBe('From USD 650');
+    expect(es.workbench.tags.items[1][1]).toBe('Desde USD 780');
+    expect(en.workbench.tags.items[1][1]).toBe('From USD 780');
+    expect(es.workbench.tags.items[2][1]).toBe('Desde USD 400');
+    expect(en.workbench.tags.items[2][1]).toBe('From USD 400');
     expect(es.workbench.tags.items[2][3]).not.toMatch(/diseñamos e instalamos/);
     expect(en.workbench.tags.items[2][3]).not.toMatch(/design and install/);
-    expect(es.workbench.tags.items[2][1]).not.toMatch(/150/);
+    expect(es.workbench.tags.items[2][1]).not.toMatch(/780/);
     expect(en.workbench.tags.items[1][1]).not.toMatch(/400/);
     expect(es.workbench.tags.items[2][3]).toMatch(/Identifico riesgos/);
     expect(en.workbench.tags.items[2][3]).toMatch(/I identify risks/);
@@ -275,19 +275,19 @@ describe('workbench-audits', () => {
     }
   });
 
-  it('the two tiers lead with USD 650 and USD 1500 and keep the peso lines for Colombia', () => {
+  it('the two tiers lead with USD 400 and USD 1500 and keep the peso lines for Colombia', () => {
     const [esDiag, esFull] = es.workbench.audits.tiers.items;
     const [enDiag, enFull] = en.workbench.audits.tiers.items;
     expect(esDiag[0]).toBe('Diagnóstico');
     expect(enDiag[0]).toBe('Diagnostic');
     expect(esFull[0]).toBe('Auditoría completa');
     expect(enFull[0]).toBe('Full audit');
-    expect(esDiag[1]).toContain('USD 650');
-    expect(enDiag[1]).toContain('USD 650');
-    expect(esDiag[1]).not.toContain('2.500.000 COP');
-    expect(enDiag[1]).not.toContain('2,500,000');
-    expect(esDiag[2]).toContain('2.500.000 COP');
-    expect(enDiag[2]).toContain('2,500,000');
+    expect(esDiag[1]).toContain('USD 400');
+    expect(enDiag[1]).toContain('USD 400');
+    expect(esDiag[1]).not.toContain('1.500.000 COP');
+    expect(enDiag[1]).not.toContain('1,500,000');
+    expect(esDiag[2]).toContain('1.500.000 COP');
+    expect(enDiag[2]).toContain('1,500,000');
     expect(esFull[1]).toContain('USD 1500');
     expect(enFull[1]).toContain('USD 1500');
     expect(esFull[1]).not.toContain('5.800.000 COP');
@@ -305,10 +305,10 @@ describe('workbench-audits', () => {
     expect(enFull[3]).toMatch(/6 months/);
     expect(esFull[3]).toMatch(/checksum/);
     expect(enFull[3]).toMatch(/checksum/);
-    expect(es.workbench.audits.impl.paras.join(' ')).toContain('USD 150');
-    expect(en.workbench.audits.impl.paras.join(' ')).toContain('USD 150');
-    expect(es.workbench.audits.impl.paras.join(' ')).toContain('550.000 COP');
-    expect(en.workbench.audits.impl.paras.join(' ')).toContain('550,000');
+    expect(es.workbench.audits.impl.paras.join(' ')).toContain('USD 780');
+    expect(en.workbench.audits.impl.paras.join(' ')).toContain('USD 780');
+    expect(es.workbench.audits.impl.paras.join(' ')).toContain('3.000.000 COP');
+    expect(en.workbench.audits.impl.paras.join(' ')).toContain('3,000,000');
     expect(es.workbench.audits.impl.paras.join(' ')).toContain('30 días de soporte');
     expect(en.workbench.audits.impl.paras.join(' ')).toContain('30 days of support');
     expect(en.workbench.audits.tiersNote).toContain('50 %');
