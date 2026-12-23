@@ -1,6 +1,6 @@
 {
   "name": "univerlab-web",
-  "version": "1.41.1",
+  "version": "1.42.0",
   "description": "<h1 align=\"center\">UniverLab — landing</h1>",
   "scripts": {
     "dev": "astro dev",
@@ -64,6 +64,7 @@
     "minimatch": "11.0.13",
     "undici": "8.12.3",
     "css-what": "8.1.0",
+    "domutils": "4.1.2",
     "glob": "14.0.6"
   }
 }
