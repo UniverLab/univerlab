@@ -18,6 +18,7 @@ beforeEach(() => {
   process.env = { ...originalEnv };
   delete process.env.GITHUB_TOKEN;
   delete process.env.GH_TOKEN;
+  delete process.env.RELEASE_READING;
   warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
 });
 
@@ -199,6 +200,79 @@ describe('releases.ts', () => {
     await latestRelease(REPO_URL);
     expect(mockFetch).toHaveBeenCalledTimes(1);
     expect(warnSpy).toHaveBeenCalledTimes(1);
+  });
+
+  describe('strict and lenient release reading', () => {
+    const STRICT_REPO = 'https://github.com/UniverLab/strictcase';
+
+    it('lenient (the default and an explicit value): an unanswered tool is null with one warning', async () => {
+      for (const value of [undefined, 'lenient']) {
+        jest.resetModules();
+        mockFetch.mockReset();
+        warnSpy.mockClear();
+        if (value) process.env.RELEASE_READING = value;
+        else delete process.env.RELEASE_READING;
+        const { latestRelease } = await import('../lib/releases');
+        mockFetch.mockResolvedValueOnce({ ok: false, status: 404 });
+        await expect(latestRelease(STRICT_REPO)).resolves.toBeNull();
+        expect(warnSpy).toHaveBeenCalledTimes(1);
+      }
+    });
+
+    it.each([
+      ['404', { ok: false, status: 404 }],
+      ['403', { ok: false, status: 403 }],
+      ['429', { ok: false, status: 429 }],
+      ['500', { ok: false, status: 500 }],
+    ])('strict: HTTP %s fails the build, naming the tool', async (_label, answer) => {
+      process.env.RELEASE_READING = 'strict';
+      const { latestRelease } = await import('../lib/releases');
+      mockFetch.mockResolvedValueOnce(answer);
+      await expect(latestRelease(STRICT_REPO)).rejects.toThrow(/UniverLab\/strictcase/);
+    });
+
+    it('strict: a network error and an invalid body fail the build too', async () => {
+      process.env.RELEASE_READING = 'strict';
+      const { latestRelease } = await import('../lib/releases');
+      mockFetch.mockRejectedValueOnce(new TypeError('fetch failed'));
+      await expect(latestRelease(STRICT_REPO)).rejects.toThrow(/fetch failed/);
+
+      jest.resetModules();
+      mockFetch.mockReset();
+      const { latestRelease: lr2 } = await import('../lib/releases');
+      mockFetch.mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({}) });
+      await expect(lr2('https://github.com/UniverLab/strictbody')).rejects.toThrow(/not an array/);
+    });
+
+    it('strict: a repository that answers with no stable release is null, not a failure', async () => {
+      process.env.RELEASE_READING = 'strict';
+      const { latestRelease } = await import('../lib/releases');
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => [item('v1.0.0', { prerelease: true })],
+      });
+      await expect(latestRelease(STRICT_REPO)).resolves.toBeNull();
+      expect(warnSpy).toHaveBeenCalledTimes(1);
+      expect((warnSpy.mock.calls[0][0] as string).toLowerCase()).toContain('no stable release');
+    });
+
+    it('strict: a repository with no repository URL is null with no request, as in lenient', async () => {
+      process.env.RELEASE_READING = 'strict';
+      const { latestRelease } = await import('../lib/releases');
+      await expect(latestRelease('https://github.com/UniverLab')).resolves.toBeNull();
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
+
+    it('the switch accepts only strict or lenient and an empty value is lenient', async () => {
+      const { releaseReadingFrom } = await import('../lib/release-reading');
+      expect(releaseReadingFrom(undefined)).toBe('lenient');
+      expect(releaseReadingFrom('')).toBe('lenient');
+      expect(releaseReadingFrom('lenient')).toBe('lenient');
+      expect(releaseReadingFrom('strict')).toBe('strict');
+      expect(() => releaseReadingFrom('Strict')).toThrow(/RELEASE_READING/);
+      expect(() => releaseReadingFrom('true')).toThrow(/strict/);
+    });
   });
 
   describe('releaseAgeLabel', () => {

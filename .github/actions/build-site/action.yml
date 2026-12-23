@@ -2,8 +2,8 @@ name: Build the site
 description: >
   Checks out the sibling repos the landing globs at build time (docs/ folders,
   registries) next to an already checked-out univerlab/, then builds dist.
-  Shared by the release deploy and the preview deploy so both build the same
-  thing. The caller checks out this repo into univerlab/ first.
+  Shared by the release deploy, the preview deploy and the site refresh so
+  all of them build the same thing. The caller checks out this repo into univerlab/ first.
 inputs:
   github-token:
     description: Lifts the GitHub API rate limit for the build-time fetches.
@@ -19,6 +19,10 @@ inputs:
     description: "'branch' reads every tool's docs from its default branch; 'stable' reads them from each tool's highest stable release instead. The release deploy keeps 'branch'; the site refresh passes 'stable' so an automatic rebuild never publishes docs of unreleased features."
     required: false
     default: 'branch'
+  release-reading:
+    description: "'lenient' warns and omits a tool release GitHub does not answer for; 'strict' fails the build instead. Release and preview builds keep 'lenient'; the site refresh passes 'strict' because it deploys without approval. A tool with no stable or no published release is not a failure either way."
+    required: false
+    default: 'lenient'
 runs:
   using: composite
   steps:
@@ -64,8 +68,10 @@ runs:
     # Stable docs, only when the caller asks (the site refresh): each tool's
     # docs are read at its highest stable release, the same rule the tool
     # pages use for the version on the page — so an automatic rebuild never
-    # publishes docs of unreleased features. A tool with no stable release
-    # keeps its current source: an empty ref checks out the default branch.
+    # publishes docs of unreleased features. A releases list that cannot be
+    # read fails the build: it never falls back to the default branch. Only a
+    # list that was read and has no stable release keeps the current source:
+    # an empty ref checks out the default branch.
     # The release deploy keeps `docs-source: branch` and skips these steps.
     - name: Read the stable docs tags
       id: stable-docs
@@ -76,7 +82,8 @@ runs:
         GH_TOKEN: ${{ inputs.github-token }}
       run: |
         for repo in letria gitkit ghscaff demostage; do
-          tag=$(gh api "repos/UniverLab/${repo}/releases?per_page=100" | node scripts/stable-release-tag.ts || true)
+          list=$(gh api "repos/UniverLab/${repo}/releases?per_page=100")
+          tag=$(printf '%s' "$list" | node scripts/stable-release-tag.ts)
           echo "${repo}=${tag}" >> "$GITHUB_OUTPUT"
         done
     - uses: actions/checkout@v4
@@ -166,6 +173,10 @@ runs:
         # Lifts the GitHub API rate limit for the build-time fetches: the
         # contributors wall and each experiment's latest release plate segment.
         GITHUB_TOKEN: ${{ inputs.github-token }}
+        # How a tool release GitHub does not answer for is handled: warned and
+        # omitted (lenient), or failing the build (strict, the site refresh).
+        # Read by the plate's release lookup and by the emit step below.
+        RELEASE_READING: ${{ inputs.release-reading }}
         # The booking page reads these at build time (PUBLIC_*): the free
         # first-call service and the Turnstile site key guarding its form.
         PUBLIC_BOOKING_API: https://booking.univerlab.org
@@ -175,7 +186,9 @@ runs:
       run: |
         npm ci
         npm run build
-        # The file the refresh workflow reads from the live site: the newest
-        # published release per tool, prereleases included. Fail-open per tool
-        # (see scripts/emit-tool-releases.mjs), so this never fails a release.
+        # The file the refresh workflow reads from the live site: the site's
+        # version and the newest published release per tool, prereleases
+        # included. A tool GitHub does not answer for is recorded as null under
+        # lenient reading and fails the build under strict (see
+        # scripts/emit-tool-releases.mjs).
         node scripts/emit-tool-releases.mjs

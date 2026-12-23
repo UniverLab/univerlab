@@ -3,16 +3,27 @@ name: Site refresh (tool releases)
 # The versions, docs and release dates on univerlab.org follow the tools'
 # releases by themselves instead of waiting for the next release of the site.
 # Every 30 minutes (and by hand) this compares the releases the live site was
-# built with — dist/tool-releases.json, published by every site build —
-# against the newest releases published now, and rebuilds when they differ.
-# Polling is deliberate: it needs no cross-repository token in every tool and
-# it also covers releases made by hand.
+# built with — dist/tool-releases.json, published by every site build — against
+# the newest releases published now, and rebuilds when they differ. Polling is
+# deliberate: it needs no cross-repository token in every tool and it also
+# covers releases made by hand.
+#
+# The live file is read from the Pages project's production address
+# (univerlab.pages.dev), which GitHub runners can read; univerlab.org answers
+# them with a challenge. A live file that is missing, answers with an error or
+# is not JSON fails the run: nothing is built or deployed.
+#
+# It deploys only when the live site's version (the `site` key of the live
+# file) equals the version of the release tag it builds. A newer site release
+# that is live before its tag exists skips the deploy, and the log says so.
 #
 # The rebuild checks out the site's last release tag, never main, so work
 # merged but not released is not published; it creates no tag and does not
-# change the site's version. It deploys only the Cloudflare Pages site: no
-# worker is deployed, and no worker secret is available to this workflow.
-# The production environment and its approval stay as they are.
+# change the site's version. It builds with strict release reading: a tool
+# GitHub does not answer for fails the build instead of shipping a page that
+# lost its version. It deploys only the Cloudflare Pages site: no worker is
+# deployed, and no worker secret is available to this workflow. The production
+# environment and its approval stay as they are.
 on:
   schedule:
     - cron: '*/30 * * * *'
@@ -55,13 +66,13 @@ jobs:
         with:
           node-version: '24'
 
-      # Exit 0 with outdated=true/false; exit 1 when a tool release cannot
-      # be read at all, failing the run before any deploy.
+      # Exit 0 with outdated=true/false; exit 1 when the live file or a tool
+      # release cannot be read at all, failing the run before any deploy.
       - name: Compare live tool releases with the newest published
         id: check
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          SITE_URL: https://univerlab.org
+          SITE_URL: https://univerlab.pages.dev
         run: |
           # The last release predates the refresh tracking (no compare script
           # at its tag): a refresh of that tag could not publish
@@ -120,20 +131,26 @@ jobs:
           # unreleased features. A tool without a stable release keeps its
           # current source.
           docs-source: stable
+          # The refresh deploys without approval: a tool release GitHub does
+          # not answer for fails the build (see the build action).
+          release-reading: strict
 
       # A refresh that waited behind a site release checks again before it
-      # deploys: when the live site already matches, the deploy is skipped.
+      # deploys: when the live site already matches, or runs another site
+      # version, the deploy is skipped and the reason is logged.
       - name: Re-check tool releases before deploying
         id: recheck
         working-directory: univerlab
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          SITE_URL: https://univerlab.org
+          SITE_URL: https://univerlab.pages.dev
         run: node scripts/check-tool-releases.mjs
 
-      - name: Report a site that caught up while waiting
+      - name: Report why the deploy is skipped
         if: steps.recheck.outputs.outdated != 'true'
-        run: echo 'The live site already matches the newest published releases; skipping the deploy.'
+        env:
+          REASON: ${{ steps.recheck.outputs.reason }}
+        run: printf 'Skipping the deploy: %s\n' "$REASON"
 
       # Each secret is guarded on its own, naming the missing one.
       - name: Refuse to deploy without Cloudflare credentials

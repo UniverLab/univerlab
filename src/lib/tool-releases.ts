@@ -2,13 +2,18 @@
  *
  *  The site rebuilds itself every 30 minutes when a tool publishes a release
  *  (see `.github/workflows/site-refresh.yml`). Each build publishes
- *  `dist/tool-releases.json` — the newest published release per tool,
- *  prereleases included — and the refresh compares that live file against
- *  what GitHub publishes now. The page version (`src/lib/releases.ts`) keeps
- *  its own rule (highest *stable* release, warn-and-omit on failure); this
- *  module only decides whether a refresh is due, so a release GitHub cannot
- *  answer for fails the refresh before the deploy instead of shipping a page
- *  that lost its version.
+ *  `dist/tool-releases.json`: the site's own version under the reserved key
+ *  `site` (from package.json), and the newest published release per tool,
+ *  prereleases included. The refresh compares that live file against what
+ *  GitHub publishes now, and deploys only when the live site version equals
+ *  the version of the release tag it built.
+ *
+ *  An unreadable live file (missing, an error answer, not JSON) and a tool
+ *  GitHub does not answer for both fail the run before any build or deploy.
+ *  They never mean "outdated": treating them as outdated would redeploy
+ *  every 30 minutes. The page version (`src/lib/releases.ts`) keeps its own
+ *  rule (highest stable release); this module only decides whether a refresh
+ *  is due.
  *
  *  No runtime imports beyond the site's own data: the two `scripts/*.mjs`
  *  CLIs run on plain Node via native type-stripping and import this file
@@ -17,6 +22,9 @@
  */
 import { liveExperiments } from './experiments.ts';
 import { parseGitHubUrl } from './github-sync.ts';
+
+/** Reserved key of `tool-releases.json` holding the site's package.json version. */
+export const SITE_KEY = 'site';
 
 /** The only experiment fields the refresh reads: the site id and the repo URL. */
 export interface TrackedExperiment {
@@ -34,7 +42,8 @@ export interface ToolRelease {
 /** `null` when the tool has no published release (or none could be read). */
 export type ToolReleaseEntry = ToolRelease | null;
 
-/** `tool-releases.json` body, keyed by `owner/repo` slug. */
+/** `tool-releases.json` tool entries, keyed by `owner/repo` slug. The file
+ *  also carries the `site` key (see {@link SITE_KEY}), kept out of this map. */
 export type ToolReleaseMap = Record<string, ToolReleaseEntry>;
 
 /** A `/releases` list item, as far as the newest-release rule looks. */
@@ -103,27 +112,42 @@ export function selectNewestRelease(
   return best;
 }
 
-/** Why the live site is (or is not) behind the newest published releases. */
+/** Why the live site is (or is not) behind, and whether the refresh deploys. */
 export interface CompareResult {
   outdated: boolean;
   reason: string;
 }
 
-/** Live file against freshly read releases: a new, deleted or changed newest
- *  release on any tracked tool — or a live file that is missing or unreadable,
- *  or a tool the site no longer tracks — means the site is outdated. */
-export function compareToolReleases(live: unknown, current: ToolReleaseMap): CompareResult {
-  if (!live || typeof live !== 'object' || Array.isArray(live)) {
-    return { outdated: true, reason: 'live tool-releases.json is missing or unreadable' };
+/** Live file against freshly read releases, for the version of the release
+ *  tag the refresh built (`siteVersion`, from its package.json).
+ *
+ *  - A live site version different from `siteVersion` is not a refresh: a
+ *    newer site release may be live whose tag does not exist yet, or the
+ *    live file predates the `site` key. The refresh skips and says why.
+ *  - Otherwise a new, deleted or changed newest release on any tracked tool,
+ *    or a tool the site no longer tracks, means the site is outdated.
+ *
+ *  The live object must already be readable (see {@link readLiveReleases}). */
+export function compareToolReleases(
+  live: Record<string, unknown>,
+  current: ToolReleaseMap,
+  siteVersion: string,
+): CompareResult {
+  const liveSite = live[SITE_KEY];
+  if (liveSite !== siteVersion) {
+    return {
+      outdated: false,
+      reason: `live site version is ${JSON.stringify(liveSite ?? null)} but the built release is ${siteVersion}; skipping the deploy`,
+    };
   }
-  const seen = live as Record<string, unknown>;
   for (const [slug, entry] of Object.entries(current)) {
-    if (!(slug in seen)) {
+    if (!(slug in live)) {
       return { outdated: true, reason: `${slug} is not in the live tool-releases.json` };
     }
+    const liveEntry = live[slug];
     const liveVersion =
-      seen[slug] && typeof seen[slug] === 'object'
-        ? (seen[slug] as { version?: unknown }).version
+      liveEntry && typeof liveEntry === 'object'
+        ? (liveEntry as { version?: unknown }).version
         : undefined;
     const currentVersion = entry?.version ?? null;
     if ((liveVersion ?? null) !== currentVersion) {
@@ -133,7 +157,8 @@ export function compareToolReleases(live: unknown, current: ToolReleaseMap): Com
       };
     }
   }
-  for (const slug of Object.keys(seen)) {
+  for (const slug of Object.keys(live)) {
+    if (slug === SITE_KEY) continue;
     if (!(slug in current)) {
       return { outdated: true, reason: `${slug} is no longer tracked by the site` };
     }
@@ -151,54 +176,59 @@ export type FetchLike = (
   json: () => Promise<unknown>;
 }>;
 
-/** The live site refuses to answer: missing file, non-200 status, bad JSON. */
+/** The live site refuses to answer: missing file, non-200 status, bad JSON.
+ *  The refresh fails the run with this message; it is never an outdated verdict. */
 export class LiveReleasesUnreadableError extends Error {}
 
-/** GitHub refuses to answer for a tool: the refresh must fail before the
+/** GitHub refuses to answer for a tool: the run fails before the build or the
  *  deploy, so a page never loses its version because GitHub did not answer. */
 export class ToolReleasesApiError extends Error {}
 
-/** Read the live site's `tool-releases.json`. Anything missing or unparsable
- *  throws `LiveReleasesUnreadableError` — the caller treats the site as
- *  outdated, never as an error. */
+/** Read the live site's `tool-releases.json`: a JSON object, or a
+ *  `LiveReleasesUnreadableError` naming what the site answered. */
 export async function readLiveReleases(
   siteUrl: string,
   fetchFn: FetchLike = fetch,
-): Promise<ToolReleaseMap> {
+): Promise<Record<string, unknown>> {
   const url = `${siteUrl.replace(/\/$/, '')}/tool-releases.json`;
   let res: Awaited<ReturnType<FetchLike>>;
   try {
     res = await fetchFn(url, { headers: { Accept: 'application/json' } });
   } catch (err) {
     throw new LiveReleasesUnreadableError(
-      `cannot read the live tool-releases.json: ${err instanceof Error ? err.message : String(err)}`,
+      `cannot read the live tool-releases.json at ${url}: ${err instanceof Error ? err.message : String(err)}`,
     );
   }
   if (!res.ok) {
-    throw new LiveReleasesUnreadableError(`live tool-releases.json answered HTTP ${res.status}`);
+    throw new LiveReleasesUnreadableError(
+      `the live tool-releases.json at ${url} answered HTTP ${res.status}`,
+    );
   }
   let body: unknown;
   try {
     body = await res.json();
   } catch (err) {
     throw new LiveReleasesUnreadableError(
-      `live tool-releases.json is not valid JSON: ${err instanceof Error ? err.message : String(err)}`,
+      `the live tool-releases.json at ${url} is not valid JSON: ${err instanceof Error ? err.message : String(err)}`,
     );
   }
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
-    throw new LiveReleasesUnreadableError('live tool-releases.json is not a JSON object');
+    throw new LiveReleasesUnreadableError(
+      `the live tool-releases.json at ${url} is not a JSON object`,
+    );
   }
-  return body as ToolReleaseMap;
+  return body as Record<string, unknown>;
 }
 
 const LIST_TIMEOUT_MS = 15000;
 
 /** Newest published release per tracked tool. A tool with no published
- *  releases maps to `null`; any tool GitHub does not answer for throws
- *  `ToolReleasesApiError` naming it — unless `failOpen` is set, in which case
- *  that tool maps to `null` with one warning line, mirroring the page
- *  version's warn-and-omit rule (`src/lib/releases.ts`). The build-time emit
- *  uses `failOpen`; the refresh check never does. */
+ *  releases maps to `null`. A tool GitHub does not answer for throws
+ *  `ToolReleasesApiError` naming it, unless the reading is lenient
+ *  (`failOpen`): then that tool maps to `null` with one warning line,
+ *  mirroring the page version's warn-and-omit rule (`src/lib/releases.ts`).
+ *  The build-time emit passes `failOpen` only for a lenient build; the
+ *  refresh check never does. */
 export async function readCurrentReleases(
   fetchFn: FetchLike = fetch,
   token?: string,
@@ -255,24 +285,18 @@ export async function readCurrentReleases(
   return current;
 }
 
-/** Live file against the newest published releases: `outdated` decides
- *  whether the refresh deploys. An unreadable live file means outdated; a
- *  tool GitHub does not answer for throws `ToolReleasesApiError`. */
+/** Live file against the newest published releases, for the release tag that
+ *  was built (`siteVersion`). `outdated` decides whether the refresh deploys.
+ *  An unreadable live file throws `LiveReleasesUnreadableError`; a tool GitHub
+ *  does not answer for throws `ToolReleasesApiError`. Both fail the run. */
 export async function checkForRefresh(
   siteUrl: string,
-  fetchFn: FetchLike = fetch,
-  token?: string,
-  exps: readonly TrackedExperiment[] = liveExperiments,
+  fetchFn: FetchLike,
+  token: string | undefined,
+  exps: readonly TrackedExperiment[],
+  siteVersion: string,
 ): Promise<CompareResult> {
-  let live: ToolReleaseMap;
-  try {
-    live = await readLiveReleases(siteUrl, fetchFn);
-  } catch (err) {
-    if (err instanceof LiveReleasesUnreadableError) {
-      return { outdated: true, reason: err.message };
-    }
-    throw err;
-  }
+  const live = await readLiveReleases(siteUrl, fetchFn);
   const current = await readCurrentReleases(fetchFn, token, exps);
-  return compareToolReleases(live, current);
+  return compareToolReleases(live, current, siteVersion);
 }

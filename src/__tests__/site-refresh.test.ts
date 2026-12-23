@@ -4,11 +4,12 @@
  *
  * The refresh compares the releases the live site was built with
  * (`dist/tool-releases.json`, published by every site build) against the
- * newest releases published now: equal means nothing to do; a new, deleted
- * or changed newest release means rebuild. A missing or unreadable live
- * file means the site is outdated, never an error; a tool GitHub does not
- * answer for fails the run before the deploy, so a page never loses its
- * version because GitHub did not answer.
+ * newest releases published now, and deploys only when the live site version
+ * equals the version of the release tag it built. A new, deleted or changed
+ * newest release means rebuild. An unreadable live file (missing, an error
+ * answer, not JSON) fails the run: it is never an outdated verdict, which
+ * would redeploy every 30 minutes. A tool GitHub does not answer for fails
+ * the run before the deploy, so a page never loses its version.
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -16,8 +17,11 @@ import { resolve } from 'node:path';
 import {
   checkForRefresh,
   compareToolReleases,
+  LiveReleasesUnreadableError,
   readCurrentReleases,
+  readLiveReleases,
   selectNewestRelease,
+  SITE_KEY,
   ToolReleasesApiError,
   trackedTools,
   type FetchLike,
@@ -32,9 +36,12 @@ const EXPS: TrackedExperiment[] = [
   { id: 'letria', github: 'https://github.com/UniverLab/letria' },
 ];
 
-const LIVE = 'https://univerlab.org';
+// The production address of the Pages project: univerlab.org answers GitHub
+// runners with a challenge, so the refresh must never read it from there.
+const LIVE = 'https://univerlab.pages.dev';
 const CANOPY = 'UniverLab/harness-canopy';
 const LETRIA = 'UniverLab/letria';
+const SITE = '1.41.1';
 
 const release = (tag: string, publishedAt = '2026-09-20T10:00:00Z') => ({
   tag_name: tag,
@@ -49,6 +56,12 @@ const entry = (tag: string) => ({
   version: tag,
   publishedAt: '2026-09-20T10:00:00Z',
   url: `https://github.com/UniverLab/x/releases/tag/${tag}`,
+});
+
+/** A live file as a build of `site` publishes it. */
+const liveFile = (tools: ToolReleaseMap, site = SITE): Record<string, unknown> => ({
+  [SITE_KEY]: site,
+  ...tools,
 });
 
 interface StubOptions {
@@ -146,14 +159,18 @@ describe('trackedTools', () => {
 });
 
 describe('compareToolReleases', () => {
-  const live: ToolReleaseMap = { [CANOPY]: entry('v0.6.0'), [LETRIA]: entry('v0.9.0') };
+  const tools: ToolReleaseMap = { [CANOPY]: entry('v0.6.0'), [LETRIA]: entry('v0.9.0') };
+  const live = liveFile(tools);
 
-  it('matches when every version is the newest published', () => {
-    expect(compareToolReleases(live, { ...live }).outdated).toBe(false);
+  it('matches when the site version and every release are the newest published', () => {
+    expect(compareToolReleases(live, { ...tools }, SITE)).toEqual({
+      outdated: false,
+      reason: 'live tool releases match the newest published releases',
+    });
   });
 
   it('is outdated when a newer release is published', () => {
-    const res = compareToolReleases(live, { ...live, [CANOPY]: entry('v0.7.0') });
+    const res = compareToolReleases(live, { ...tools, [CANOPY]: entry('v0.7.0') }, SITE);
     expect(res.outdated).toBe(true);
     expect(res.reason).toContain(CANOPY);
   });
@@ -161,29 +178,51 @@ describe('compareToolReleases', () => {
   it('is outdated when the newest release was deleted', () => {
     // v0.9.0 deleted on GitHub: v0.8.0 is newest again, but the live site
     // was built with v0.9.0.
-    const res = compareToolReleases(live, { ...live, [LETRIA]: entry('v0.8.0') });
+    const res = compareToolReleases(live, { ...tools, [LETRIA]: entry('v0.8.0') }, SITE);
     expect(res.outdated).toBe(true);
     expect(res.reason).toContain(LETRIA);
   });
 
   it('is outdated when a tool loses all its releases', () => {
-    const res = compareToolReleases(live, { ...live, [LETRIA]: null });
+    const res = compareToolReleases(live, { ...tools, [LETRIA]: null }, SITE);
     expect(res.outdated).toBe(true);
     expect(res.reason).toContain(LETRIA);
   });
 
   it('is outdated when the live file tracks a tool the site no longer does', () => {
-    const res = compareToolReleases({ ...live, 'UniverLab/retired': entry('v1.0.0') }, live);
+    const res = compareToolReleases(
+      { ...live, 'UniverLab/retired': entry('v1.0.0') },
+      tools,
+      SITE,
+    );
     expect(res.outdated).toBe(true);
     expect(res.reason).toContain('UniverLab/retired');
   });
 
-  it('treats a missing or unreadable live file as outdated, never as a match', () => {
-    for (const bad of [null, undefined, 'v0.6.0', 42, [], [entry('v0.6.0')]]) {
-      const res = compareToolReleases(bad, live);
-      expect(res.outdated).toBe(true);
-      expect(res.reason).toMatch(/missing or unreadable/);
-    }
+  it('never counts the site key as a tool the site no longer tracks', () => {
+    expect(compareToolReleases(live, { ...tools }, SITE).outdated).toBe(false);
+  });
+
+  it('equal live site version: compares the tools and deploys when one moved', () => {
+    const res = compareToolReleases(live, { ...tools, [CANOPY]: entry('v0.7.0') }, SITE);
+    expect(res.outdated).toBe(true);
+  });
+
+  it('different live site version: skips the deploy and names both versions', () => {
+    // A newer site release is live before its tag exists: the built tag is
+    // still 1.41.1 here while the live file says 1.42.0.
+    const res = compareToolReleases(liveFile(tools, '1.42.0'), { ...tools, [CANOPY]: entry('v0.7.0') }, SITE);
+    expect(res.outdated).toBe(false);
+    expect(res.reason).toContain('1.42.0');
+    expect(res.reason).toContain(SITE);
+    expect(res.reason).toMatch(/skipping the deploy/);
+  });
+
+  it('a live file without the site key (predates it) skips the deploy and says so', () => {
+    const res = compareToolReleases({ ...tools }, { ...tools, [CANOPY]: entry('v0.7.0') }, SITE);
+    expect(res.outdated).toBe(false);
+    expect(res.reason).toContain('null');
+    expect(res.reason).toContain(SITE);
   });
 });
 
@@ -192,11 +231,11 @@ describe('checkForRefresh with a stubbed fetch', () => {
     [CANOPY]: { body: canopyTag ? [release(canopyTag)] : [] },
     [LETRIA]: { body: [release(letriaTag)] },
   });
+  const tools: ToolReleaseMap = { [CANOPY]: entry('v0.6.0'), [LETRIA]: entry('v0.9.0') };
 
   it('does nothing when the live releases match the newest published', () => {
-    const live: ToolReleaseMap = { [CANOPY]: entry('v0.6.0'), [LETRIA]: entry('v0.9.0') };
     return expect(
-      checkForRefresh(LIVE, stubFetch({ liveBody: live, lists: listsFor('v0.6.0') }), undefined, EXPS),
+      checkForRefresh(LIVE, stubFetch({ liveBody: liveFile(tools), lists: listsFor('v0.6.0') }), undefined, EXPS, SITE),
     ).resolves.toEqual({
       outdated: false,
       reason: 'live tool releases match the newest published releases',
@@ -204,62 +243,106 @@ describe('checkForRefresh with a stubbed fetch', () => {
   });
 
   it('rebuilds when a newer release is published', async () => {
-    const live: ToolReleaseMap = { [CANOPY]: entry('v0.6.0'), [LETRIA]: entry('v0.9.0') };
     const res = await checkForRefresh(
       LIVE,
-      stubFetch({ liveBody: live, lists: listsFor('v0.7.0') }),
+      stubFetch({ liveBody: liveFile(tools), lists: listsFor('v0.7.0') }),
       undefined,
       EXPS,
+      SITE,
     );
     expect(res.outdated).toBe(true);
     expect(res.reason).toContain(CANOPY);
   });
 
   it('rebuilds when the newest release was deleted', async () => {
-    const live: ToolReleaseMap = { [CANOPY]: entry('v0.7.0'), [LETRIA]: entry('v0.9.0') };
+    const live = liveFile({ [CANOPY]: entry('v0.7.0'), [LETRIA]: entry('v0.9.0') });
     const res = await checkForRefresh(
       LIVE,
       stubFetch({ liveBody: live, lists: listsFor('v0.6.0') }),
       undefined,
       EXPS,
+      SITE,
     );
     expect(res.outdated).toBe(true);
     expect(res.reason).toContain(CANOPY);
   });
 
-  it('treats a missing live file as outdated', async () => {
+  it('skips a deploy whose live site version differs from the built tag', async () => {
     const res = await checkForRefresh(
+      LIVE,
+      stubFetch({ liveBody: liveFile(tools, '1.42.0'), lists: listsFor('v0.7.0') }),
+      undefined,
+      EXPS,
+      SITE,
+    );
+    expect(res.outdated).toBe(false);
+    expect(res.reason).toContain('1.42.0');
+  });
+
+  it('reads the live file from the Pages production address, never univerlab.org', async () => {
+    const seen: string[] = [];
+    const fetchFn: FetchLike = async (url, init) => {
+      seen.push(url);
+      return stubFetch({ liveBody: liveFile(tools), lists: listsFor('v0.6.0') })(url, init);
+    };
+    await checkForRefresh(LIVE, fetchFn, undefined, EXPS, SITE);
+    expect(seen).toContain('https://univerlab.pages.dev/tool-releases.json');
+    expect(seen.some((u) => u.includes('univerlab.org'))).toBe(false);
+  });
+
+  it('fails the run, not an outdated verdict, when the live file is missing', async () => {
+    const err = await checkForRefresh(
       LIVE,
       stubFetch({ liveStatus: 404, lists: listsFor('v0.6.0') }),
       undefined,
       EXPS,
-    );
-    expect(res.outdated).toBe(true);
-    expect(res.reason).toMatch(/HTTP 404/);
+      SITE,
+    ).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(LiveReleasesUnreadableError);
+    expect((err as Error).message).toMatch(/HTTP 404/);
+    expect((err as Error).message).toContain(`${LIVE}/tool-releases.json`);
   });
 
-  it('treats an unreadable live file as outdated', async () => {
-    for (const liveBody of [new SyntaxError('bad json'), 'not an object', [entry('v0.6.0')]]) {
-      const res = await checkForRefresh(
+  it('fails the run, not an outdated verdict, when the live file cannot be reached', async () => {
+    await expect(
+      checkForRefresh(LIVE, stubFetch({ liveThrows: true, lists: listsFor('v0.6.0') }), undefined, EXPS, SITE),
+    ).rejects.toBeInstanceOf(LiveReleasesUnreadableError);
+  });
+
+  it('fails the run, not an outdated verdict, when the live file is unreadable', async () => {
+    for (const liveBody of [new SyntaxError('bad json'), 'not an object', [entry('v0.6.0')], null]) {
+      const err = await checkForRefresh(
         LIVE,
         stubFetch({ liveBody, lists: listsFor('v0.6.0') }),
         undefined,
         EXPS,
-      );
-      expect(res.outdated).toBe(true);
+        SITE,
+      ).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(LiveReleasesUnreadableError);
+      expect((err as Error).message).toContain('tool-releases.json');
     }
   });
 
   it('fails when GitHub does not answer, naming the tool', async () => {
-    const live: ToolReleaseMap = { [CANOPY]: entry('v0.6.0'), [LETRIA]: entry('v0.9.0') };
     await expect(
       checkForRefresh(
         LIVE,
-        stubFetch({ liveBody: live, lists: { ...listsFor('v0.6.0'), [CANOPY]: { status: 500, body: [] } } }),
+        stubFetch({
+          liveBody: liveFile(tools),
+          lists: { ...listsFor('v0.6.0'), [CANOPY]: { status: 500, body: [] } },
+        }),
         undefined,
         EXPS,
+        SITE,
       ),
     ).rejects.toThrow(new RegExp(`${CANOPY}.*HTTP 500`));
+  });
+});
+
+describe('readLiveReleases', () => {
+  it('returns the parsed object, site key included', async () => {
+    const body = liveFile({ [CANOPY]: entry('v0.6.0') });
+    await expect(readLiveReleases(LIVE, stubFetch({ liveBody: body }))).resolves.toEqual(body);
   });
 });
 
@@ -358,6 +441,30 @@ describe('site-refresh wiring', () => {
     expect(workflow).not.toContain('continue-on-error');
     const check = readFileSync(resolve(ROOT, 'scripts/check-tool-releases.mjs'), 'utf8');
     expect(check).toContain('process.exit(1)');
+  });
+
+  it('reads the live file from the Pages production address in the check and the re-check', () => {
+    expect(workflow.match(/SITE_URL: https:\/\/univerlab\.pages\.dev/g)).toHaveLength(2);
+    expect(workflow).not.toContain('SITE_URL: https://univerlab.org');
+    const check = readFileSync(resolve(ROOT, 'scripts/check-tool-releases.mjs'), 'utf8');
+    expect(check).toContain("'https://univerlab.pages.dev'");
+    expect(check).not.toContain('https://univerlab.org');
+  });
+
+  it('builds the refresh with strict release reading, and only the refresh does', () => {
+    expect(workflow.match(/release-reading: strict/g)).toHaveLength(1);
+    expect(production).not.toContain('release-reading');
+    expect(readFileSync(resolve(ROOT, '.github/workflows/deploy-preview.yml'), 'utf8')).not.toContain(
+      'release-reading',
+    );
+    expect(build).toContain("default: 'lenient'");
+    expect(build).toContain('RELEASE_READING: ${{ inputs.release-reading }}');
+  });
+
+  it('logs why a skipped deploy skipped, from the re-check reason', () => {
+    expect(workflow).toContain("steps.recheck.outputs.reason");
+    expect(workflow).toContain('Skipping the deploy:');
+    expect(workflow).not.toContain('already matches the newest published releases');
   });
 
   it('skips quietly when the last release predates the refresh tracking', () => {

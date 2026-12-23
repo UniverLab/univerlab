@@ -3,6 +3,7 @@
  * and its two consumers: the build action (scripts/stable-release-tag.ts +
  * .github/actions/build-site/action.yml) and the tool pages (LabPlate + seal).
  */
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -115,6 +116,41 @@ describe('build action uses the shared rule', () => {
   it('the tag script shares the rule instead of reimplementing it', () => {
     expect(script).toContain('selectStableRelease');
     expect(script).toContain('src/lib/stable-release.ts');
+  });
+});
+
+describe('docs tag choice for the stable docs checkouts', () => {
+  // Runs the real tag script the build action pipes `gh api` into.
+  const TAG_SCRIPT = resolve(REPO, 'scripts/stable-release-tag.ts');
+  const tagFor = (stdin: string) =>
+    spawnSync(process.execPath, [TAG_SCRIPT], { input: stdin, encoding: 'utf8' });
+
+  it('prints the highest stable tag of a list that was read', () => {
+    const res = tagFor(JSON.stringify([stable('v0.5.0'), stable('v0.6.0')]));
+    expect(res.status).toBe(0);
+    expect(res.stdout).toBe('v0.6.0\n');
+  });
+
+  it('a list that was read with no stable release prints nothing and exits 0: the default branch stays', () => {
+    const res = tagFor(JSON.stringify([{ ...stable('v1.0.0'), prerelease: true }]));
+    expect(res.status).toBe(0);
+    expect(res.stdout).toBe('');
+  });
+
+  it('an unreadable list fails: empty input, not JSON, or not a list', () => {
+    for (const stdin of ['', 'Not Found', '{"message":"Not Found"}']) {
+      const res = tagFor(stdin);
+      expect(res.status).not.toBe(0);
+      expect(res.stdout).toBe('');
+      expect(res.stderr).toMatch(/stable-release-tag: the releases list is not/);
+    }
+  });
+
+  it('the build action fails on an unreadable list instead of falling back to the default branch', () => {
+    const action = readFileSync(resolve(REPO, '.github/actions/build-site/action.yml'), 'utf8');
+    expect(action).toContain('list=$(gh api "repos/UniverLab/${repo}/releases?per_page=100")');
+    expect(action).toContain('tag=$(printf \'%s\' "$list" | node scripts/stable-release-tag.ts)');
+    expect(action).not.toMatch(/stable-release-tag\.ts \|\| true/);
   });
 });
 
