@@ -3,6 +3,7 @@
  *  exposed token. Every failure path resolves to null and logs one warning
  *  line; the build never fails because a release could not be read. */
 import { parseGitHubUrl } from './github-sync';
+import { selectStableRelease } from './stable-release';
 
 export interface ReleaseInfo {
   version: string; // tag_name verbatim, e.g. 'v0.9.0'
@@ -39,7 +40,7 @@ async function fetchRelease(github: string): Promise<ReleaseInfo | null> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
   try {
-    const res = await fetch(`https://api.github.com/repos/${slug}/releases/latest`, {
+    const res = await fetch(`https://api.github.com/repos/${slug}/releases?per_page=100`, {
       headers,
       signal: ctrl.signal,
     });
@@ -55,35 +56,25 @@ async function fetchRelease(github: string): Promise<ReleaseInfo | null> {
       warn(slug, `HTTP ${res.status}`);
       return null;
     }
-    let body: {
-      tag_name?: string;
-      published_at?: string | null;
-      created_at?: string | null;
-      html_url?: string;
-      draft?: boolean;
-      prerelease?: boolean;
-    };
+    let body: unknown;
     try {
-      body = (await res.json()) as typeof body;
+      body = (await res.json()) as unknown;
     } catch (err) {
       warn(slug, `invalid JSON: ${err instanceof Error ? err.message : String(err)}`);
       return null;
     }
-    const version = typeof body?.tag_name === 'string' ? body.tag_name.trim() : '';
-    const publishedAt = body?.published_at ?? body?.created_at ?? '';
-    if (!version || !publishedAt) {
-      warn(slug, 'payload missing tag_name/published_at');
+    if (!Array.isArray(body)) {
+      warn(slug, 'unexpected payload: releases list is not an array');
       return null;
     }
-    if (body.draft || body.prerelease) {
-      warn(slug, 'draft/prerelease release — omitted');
+    // Highest stable release by semver — never GitHub's "Latest" mark, which
+    // can stay stuck on an older release after a newer one is published.
+    const stable = selectStableRelease(body, slug);
+    if (!stable) {
+      warn(slug, 'no stable release — omitted');
       return null;
     }
-    return {
-      version,
-      publishedAt,
-      url: body.html_url || `https://github.com/${slug}/releases/tag/${version}`,
-    };
+    return stable;
   } catch (err) {
     warn(
       slug,

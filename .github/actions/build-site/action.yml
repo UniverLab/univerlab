@@ -28,15 +28,26 @@ runs:
     # refuses to date a shallow repo — which is the correct fallback, but it
     # would silently cost every page its freshness signal. Full history is
     # what makes the dates real.
+    # Node 24 first: the tag script below runs as a native TypeScript file.
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '24'
+        cache: npm
+        cache-dependency-path: univerlab/package-lock.json
     # Canopy's docs come from its latest published release, never from main:
     # main documents features before the release that ships them.
-    - name: Read Canopy's latest release
+    # Same rule as the tool pages (src/lib/stable-release.ts): highest stable
+    # release by semver, never GitHub's "Latest" mark — the old lookup read
+    # the marked release, which stayed stuck on 0.5.0 for two weeks after
+    # 0.6.0 was published.
+    - name: Read Canopy's latest stable release
       id: canopy-release
+      working-directory: univerlab
       shell: bash
       env:
         GH_TOKEN: ${{ inputs.github-token }}
       run: |
-        tag=$(gh release view --repo UniverLab/harness-canopy --json tagName --jq .tagName)
+        tag=$(gh api 'repos/UniverLab/harness-canopy/releases?per_page=100' | node scripts/stable-release-tag.ts)
         [ -n "$tag" ] || { echo "::error::Canopy has no published release to read docs from"; exit 1; }
         echo "tag=$tag" >> "$GITHUB_OUTPUT"
     - uses: actions/checkout@v4
@@ -122,12 +133,6 @@ runs:
         path: facetmedia
         sparse-checkout: docs
         fetch-depth: 0
-
-    - uses: actions/setup-node@v4
-      with:
-        node-version: '24'
-        cache: npm
-        cache-dependency-path: univerlab/package-lock.json
 
     - name: Build
       working-directory: univerlab
