@@ -28,7 +28,7 @@ const releaseAge = release ? releaseAgeLabel(release.publishedAt, lang) : '';
     <><span class="lp-sep"> · </span><a class="lp-release" href={release.url} target="_blank" rel="noopener noreferrer">{t.plate.release} {release.version}{releaseAge && <> · {releaseAge}</>}</a></>
   )}
   {exp.citation && (
-    <><span class="lp-sep"> · </span><a class="lp-doi" href={`https://doi.org/${exp.citation.doi}`} target="_blank" rel="noopener noreferrer">DOI {exp.citation.doi}</a></>
+    <><span class="lp-sep"> · </span><a class="lp-doi" href={`https://doi.org/${exp.citation.doi}`} target="_blank" rel="noopener noreferrer" aria-label={`DOI ${exp.citation.doi} · ${t.plate.doiAllVersions}`}>DOI {exp.citation.doi} · {t.plate.doiAllVersions}</a></>
   )}
   <span data-plate-seg="roadmap" hidden><span class="lp-sep"> · </span><span class="lp-roadmap">{t.plate.roadmap}: <span data-plate-roadmap></span></span></span>
   <span data-plate-seg="lastlog" hidden><span class="lp-sep"> · </span><span class="lp-lastlog" data-plate-lastlog></span></span>

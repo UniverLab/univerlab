@@ -1,0 +1,184 @@
+name: Site refresh (tool releases)
+
+# The versions, docs and release dates on univerlab.org follow the tools'
+# releases by themselves instead of waiting for the next release of the site.
+# Every 30 minutes (and by hand) this compares the releases the live site was
+# built with — dist/tool-releases.json, published by every site build — against
+# the newest releases published now, and rebuilds when they differ. Polling is
+# deliberate: it needs no cross-repository token in every tool and it also
+# covers releases made by hand.
+#
+# The live file is read from the Pages project's production address
+# (univerlab.pages.dev), which GitHub runners can read; univerlab.org answers
+# them with a challenge. A live file that is missing, answers with an error or
+# is not JSON fails the run: nothing is built or deployed.
+#
+# It deploys only when the live site's version (the `site` key of the live
+# file) equals the version of the release tag it builds. A newer site release
+# that is live before its tag exists skips the deploy, and the log says so.
+#
+# The rebuild checks out the site's last release tag, never main, so work
+# merged but not released is not published; it creates no tag and does not
+# change the site's version. It builds with strict release reading: a tool
+# GitHub does not answer for fails the build instead of shipping a page that
+# lost its version. It deploys only the Cloudflare Pages site: no worker is
+# deployed, and no worker secret is available to this workflow. The production
+# environment and its approval stay as they are.
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+# Read-only: this workflow never pushes, tags or releases anything.
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check tool releases
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      outdated: ${{ steps.check.outputs.outdated }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # The last release tag reachable from main, through an environment
+      # variable — never interpolated into the script text.
+      - name: Resolve the last release tag
+        id: tag
+        run: |
+          TAG="$(git describe --tags --abbrev=0 --match 'v*' HEAD)"
+          [ -n "$TAG" ] || { echo '::error::no release tag reachable from HEAD'; exit 1; }
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      # The tool list comes from the site's own data at its last release, so
+      # the check compares exactly the tools the live build published.
+      - name: Check out the last release
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          git checkout "$TAG"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      # Exit 0 with outdated=true/false; exit 1 when the live file or a tool
+      # release cannot be read at all, failing the run before any deploy.
+      - name: Compare live tool releases with the newest published
+        id: check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SITE_URL: https://univerlab.pages.dev
+        run: |
+          # The last release predates the refresh tracking (no compare script
+          # at its tag): a refresh of that tag could not publish
+          # tool-releases.json anyway, so there is nothing to do until the
+          # next site release ships it. Skip quietly instead of failing.
+          if [ ! -f scripts/check-tool-releases.mjs ]; then
+            echo 'outdated=false' >> "$GITHUB_OUTPUT"
+            echo 'the last release predates tool-releases tracking; waiting for the next site release'
+            exit 0
+          fi
+          node scripts/check-tool-releases.mjs
+
+  refresh:
+    name: Refresh the site
+    needs: check
+    if: needs.check.outputs.outdated == 'true'
+    # Separate from production, whose approval stays as it is. The owner
+    # creates this environment with CLOUDFLARE_API_TOKEN and
+    # CLOUDFLARE_ACCOUNT_ID.
+    environment: site-refresh
+    # One deploy at a time, shared with the production deploy job: a refresh
+    # that waited behind a site release re-checks before it deploys, so it
+    # never replaces a newer site with an older one. Never cancel: a deploy
+    # interrupted mid-flight serves half a site.
+    concurrency:
+      group: site-deploy
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: univerlab
+          # Full history: the build reads dates from this repo's git log, and
+          # the refresh checks out the last release tag below.
+          fetch-depth: 0
+
+      # The site's last release tag, never main: merged-but-unreleased work
+      # stays unpublished. No tag is created and the version does not change.
+      - name: Check out the last release
+        working-directory: univerlab
+        env:
+          TAG: ${{ needs.check.outputs.tag }}
+        run: |
+          git checkout "$TAG"
+
+      - name: Build at the highest stable tool docs
+        uses: ./univerlab/.github/actions/build-site
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          turnstile-site-key: ${{ secrets.TURNSTILE_SITE_KEY }}
+          # Repository variable: set BOOKING_LIVE to true or false and re-run, no commit.
+          booking-live: ${{ vars.BOOKING_LIVE || 'false' }}
+          # Docs of the tools whose docs are read at a branch today (other
+          # than the pinned facet repositories) are read at each tool's
+          # highest stable release, so a refresh never publishes docs of
+          # unreleased features. A tool without a stable release keeps its
+          # current source.
+          docs-source: stable
+          # The refresh deploys without approval: a tool release GitHub does
+          # not answer for fails the build (see the build action).
+          release-reading: strict
+
+      # A refresh that waited behind a site release checks again before it
+      # deploys: when the live site already matches, or runs another site
+      # version, the deploy is skipped and the reason is logged.
+      - name: Re-check tool releases before deploying
+        id: recheck
+        working-directory: univerlab
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SITE_URL: https://univerlab.pages.dev
+        run: node scripts/check-tool-releases.mjs
+
+      - name: Report why the deploy is skipped
+        if: steps.recheck.outputs.outdated != 'true'
+        env:
+          REASON: ${{ steps.recheck.outputs.reason }}
+        run: |
+          printf 'Skipping the deploy: %s\n' "$REASON"
+
+      # Each secret is guarded on its own, naming the missing one.
+      - name: Refuse to deploy without Cloudflare credentials
+        if: steps.recheck.outputs.outdated == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          [ -n "$CLOUDFLARE_API_TOKEN" ] || { echo '::error::site-refresh is missing the CLOUDFLARE_API_TOKEN secret'; exit 1; }
+          [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || { echo '::error::site-refresh is missing the CLOUDFLARE_ACCOUNT_ID secret'; exit 1; }
+
+      # Only the Cloudflare Pages site. No worker is deployed, and no worker
+      # secret is available to this job.
+      - name: Publish to Cloudflare Pages
+        if: steps.recheck.outputs.outdated == 'true'
+        id: pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: '4.111.0'
+          workingDirectory: univerlab
+          command: pages deploy dist --project-name=univerlab
+
+      # The same live checks as the site release, not a copy.
+      - name: Verify the agent-facing surface is live
+        if: steps.recheck.outputs.outdated == 'true'
+        env:
+          BASE: ${{ steps.pages.outputs.deployment-url }}
+        run: bash univerlab/scripts/verify-live.sh

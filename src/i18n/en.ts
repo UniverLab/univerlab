@@ -628,7 +628,7 @@ export const en = {
   },
   labStrip: { lab: 'UniverLab · open laboratory' },
   sites: { nav: 'UniverLab sites' },
-  plate: { roadmap: 'roadmap', lastLog: 'last log', none: '—', release: 'release' },
+  plate: { roadmap: 'roadmap', lastLog: 'last log', none: '—', release: 'release', doiAllVersions: 'covers all versions' },
   hints: { palette: 'Press <kbd>/</kbd> for commands', themeMark: 'The sun and the moon at the top switch between day and night', branch: 'The branch label opens a small terminal trace' },
   whatsappBubble,
   novena,
