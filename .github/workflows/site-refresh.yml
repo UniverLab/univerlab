@@ -150,7 +150,8 @@ jobs:
         if: steps.recheck.outputs.outdated != 'true'
         env:
           REASON: ${{ steps.recheck.outputs.reason }}
-        run: printf 'Skipping the deploy: %s\n' "$REASON"
+        run: |
+          printf 'Skipping the deploy: %s\n' "$REASON"
 
       # Each secret is guarded on its own, naming the missing one.
       - name: Refuse to deploy without Cloudflare credentials

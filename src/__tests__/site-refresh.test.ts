@@ -287,7 +287,7 @@ describe('checkForRefresh with a stubbed fetch', () => {
     };
     await checkForRefresh(LIVE, fetchFn, undefined, EXPS, SITE);
     expect(seen).toContain('https://univerlab.pages.dev/tool-releases.json');
-    expect(seen.some((u) => u.includes('univerlab.org'))).toBe(false);
+    expect(seen.map((u) => new URL(u).hostname)).not.toContain('univerlab.org');
   });
 
   it('fails the run, not an outdated verdict, when the live file is missing', async () => {
