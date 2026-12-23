@@ -1,13 +1,15 @@
 /**
- * The release deploy's "Verify the agent-facing surface is live" step used to
- * read the skill URL from the agent-skills index once. `wrangler pages deploy`
- * returns before Pages promotes the deployment, so an early read can be an
- * empty body, which left the URL blank and passed it to curl — the run failed
- * with `curl: option : blank argument` and "served Content-Type ''" even though
- * the deployment was fine (run 48485818143, 2026-12-10).
+ * The release deploy's "Verify the agent-facing surface is live" checks used
+ * to read the skill URL from the agent-skills index once. `wrangler pages
+ * deploy` returns before Pages promotes the deployment, so an early read can
+ * be an empty body, which left the URL blank and passed it to curl — the run
+ * failed with `curl: option : blank argument` and "served Content-Type ''"
+ * even though the deployment was fine (run 48485818143, 2026-12-10).
  *
- * This runs the step's own shell body against a stubbed curl, so a regression
- * is caught at PR time rather than seen in a release log.
+ * The checks live once in scripts/verify-live.sh, shared by the site release
+ * and the site refresh. This runs the script's own body against a stubbed
+ * curl, so a regression is caught at PR time rather than seen in a release
+ * log.
  */
 import { execFileSync } from 'child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
@@ -42,20 +44,12 @@ const INDEX_JSON = [
   '',
 ].join('\n');
 
-/** The step's `run:` body: its own lines with the 10-space YAML indent removed. */
+/** The shared verify script, plus proof the release deploy calls it with BASE. */
 function stepBody(): string {
   const workflow = readFileSync(resolve(ROOT, '.github/workflows/deploy-production.yml'), 'utf8');
-  const chunk = workflow
-    .split(/^ {6}- name: /m)
-    .find((s) => s.startsWith('Verify the agent-facing surface is live'));
-  if (!chunk) throw new Error('the verify step is missing from deploy-production.yml');
-  // `env:` values are indented like the body, so start after `run: |`.
-  const body = chunk.slice(chunk.indexOf('run: |') + 'run: |'.length);
-  return body
-    .split('\n')
-    .filter((line) => line.startsWith('          '))
-    .map((line) => line.slice(10))
-    .join('\n');
+  expect(workflow).toContain('bash univerlab/scripts/verify-live.sh');
+  expect(workflow).toContain('BASE: ${{ steps.pages.outputs.deployment-url }}');
+  return readFileSync(resolve(ROOT, 'scripts/verify-live.sh'), 'utf8');
 }
 
 /**
@@ -106,7 +100,7 @@ function runStep(emptyReads: number): { status: number; output: string } {
       stdio: ['ignore', 'pipe', 'pipe'],
       env: {
         ...process.env,
-        DEPLOYMENT_URL: 'https://t.pages.dev',
+        BASE: 'https://t.pages.dev',
         EMPTY_READS: String(emptyReads),
       },
     });

@@ -15,6 +15,10 @@ inputs:
     description: "'true' once booking.univerlab.org answers; shows the booking form instead of the WhatsApp fallback."
     required: false
     default: 'false'
+  docs-source:
+    description: "'branch' reads every tool's docs from its default branch; 'stable' reads them from each tool's highest stable release instead. The release deploy keeps 'branch'; the site refresh passes 'stable' so an automatic rebuild never publishes docs of unreleased features."
+    required: false
+    default: 'branch'
 runs:
   using: composite
   steps:
@@ -57,21 +61,42 @@ runs:
         path: harness-canopy
         sparse-checkout: docs
         fetch-depth: 0
+    # Stable docs, only when the caller asks (the site refresh): each tool's
+    # docs are read at its highest stable release, the same rule the tool
+    # pages use for the version on the page — so an automatic rebuild never
+    # publishes docs of unreleased features. A tool with no stable release
+    # keeps its current source: an empty ref checks out the default branch.
+    # The release deploy keeps `docs-source: branch` and skips these steps.
+    - name: Read the stable docs tags
+      id: stable-docs
+      if: inputs.docs-source == 'stable'
+      working-directory: univerlab
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+      run: |
+        for repo in letria gitkit ghscaff demostage; do
+          tag=$(gh api "repos/UniverLab/${repo}/releases?per_page=100" | node scripts/stable-release-tag.ts || true)
+          echo "${repo}=${tag}" >> "$GITHUB_OUTPUT"
+        done
     - uses: actions/checkout@v4
       with:
         repository: UniverLab/letria
+        ref: ${{ steps.stable-docs.outputs.letria }}
         path: letria
         sparse-checkout: docs
         fetch-depth: 0
     - uses: actions/checkout@v4
       with:
         repository: UniverLab/gitkit
+        ref: ${{ steps.stable-docs.outputs.gitkit }}
         path: gitkit
         sparse-checkout: docs
         fetch-depth: 0
     - uses: actions/checkout@v4
       with:
         repository: UniverLab/ghscaff
+        ref: ${{ steps.stable-docs.outputs.ghscaff }}
         path: ghscaff
         sparse-checkout: docs
         fetch-depth: 0
@@ -83,6 +108,7 @@ runs:
     - uses: actions/checkout@v4
       with:
         repository: UniverLab/demostage
+        ref: ${{ steps.stable-docs.outputs.demostage }}
         path: demostage
         sparse-checkout: docs
         fetch-depth: 0
@@ -149,3 +175,7 @@ runs:
       run: |
         npm ci
         npm run build
+        # The file the refresh workflow reads from the live site: the newest
+        # published release per tool, prereleases included. Fail-open per tool
+        # (see scripts/emit-tool-releases.mjs), so this never fails a release.
+        node scripts/emit-tool-releases.mjs
