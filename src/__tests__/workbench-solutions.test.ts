@@ -17,14 +17,14 @@ const LLMS = readFileSync(resolve(__dirname, '../../public/llms.txt'), 'utf8');
 const ASTRO = readFileSync(resolve(__dirname, '../../astro.config.mjs'), 'utf8');
 
 describe('workbench-solutions', () => {
-  it('both languages carry the same solutions keys with 6 kinds, 6 steps, 4 deliverables', () => {
+  it('both languages carry the same solutions keys with 6 kinds, 6 steps, 5 deliverables', () => {
     expect(Object.keys(en.workbench.solutions).sort()).toEqual(Object.keys(es.workbench.solutions).sort());
     for (const dict of [en.workbench.solutions, es.workbench.solutions]) {
       expect(dict.kinds.items).toHaveLength(6);
       for (const item of dict.kinds.items) expect(item).toHaveLength(2);
       expect(dict.how.steps).toHaveLength(6);
       for (const step of dict.how.steps) expect(step).toHaveLength(2);
-      expect(dict.deliver.items).toHaveLength(4);
+      expect(dict.deliver.items).toHaveLength(5);
       for (const item of dict.deliver.items) expect(item).toHaveLength(2);
       expect(typeof dict.price.kicker).toBe('string');
       expect(typeof dict.price.text).toBe('string');
