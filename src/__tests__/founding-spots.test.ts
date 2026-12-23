@@ -174,7 +174,7 @@ describe('retired founding offer markers and copy', () => {
     expect(workbench).toContain('{w.audits.cardLink}');
   });
   it('both languages carry the two audit tiers from the single price origin', () => {
-    expect(PRICES.auditDiagnostic).toEqual({ usd: 650, cop: 2_500_000 });
+    expect(PRICES.auditDiagnostic).toEqual({ usd: 400, cop: 1_500_000 });
     expect(PRICES.audit).toEqual({ usd: 1_500, cop: 5_800_000 });
     for (const d of [en, es]) {
       expect(d.workbench.audits.tiers.items).toHaveLength(2);

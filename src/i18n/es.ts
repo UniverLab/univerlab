@@ -919,7 +919,7 @@ export const es: Dict = {
     ] as [string, string][] },
     tags: { kicker: 'Servicios y precios', items: [
       ['Consulta', `USD ${PRICES.consultation.usd} / hora`, `En Colombia: ${formatCop(PRICES.consultation.cop, 'es')} COP / hora`, 'Una hora conmigo, la persona que construye este laboratorio, para analizar tu idea, problema o proceso. Exploro alternativas y te ayudo a identificar una solución técnicamente viable en automatización e inteligencia artificial. Cada respuesta sale de algo que ya construí, usé y rompí en el laboratorio.', 'Analizo tu caso contigo'],
-      ['Solución con agentes', `Desde USD ${PRICES.agents.usd}`, `En Colombia: desde ${formatCop(PRICES.agents.cop, 'es')} COP`, 'Tarifa base: cada trabajo lleva su cotización detallada. Construyo contigo la primera aplicación, con agentes de inteligencia artificial, automatización y WhatsApp, y te dejo la fábrica de software para seguir mejorándola. Incluye 30 días de soporte contados desde la instalación.', 'Construyo lo que necesitas'],
+      ['Tu fábrica de software', `Desde USD ${PRICES.agents.usd}`, `En Colombia: desde ${formatCop(PRICES.agents.cop, 'es')} COP`, 'Cada fábrica lleva su cotización detallada. Construyo contigo la primera aplicación, con agentes de inteligencia artificial, automatización y WhatsApp, y te dejo la fábrica de software para seguir mejorándola. Incluye 30 días de soporte contados desde la instalación.', 'Construyo lo que necesitas'],
       ['Auditoría', `Desde USD ${PRICES.auditDiagnostic.usd}`, `En Colombia: desde ${formatCop(PRICES.auditDiagnostic.cop, 'es')} COP`, 'Una revisión independiente de tus sistemas de inteligencia artificial y automatización, con evidencia reproducible para cada hallazgo. Identifico riesgos, verifico su comportamiento y documento hallazgos y oportunidades de mejora, con la hoja de ruta por escrito. Diagnóstico rápido o auditoría completa: lo acordamos por escrito.', 'Reviso lo que ya tienes'],
     ] as [string, string, string, string, string][] },
     freeCall: { figure: 'Gratis', cond: 'Miro lo que necesitas y te digo si el Banco de trabajo es el lugar indicado.' },
@@ -966,7 +966,7 @@ export const es: Dict = {
       ['Equipos que ya usan agentes', 'Tus agentes escriben código, atienden clientes o mueven datos, y quieres que dejen de fallar en silencio: grafos con compuertas reales, fallos que vuelven a su ruta, cuotas que no detienen el trabajo.'],
       ['Investigación y proyectos abiertos', 'Exploras una idea abierta o un proyecto de investigación: criterio técnico, experimentos reproducibles y documentación que otros pueden seguir.'],
     ] as [string, string][] },
-    policy: { kicker: 'Cancelaciones y reembolsos', summary: 'Cancela o mueve una sesión pagada hasta 24 horas antes y eliges: un nuevo espacio o la devolución de tu dinero. Si reservas con más de cinco días de anticipación también puedes retractarte dentro de los cinco días hábiles siguientes a la reserva. Las auditorías y las soluciones agénticas se pagan 50 % a la firma del encargo y 50 % a la entrega. Respondo entre las 07:00 y las 19:00, hora de Colombia, en días hábiles; lo que llegue fuera de ese horario lo respondo el siguiente día hábil.', link: 'Condiciones completas de cancelación y reembolso →', terms: 'Reservas del Banco de trabajo: cancelaciones y reembolsos', items: [
+    policy: { kicker: 'Cancelaciones y reembolsos', summary: 'Cancela o mueve una sesión pagada hasta 24 horas antes y eliges: un nuevo espacio o la devolución de tu dinero. Si reservas con más de cinco días de anticipación también puedes retractarte dentro de los cinco días hábiles siguientes a la reserva. Las auditorías y las fábricas de software se pagan 50 % a la firma del encargo y 50 % a la entrega. Respondo entre las 07:00 y las 19:00, hora de Colombia, en días hábiles; lo que llegue fuera de ese horario lo respondo el siguiente día hábil.', link: 'Condiciones completas de cancelación y reembolso →', terms: 'Reservas del Banco de trabajo: cancelaciones y reembolsos', items: [
       'Cancela o mueve una sesión pagada hasta 24 horas antes de que empiece y tú eliges: un nuevo espacio o la devolución completa de tu dinero.',
       'Con menos de 24 horas, la sesión se puede mover una vez sin costo; no se reembolsa, salvo por el derecho de retracto descrito abajo.',
       'Si llegas tarde, la sesión termina a la hora reservada; si no te conectas en los primeros 15 minutos, cuenta como dada.',
@@ -974,7 +974,7 @@ export const es: Dict = {
       'No hay sesión sin un pago confirmado: un pago que no se puede verificar libera el espacio.',
       'Los reembolsos vuelven por el mismo medio con que pagaste, en un plazo de 5 días hábiles.',
       'La primera llamada gratis se puede cancelar cuando quieras; solo avísame.',
-      'Las auditorías y las soluciones agénticas siguen los términos de su cotización escrita.',
+      'Las auditorías y las fábricas de software siguen los términos de su cotización escrita.',
       'Derecho de retracto: si reservas una sesión con más de cinco días de anticipación, puedes retractarte dentro de los 5 días hábiles siguientes a la reserva y recibir todo tu dinero, sin importar la regla de las 24 horas, salvo que el servicio ya haya empezado a pedido tuyo.',
     ] },
     money: { kicker: 'A dónde va el dinero', text: 'Lo que entra al Banco de trabajo paga el laboratorio: modelos de inteligencia artificial, cómputo e infraestructura. Las herramientas, los experimentos y lo que aprendo siguen abiertos.' },
@@ -1016,7 +1016,7 @@ export const es: Dict = {
       ] as [string, string][] },
       not: { kicker: 'Lo que una auditoría no es', text: 'Una auditoría no es una certificación ni una garantía de seguridad continua. No cotiza ni construye las correcciones. Sus hallazgos siguen privados hasta que apruebes su publicación.' },
       impl: { kicker: 'La implementación, un servicio aparte', paras: [
-        `Construir la solución agéntica que recomienda la auditoría es el servicio de solución agéntica del Banco de trabajo, desde USD ${PRICES.agents.usd} (desde ${formatCop(PRICES.agents.cop, 'es')} COP en Colombia): también puedes construirla con el informe o reservar horas de consulta pagadas.`,
+        `La auditoría es la puerta de entrada a tu fábrica de software: si después quieres montarla, es el servicio de fábrica de software del Banco de trabajo, desde USD ${PRICES.agents.usd} (desde ${formatCop(PRICES.agents.cop, 'es')} COP en Colombia): también puedes construir con el informe por tu cuenta o reservar horas de consulta pagadas.`,
         'Trae 30 días de soporte contados desde la instalación.',
         'No incluye tus suscripciones, tus harnesses ni tus tokens de modelos: son tus propias cuentas y tus propios costos.',
       ] },
@@ -1025,7 +1025,7 @@ export const es: Dict = {
         ['Diagnóstico', `USD ${PRICES.auditDiagnostic.usd}`, `En Colombia: ${formatCop(PRICES.auditDiagnostic.cop, 'es')} COP`, 'Alcance acotado: informe escrito con hallazgos, cada uno con evidencia reproducible, más la hoja de ruta en orden de prioridad. Sin copia aislada, sin página dedicada y sin verificación posterior.'],
         ['Auditoría completa', `USD ${PRICES.audit.usd}`, `En Colombia: ${formatCop(PRICES.audit.cop, 'es')} COP`, 'Revisión completa: copia aislada, página dedicada, informe en PDF, repositorio privado con checksums y una verificación de correcciones dentro de los 6 meses siguientes.'],
       ] as [string, string, string, string][] },
-      tiersNote: 'El alcance y el precio final quedan por escrito antes de empezar. Las auditorías y las soluciones agénticas se pagan 50 % a la firma del encargo y 50 % a la entrega.',
+      tiersNote: 'El alcance y el precio final quedan por escrito antes de empezar. Las auditorías y las fábricas de software se pagan 50 % a la firma del encargo y 50 % a la entrega.',
       cardLink: 'Qué reviso y qué recibes →',
       offers: { kicker: 'Publicación voluntaria', public: {
         title: 'Publicación voluntaria',

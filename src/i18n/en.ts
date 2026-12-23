@@ -924,7 +924,7 @@ export const en = {
     ] as [string, string][] },
     tags: { kicker: 'Services and prices', items: [
       ['Consultation', `USD ${PRICES.consultation.usd} / hour`, `COP ${formatCop(PRICES.consultation.cop, 'en')} / hour`, 'An hour with me, the person who builds this lab, to examine your idea, problem or process. I explore alternatives and help you identify a technically viable automation or artificial intelligence solution. Every answer comes from something I already built, used and broke in the lab.', 'I work through your case with you'],
-      ['Agent solution', `From USD ${PRICES.agents.usd}`, `In Colombia: from COP ${formatCop(PRICES.agents.cop, 'en')}`, 'Base rate: every job gets its own itemised quote. I build the first application with you, with artificial intelligence agents, automation and WhatsApp, and leave you the software factory to keep improving it. It includes 30 days of support counted from installation.', 'I build what you need'],
+      ['Your software factory', `From USD ${PRICES.agents.usd}`, `In Colombia: from COP ${formatCop(PRICES.agents.cop, 'en')}`, 'Every factory gets its own itemised quote. I build the first application with you, with artificial intelligence agents, automation and WhatsApp, and leave you the software factory to keep improving it. It includes 30 days of support counted from installation.', 'I build what you need'],
       ['Audit', `From USD ${PRICES.auditDiagnostic.usd}`, `In Colombia: from COP ${formatCop(PRICES.auditDiagnostic.cop, 'en')}`, 'An independent review of your automation and artificial intelligence systems, with reproducible evidence for every finding. I identify risks, verify their behavior, and document findings and opportunities for improvement, with the roadmap in writing. Rapid diagnostic or full audit: agreed in writing.', 'I review what you have'],
     ] as [string, string, string, string, string][] },
     freeCall: { figure: 'Free', cond: 'I look at what you need and tell you whether the Workbench is the right place for it.' },
@@ -971,7 +971,7 @@ export const en = {
       ['Teams that already run agents', 'Your agents write code, answer customers or move data, and you want them to stop failing in silence: graphs with real gates, failures that route back, quotas that do not stop the work.'],
       ['Research and open projects', 'You are exploring an open idea or a research project: technical judgement, reproducible experiments and documentation others can follow.'],
     ] as [string, string][] },
-    policy: { kicker: 'Cancellations and refunds', summary: 'Cancel or move a paid session up to 24 hours before it starts and get a new slot or your money back. If you book more than five days ahead you can also withdraw within five business days of booking. Audits and agentic solutions are paid 50 % when the order is signed and 50 % on delivery. I answer between 07:00 and 19:00 Colombia time on business days; anything arriving outside those hours is answered on the next business day.', link: 'Full cancellation and refund terms →', terms: 'Workbench bookings: cancellations and refunds', items: [
+    policy: { kicker: 'Cancellations and refunds', summary: 'Cancel or move a paid session up to 24 hours before it starts and get a new slot or your money back. If you book more than five days ahead you can also withdraw within five business days of booking. Audits and software factories are paid 50 % when the order is signed and 50 % on delivery. I answer between 07:00 and 19:00 Colombia time on business days; anything arriving outside those hours is answered on the next business day.', link: 'Full cancellation and refund terms →', terms: 'Workbench bookings: cancellations and refunds', items: [
       'Cancel or move a paid session up to 24 hours before it starts and you choose: a new slot or your money back in full.',
       'Less than 24 hours before, the session can be moved once at no cost; it is not refunded, except under the right of retraction below.',
       'If you join late, the session still ends at the booked time; if you do not join within 15 minutes of the start, it counts as given.',
@@ -979,7 +979,7 @@ export const en = {
       'No session is held without a confirmed payment: a payment that cannot be verified releases the slot.',
       'Refunds go back by the method you paid with, within 5 business days.',
       'The free first call can be cancelled at any time; just tell me.',
-      'Audits and agentic solutions follow the terms of their written quote.',
+      'Audits and software factories follow the terms of their written quote.',
       'Right of retraction: if you book a session more than five days ahead, you may withdraw within 5 business days of booking and get all your money back, whatever the 24-hour rule says, unless the service has already started at your request.',
     ] },
     money: { kicker: 'Where the money goes', text: 'What comes in at the bench pays for the lab: artificial intelligence models, compute and infrastructure. The tools, the experiments and what I learn stay open.' },
@@ -1021,7 +1021,7 @@ export const en = {
       ] as [string, string][] },
       not: { kicker: 'What an audit is not', text: 'An audit is not a certification or a guarantee of continuous security. It does not price or build the fixes. Its findings stay private until you approve publishing.' },
       impl: { kicker: 'The build, a separate service', paras: [
-        `Building the agentic solution the audit recommends is the Workbench's agentic-solution service, from USD ${PRICES.agents.usd} (from COP ${formatCop(PRICES.agents.cop, 'en')} in Colombia): you can also build it from the report or book paid consultation hours.`,
+        `The audit is the way in to your own software factory: if you then want one, it is the Workbench's software-factory service, from USD ${PRICES.agents.usd} (from COP ${formatCop(PRICES.agents.cop, 'en')} in Colombia): you can also build from the report on your own or book paid consultation hours.`,
         'It comes with 30 days of support counted from installation.',
         'It does not include your subscriptions, your harnesses or your model tokens: those are your own accounts and your own costs.',
       ] },
@@ -1030,7 +1030,7 @@ export const en = {
         ['Diagnostic', `USD ${PRICES.auditDiagnostic.usd}`, `In Colombia: from COP ${formatCop(PRICES.auditDiagnostic.cop, 'en')}`, 'Scoped work: a written report with findings, each with reproducible evidence, plus the roadmap in priority order. No isolated copy, no dedicated page and no later verification.'],
         ['Full audit', `USD ${PRICES.audit.usd}`, `In Colombia: from COP ${formatCop(PRICES.audit.cop, 'en')}`, 'The complete review: isolated copy, dedicated page, PDF report, private checksum repository and one verification of the fixes within 6 months.'],
       ] as [string, string, string, string][] },
-      tiersNote: 'The scope and the final price are agreed in writing before I start. Audits and agentic solutions are paid 50 % when the order is signed and 50 % on delivery.',
+      tiersNote: 'The scope and the final price are agreed in writing before I start. Audits and software factories are paid 50 % when the order is signed and 50 % on delivery.',
       cardLink: 'What I review and what you receive →',
       offers: { kicker: 'Voluntary publishing', public: {
         title: 'Voluntary publishing',

@@ -48,7 +48,7 @@ function sourceFiles(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-/** Only the digits, so `COP 550,000` and `550.000 COP` compare equal. */
+/** Only the digits, so `COP 3,000,000` and `3.000.000 COP` compare equal. */
 const digits = (s: string): string => s.replace(/\D/g, '');
 
 describe('cold audit: EXP filter on the homepage grid', () => {
@@ -103,17 +103,17 @@ describe('cold audit: prices have one origin', () => {
   it('pins the vigente prices in prices.ts', () => {
     expect(PRICES).toEqual({
       consultation: { usd: 45, cop: 150_000 },
-      agents: { usd: 150, cop: 550_000 },
-      auditDiagnostic: { usd: 650, cop: 2_500_000 },
+      agents: { usd: 780, cop: 3_000_000 },
+      auditDiagnostic: { usd: 400, cop: 1_500_000 },
       audit: { usd: 1_500, cop: 5_800_000 },
     });
   });
 
   it('groups thousands per language', () => {
-    expect(formatCop(550_000, 'en')).toBe('550,000');
-    expect(formatCop(550_000, 'es')).toBe('550.000');
-    expect(formatCop(2_500_000, 'en')).toBe('2,500,000');
-    expect(formatCop(2_500_000, 'es')).toBe('2.500.000');
+    expect(formatCop(3_000_000, 'en')).toBe('3,000,000');
+    expect(formatCop(3_000_000, 'es')).toBe('3.000.000');
+    expect(formatCop(1_500_000, 'en')).toBe('1,500,000');
+    expect(formatCop(1_500_000, 'es')).toBe('1.500.000');
     expect(formatCop(5_800_000, 'en')).toBe('5,800,000');
     expect(formatCop(5_800_000, 'es')).toBe('5.800.000');
   });
@@ -195,7 +195,7 @@ describe('cold audit: prices have one origin', () => {
       ],
       prices: PRICES,
     }) as { offers: { price: string; priceCurrency: string }[] };
-    expect(node.offers.map((o) => o.price)).toEqual(['45', '150', '650', '1500']);
+    expect(node.offers.map((o) => o.price)).toEqual(['45', '780', '400', '1500']);
     for (const offer of node.offers) expect(offer.priceCurrency).toBe('USD');
   });
 });

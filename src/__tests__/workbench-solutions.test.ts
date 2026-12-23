@@ -130,13 +130,13 @@ describe('workbench-solutions', () => {
     expect(es.workbench.solutions.lede).toContain('la construyo contigo');
   });
 
-  it('the price leads with USD 150 and keeps the peso line for Colombia', () => {
-    expect(es.workbench.solutions.price.text).toContain('USD 150');
-    expect(en.workbench.solutions.price.text).toContain('USD 150');
-    expect(es.workbench.solutions.price.text).not.toContain('550.000 COP');
-    expect(en.workbench.solutions.price.text).not.toContain('550,000');
-    expect(es.workbench.solutions.price.cop).toContain('550.000 COP');
-    expect(en.workbench.solutions.price.cop).toContain('550,000');
+  it('the price leads with USD 780 and keeps the peso line for Colombia', () => {
+    expect(es.workbench.solutions.price.text).toContain('USD 780');
+    expect(en.workbench.solutions.price.text).toContain('USD 780');
+    expect(es.workbench.solutions.price.text).not.toContain('3.000.000 COP');
+    expect(en.workbench.solutions.price.text).not.toContain('3,000,000');
+    expect(es.workbench.solutions.price.cop).toContain('3.000.000 COP');
+    expect(en.workbench.solutions.price.cop).toContain('3,000,000');
     expect(es.workbench.solutions.price.text).toMatch(/30 días de soporte/);
     expect(en.workbench.solutions.price.text).toMatch(/30 days of support/);
   });
