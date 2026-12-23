@@ -12,7 +12,7 @@ Different problems, one method: take work that lives in fragile, manual procedur
 - [Experiments](https://univerlab.org/experiments/): Every experiment of the lab, each with its machine: the tools you can install today, the research in progress, and what was archived.
 - [Status](https://univerlab.org/status/): Every experiment with its published version and deploy date, generated at build time from a single versioned file.
 - [Workbench audits](https://univerlab.org/workbench/audits/): What a Workbench audit reviews, how we work, what you receive and what it costs.
-- [Agentic solutions](https://univerlab.org/workbench/solutions/): What a Workbench agentic solution covers, how we work, what you receive and what it costs.
+- [Your business’s own tools](https://univerlab.org/workbench/solutions/): What I build for a business that wants its own tools, how I work, what you receive and the starting price.
 
 ## Experiments
 

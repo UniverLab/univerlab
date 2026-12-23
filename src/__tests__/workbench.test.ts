@@ -29,11 +29,11 @@ describe('workbench', () => {
     }
   });
 
-  it('the headline names the visitor idea or repeating task turned into an agent', () => {
-    expect(es.workbench.head).toContain('un agente que funciona');
-    expect(en.workbench.head).toContain('an agent that works');
-    expect(es.workbench.headEm).toBe('un agente que funciona.');
-    expect(en.workbench.headEm).toBe('an agent that works.');
+  it('the headline says a business can have its own tools', () => {
+    expect(es.workbench.head).toContain('sus propias herramientas');
+    expect(en.workbench.head).toContain('its own tools');
+    expect(es.workbench.headEm).toBe('sus propias herramientas');
+    expect(en.workbench.headEm).toBe('its own tools');
     expect(es.workbench.head).toContain(es.workbench.headEm);
     expect(en.workbench.head).toContain(en.workbench.headEm);
     expect(VIEW).toContain('<em>{w.headEm}</em>');
@@ -48,19 +48,21 @@ describe('workbench', () => {
     }
   });
 
-  it('the lede names the solo lab, the agent craft and the no-background-needed promise', () => {
+  it('the lede names the solo lab, the training and the periodic review', () => {
     expect(en.workbench.intro).toContain('This lab is me');
     expect(es.workbench.intro).toContain('Este laboratorio soy yo');
-    expect(en.workbench.intro).toContain('AI agents and automation');
-    expect(es.workbench.intro).toContain('agentes de inteligencia artificial y automatización');
-    expect(en.workbench.intro).toContain('written notes and a clear next step');
-    expect(es.workbench.intro).toContain('notas escritas y el siguiente paso claro');
+    expect(en.workbench.intro).toContain('train the person who will run it');
+    expect(es.workbench.intro).toContain('capacito a la persona que la va a operar');
+    expect(en.workbench.intro).toContain('review it over time');
+    expect(es.workbench.intro).toContain('la reviso cada cierto tiempo');
     expect(VIEW).toContain('{w.intro}');
   });
 
-  it('the headline turns the visitor idea into an agent in the first person', () => {
-    expect(es.workbench.head).toContain('Lo convierto en un agente que funciona');
-    expect(en.workbench.head).toContain('I turn it into an agent that works');
+  it('the headline needs no development team and the lede builds in the first person', () => {
+    expect(es.workbench.head).toContain('sin contratar un equipo de desarrollo');
+    expect(es.workbench.intro).toContain('construyo contigo la herramienta');
+    expect(en.workbench.head).toContain('without hiring a development team');
+    expect(en.workbench.intro).toContain('I build with you the tool');
   });
 
   it('the primary button books the free call, with a shorter phone label', () => {
@@ -133,8 +135,8 @@ describe('workbench', () => {
     expect(es.workbench.tags.items[0][3]).toContain('técnicamente viable');
     expect(en.workbench.tags.items[0][3]).toContain('I already built, used and broke');
     expect(es.workbench.tags.items[0][3]).toContain('construí, usé y rompí');
-    expect(en.workbench.tags.items[1][3]).toContain('I design and install');
-    expect(es.workbench.tags.items[1][3]).toContain('Diseño e instalo');
+    expect(en.workbench.tags.items[1][3]).toContain('I build with you the tool');
+    expect(es.workbench.tags.items[1][3]).toContain('Construyo contigo la herramienta');
     expect(en.workbench.tags.items[1][3]).toContain('WhatsApp');
     expect(es.workbench.tags.items[1][3]).toContain('WhatsApp');
     expect(en.workbench.tags.items[1][3]).toContain('30 days of support counted from installation');
@@ -149,8 +151,8 @@ describe('workbench', () => {
     expect(es.workbench.tags.items.map(([t]) => t)).toEqual(['Consulta', 'Solución con agentes', 'Auditoría']);
     expect(en.workbench.tags.items.map(([, , , , s]) => s)).toEqual(['I work through your case with you', 'I build what you need', 'I review what you have']);
     expect(es.workbench.tags.items.map(([, , , , s]) => s)).toEqual(['Analizo tu caso contigo', 'Construyo lo que necesitas', 'Reviso lo que ya tienes']);
-    expect(en.workbench.tags.items[1][3]).toContain('I design and install');
-    expect(es.workbench.tags.items[1][3]).toContain('Diseño e instalo');
+    expect(en.workbench.tags.items[1][3]).toContain('I build with you the tool');
+    expect(es.workbench.tags.items[1][3]).toContain('Construyo contigo la herramienta');
     // The ownership terms left the card: no repository, subscription,
     // harness, token or cost word survives on the agentic card.
     expect(en.workbench.tags.items[1][3]).not.toMatch(/repositor|scripci|harness|token|cost/i);
@@ -183,8 +185,8 @@ describe('workbench', () => {
     const bodies: Array<[string, string]> = [
       [en.workbench.tags.items[0][3], 'technically viable'],
       [es.workbench.tags.items[0][3], 'técnicamente viable'],
-      [en.workbench.tags.items[1][3], 'your case calls for'],
-      [es.workbench.tags.items[1][3], 'tu caso pide'],
+      [en.workbench.tags.items[1][3], 'your business needs'],
+      [es.workbench.tags.items[1][3], 'tu negocio necesita'],
     ];
     for (const [body, support] of bodies) {
       expect(body).toContain(support);
@@ -393,8 +395,8 @@ describe('workbench', () => {
     for (const plural of ['construimos', 'usamos', 'rompimos', 'exploramos', 'diseñamos', 'instalamos', 'identificamos', 'verificamos', 'documentamos', 'proponemos', 'implementamos', 'trabajamos', 'aprendemos', 'hacemos', 'ofrecemos', 'decidimos', 'entendemos', 'nuestr', 'quienes construy', 'te ayudamos', 'podemos ayudar', 'damos acceso']) {
       expect(esJson.toLowerCase()).not.toContain(plural);
     }
-    expect(es.workbench.intro).toContain('exploro el caso contigo');
-    expect(en.workbench.intro).toContain('I explore the case with you');
+    expect(es.workbench.intro).toContain('construyo contigo la herramienta');
+    expect(en.workbench.intro).toContain('I build with you the tool');
   });
 
   it('no bare Spanish "banco" survives in the workbench copy', () => {
