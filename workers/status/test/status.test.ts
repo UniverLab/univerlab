@@ -114,7 +114,7 @@ describe('status worker', () => {
     await expect(res.text()).resolves.toBe('ok');
   });
 
-  it('all healthy -> operational, 200s, both groups and 288 ticks per service', async () => {
+  it('all healthy -> operational, 200s, both groups and 48 bars per service', async () => {
     const store = kvStore();
     const env = { ...fullEnv(), STATUS_KV: store.ns };
     await runScheduled(env, publicOk as unknown as typeof fetch);
@@ -131,7 +131,7 @@ describe('status worker', () => {
     expect(body.overall).toBe('operational');
     expect(body.services).toHaveLength(8);
 
-    // Seed a full 24h window so the page has 288 ticks per service.
+    // Seed a full 24h window so the page has 48 half-hour bars per service.
     store.map.set(
       'state',
       JSON.stringify({
@@ -167,7 +167,7 @@ describe('status worker', () => {
         expect(html).toContain('Workers &amp; agents');
       }
       const tickCount = (html.match(/class="t-/g) ?? []).length;
-      expect(tickCount).toBe(8 * 288);
+      expect(tickCount).toBe(8 * 48);
     }
     const en = await (await worker.fetch(new Request('https://status.univerlab.org/en'), env)).text();
     expect(en).toContain('Public surfaces');
@@ -328,9 +328,9 @@ describe('status worker', () => {
     expect(html).toMatch(/class="lat">(\d+ ms|—)</);
     expect(html).toContain(NOW);
     expect(html).toMatch(/<span class="pill p-operational"><i class="sdot s-up"[^>]*><\/i>Operativo<\/span>/);
-    // History strip: 6px tall cells, one per five-minute check.
+    // History strip: 6px tall bars, one per half hour.
     expect(html).toContain('height:6px');
-    expect(html).toContain('title="sample 1/288: up"');
+    expect(html).toContain('title="bar 1/48: up"');
 
     // 360px: clipped overflow, wrapped header/footer, single column.
     expect(html).toContain('overflow-x:clip');
@@ -593,6 +593,15 @@ describe('status worker', () => {
     return [...html.matchAll(/aria-label="([^"]*)"/g)].map((m) => m[1]);
   }
 
+  it('one failed check marks its whole half-hour bar as down', async () => {
+    const history = Array.from({ length: 288 }, (_, i) =>
+      entryWith(siteEntry(i !== 100), `2026-05-31T00:${String(i % 60).padStart(2, '0')}:00.000Z`)
+    );
+    const html = await (await worker.fetch(new Request('https://status.univerlab.org/en'), seedPage(history))).text();
+    expect((html.match(/class="t-down"/g) ?? []).length).toBe(1);
+    expect(html).toContain('title="bar 17/48: down"');
+  });
+
   it('full window: label counts 288/288 taken samples with no no-data suffix', async () => {
     const history = Array.from({ length: 288 }, (_, i) =>
       entryWith(siteEntry(true), `2026-05-31T00:${String(i % 60).padStart(2, '0')}:00.000Z`)
@@ -603,7 +612,7 @@ describe('status worker', () => {
     expect(labels[0]).toContain('288/288 samples ok');
     expect(labels[0]).not.toContain('no data');
     const tickCount = ((await (await worker.fetch(new Request('https://status.univerlab.org/en'), env)).text()).match(/class="t-/g) ?? []).length;
-    expect(tickCount).toBe(288);
+    expect(tickCount).toBe(48);
   });
 
   it('partial window without failures: label counts taken samples and names empty slots', async () => {
@@ -623,7 +632,7 @@ describe('status worker', () => {
     expect(labels[0]).not.toContain('106/288');
     const html = await (await worker.fetch(new Request('https://status.univerlab.org/en'), env)).text();
     const tickCount = (html.match(/class="t-/g) ?? []).length;
-    expect(tickCount).toBe(288);
+    expect(tickCount).toBe(48);
     expect(html).toContain('class="t-empty"');
     // Spanish twin reads correctly too.
     const esLabels = await ariaLabels(env, '/');

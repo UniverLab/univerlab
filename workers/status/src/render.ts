@@ -166,9 +166,26 @@ const TICK_CLASS: Record<'up' | 'down' | 'empty', string> = {
   empty: 't-empty',
 };
 
+/** Five-minute checks behind one drawn bar: half an hour, 48 bars in 24h. */
+const CHECKS_PER_BAR = 6;
+
+/**
+ * The strip is about 300px wide, so one bar per check is thinner than a pixel
+ * and most of them vanish at 100% zoom. One failed check marks its whole bar.
+ */
+export function toBars(cells: Array<'up' | 'down' | 'empty'>): Array<'up' | 'down' | 'empty'> {
+  const bars: Array<'up' | 'down' | 'empty'> = [];
+  for (let end = cells.length; end > 0; end -= CHECKS_PER_BAR) {
+    const group = cells.slice(Math.max(0, end - CHECKS_PER_BAR), end);
+    bars.unshift(group.includes('down') ? 'down' : group.includes('up') ? 'up' : 'empty');
+  }
+  return bars;
+}
+
 function ticksHtml(cells: Array<'up' | 'down' | 'empty'>): string {
-  return cells
-    .map((b, i) => `<i class="${TICK_CLASS[b]}" title="sample ${i + 1}/288: ${b}"></i>`)
+  const bars = toBars(cells);
+  return bars
+    .map((b, i) => `<i class="${TICK_CLASS[b]}" title="bar ${i + 1}/${bars.length}: ${b}"></i>`)
     .join('');
 }
 
@@ -294,7 +311,7 @@ background-image:url('${PLATE_ORIGIN}/bench/textures/pizarra.webp');background-s
 border-bottom:1px solid var(--line);padding-bottom:1rem;margin-bottom:2rem}
 .brand{display:inline-flex;align-items:center;gap:.5rem;min-width:0;
 font-family:var(--display);font-size:1.15rem;letter-spacing:.02em;color:var(--ink)}
-.brand svg{color:var(--accent);flex:none}
+.brand svg{color:var(--ink);flex:none}
 .top-right{font-family:var(--mono);font-size:.75rem}
 .top-right a{color:var(--ink-dim);text-decoration:none}
 .page-open{display:grid;gap:1.5rem;align-items:start;margin-bottom:1rem;min-width:0}
