@@ -290,7 +290,7 @@ describe('experiments encyclopedia plate', () => {
 
   it('lays the entry out as a left-engraving plate with no essence accents', () => {
     expect(VIEW).toMatch(
-      /\.tier-flagship \{[^}]*grid-template-columns: minmax\(16rem, 25rem\) minmax\(0, 1fr\);/,
+      /\.tier-flagship \{[^}]*grid-template-columns: minmax\(16rem, 22rem\) minmax\(0, 38rem\);/,
     );
     // The engraving sits left of the text: fig before body in the same article.
     const plate = VIEW.match(/<article class=\{`enc-entry tier-\$\{tier\}`\}[\s\S]*?<\/article>/)!;
