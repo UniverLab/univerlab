@@ -388,7 +388,7 @@ describe('site-refresh wiring', () => {
   const verify = readFileSync(resolve(ROOT, 'scripts/verify-live.sh'), 'utf8');
 
   it('runs every 30 minutes and by hand, with read-only permissions', () => {
-    expect(workflow).toContain("cron: '*/30 * * * *'");
+    expect(workflow).toContain("cron: '7,37 * * * *'");
     expect(workflow).toContain('workflow_dispatch:');
     expect(workflow).toMatch(/permissions:\s*\n\s*contents: read/);
   });

@@ -26,7 +26,8 @@ name: Site refresh (tool releases)
 # environment and its approval stay as they are.
 on:
   schedule:
-    - cron: '*/30 * * * *'
+    # Off the hour and the half hour: GitHub delays or drops runs due then.
+    - cron: '7,37 * * * *'
   workflow_dispatch:
 
 # Read-only: this workflow never pushes, tags or releases anything.
