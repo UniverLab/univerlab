@@ -4,7 +4,7 @@ import { contactEmail } from '../../../src/lib/contact-email';
 import type { Lang } from './lang';
 import { toolFacts } from './tools';
 
-/** The Workbench prompt: two audit tiers, publication strictly opt-in.
+/** The Workbench prompt: one audit price, publication strictly opt-in.
  *  `foundingLeft` is kept so callers do not change: the founding offer is
  *  gone, so the count no longer affects the prompt. */
 export function knowledge(lang: Lang, phone = '', _foundingLeft?: number | null): string {
@@ -33,9 +33,9 @@ export function knowledge(lang: Lang, phone = '', _foundingLeft?: number | null)
   for (const [title, body] of w.audits.how.steps) lines.push('- ' + title + ': ' + body);
   lines.push(w.audits.not.kicker + ': ' + w.audits.not.text);
   for (const para of w.audits.impl.paras) lines.push(para);
-  lines.push('### ' + w.audits.tiers.kicker);
-  for (const [title, text, cop, body] of w.audits.tiers.items) lines.push('- ' + title + ' · ' + (co ? cop : text) + ': ' + body);
-  lines.push(w.audits.tiersNote);
+  lines.push('### ' + w.audits.price.kicker);
+  for (const [title, text, cop, body] of w.audits.price.items) lines.push('- ' + title + ' · ' + (co ? cop : text) + ': ' + body);
+  lines.push(w.audits.priceNote);
   lines.push('### ' + w.audits.offers.kicker);
   lines.push('- ' + w.audits.offers.public.title + ': ' + w.audits.offers.public.text);
   lines.push('- ' + w.audits.offers.reaudit.title + ': ' + w.audits.offers.reaudit.text);

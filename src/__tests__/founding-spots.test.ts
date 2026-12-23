@@ -173,13 +173,11 @@ describe('retired founding offer markers and copy', () => {
     expect(workbench).toContain("localizePath('/workbench/audits', lang)");
     expect(workbench).toContain('{w.audits.cardLink}');
   });
-  it('both languages carry the two audit tiers from the single price origin', () => {
-    expect(PRICES.auditDiagnostic).toEqual({ usd: 400, cop: 1_500_000 });
-    expect(PRICES.audit).toEqual({ usd: 1_500, cop: 5_800_000 });
+  it('both languages carry the one audit price from the single price origin', () => {
+    expect(PRICES.audit).toEqual({ usd: 400, cop: 1_500_000 });
     for (const d of [en, es]) {
-      expect(d.workbench.audits.tiers.items).toHaveLength(2);
-      expect(d.workbench.audits.tiers.items[0][1]).toContain(`USD ${PRICES.auditDiagnostic.usd}`);
-      expect(d.workbench.audits.tiers.items[1][1]).toContain(`USD ${PRICES.audit.usd}`);
+      expect(d.workbench.audits.price.items).toHaveLength(1);
+      expect(d.workbench.audits.price.items[0][1]).toContain(`USD ${PRICES.audit.usd}`);
       expect(Object.keys(d.workbench.audits.offers).sort()).toEqual(['kicker', 'public', 'reaudit', 'rules', 'zenodoNote']);
     }
   });

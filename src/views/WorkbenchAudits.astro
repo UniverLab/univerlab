@@ -20,7 +20,6 @@ const structuredData = [workbenchServiceNode(site, {
   lang, name: a.title, description: a.description,
   pagePath: localizePath('/workbench/audits', lang),
   items: [
-    { key: 'auditDiagnostic', path: localizePath('/workbench/audits', lang) },
     { key: 'audit', path: localizePath('/workbench/audits', lang) },
   ],
   prices: PRICES,
@@ -64,7 +63,7 @@ const structuredData = [workbenchServiceNode(site, {
   .wba-deliver li span { color: var(--ink-dim); font-size: 1rem; line-height: 1.6; }
   .wba-privacy p { max-width: 46rem; color: var(--ink-dim); line-height: 1.7; }
   .wba-privacy a { font-family: var(--font-mono); font-size: 0.82rem; color: var(--accent); }
-  .wba-price .wba-tier { max-width: 46rem; font-family: var(--font-serif); font-size: 1.4rem; line-height: 1.5; }
+  .wba-price .wba-amount { max-width: 46rem; font-family: var(--font-serif); font-size: 1.4rem; line-height: 1.5; }
   .wba-price-cop { font-family: var(--font-mono); font-size: .75rem; color: var(--ink-dim); margin: .15rem 0 .25rem; }
   .wba-price .wba-note { max-width: 46rem; color: var(--ink-dim); line-height: 1.7; }
   .wba-close { background: var(--bg-raise); border-block: 1px solid var(--line); margin-top: 3rem; padding: 2.5rem 1.5rem; text-align: center; display: grid; gap: 1rem; justify-items: center; }
@@ -79,7 +78,7 @@ const structuredData = [workbenchServiceNode(site, {
     .wba-ctas .wba-btn { width: 100%; display: flex; justify-content: center; text-align: center; }
     .wba-ctas .wba-long { display: none; }
     .wba-ctas .wba-short { display: inline; }
-    .wba-price .wba-tier { font-size: 1.2rem; }
+    .wba-price .wba-amount { font-size: 1.2rem; }
     .wba-sticky { display: flex; flex-wrap: wrap; position: fixed; bottom: 0; left: 0; right: 0; z-index: 5; align-items: center; gap: 0.65rem; padding: 0.65rem var(--space) calc(0.65rem + env(safe-area-inset-bottom, 0px)); background: color-mix(in srgb, var(--bg) 92%, transparent); border-top: 1px solid var(--line); backdrop-filter: blur(6px); }
     .wba-sticky .wba-btn { flex: 1 1 12rem; min-width: 0; display: flex; justify-content: center; white-space: normal; text-align: center; text-wrap: balance; }
     .wba-sticky .wba-alt { flex: 1 1 100%; text-align: center; font-family: var(--font-mono); font-size: 0.7rem; color: var(--accent); letter-spacing: 0.06em; }
@@ -143,14 +142,14 @@ const structuredData = [workbenchServiceNode(site, {
       <p><a href={localizePath('/privacy', lang)}>{a.privacy.link}</a></p>
     </section>
     <section class="wba-block wba-price">
-      <span class="label">{a.tiers.kicker}</span>
-      {a.tiers.items.map(([title, text, cop]) => (
+      <span class="label">{a.price.kicker}</span>
+      {a.price.items.map(([title, text, cop]) => (
         <div>
-          <p class="wba-tier"><b>{title}</b> · {text}</p>
+          <p class="wba-amount"><b>{title}</b> · {text}</p>
           {lang === 'es' && <p class="wba-price-cop">{cop}</p>}
         </div>
       ))}
-      <p class="wba-note">{a.tiersNote}</p>
+      <p class="wba-note">{a.priceNote}</p>
     </section>
     <section class="wba-block wba-offers">
       <span class="label">{a.offers.kicker}</span>

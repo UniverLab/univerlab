@@ -104,8 +104,7 @@ describe('cold audit: prices have one origin', () => {
     expect(PRICES).toEqual({
       consultation: { usd: 45, cop: 150_000 },
       agents: { usd: 780, cop: 3_000_000 },
-      auditDiagnostic: { usd: 400, cop: 1_500_000 },
-      audit: { usd: 1_500, cop: 5_800_000 },
+      audit: { usd: 400, cop: 1_500_000 },
     });
   });
 
@@ -114,8 +113,6 @@ describe('cold audit: prices have one origin', () => {
     expect(formatCop(3_000_000, 'es')).toBe('3.000.000');
     expect(formatCop(1_500_000, 'en')).toBe('1,500,000');
     expect(formatCop(1_500_000, 'es')).toBe('1.500.000');
-    expect(formatCop(5_800_000, 'en')).toBe('5,800,000');
-    expect(formatCop(5_800_000, 'es')).toBe('5.800.000');
   });
 
   it('shows the origin numbers in every visible English price', () => {
@@ -125,16 +122,14 @@ describe('cold audit: prices have one origin', () => {
     expect(consultation[2]).toContain(formatCop(PRICES.consultation.cop, 'en'));
     expect(agents[1]).toContain(`USD ${PRICES.agents.usd}`);
     expect(agents[2]).toContain(formatCop(PRICES.agents.cop, 'en'));
-    expect(auditCard[1]).toContain(`USD ${PRICES.auditDiagnostic.usd}`);
-    expect(auditCard[2]).toContain(formatCop(PRICES.auditDiagnostic.cop, 'en'));
+    expect(auditCard[1]).toContain(`USD ${PRICES.audit.usd}`);
+    expect(auditCard[2]).toContain(formatCop(PRICES.audit.cop, 'en'));
     expect(en.workbench.solutions.price.text).toContain(`USD ${PRICES.agents.usd}`);
     expect(en.workbench.solutions.price.cop).toContain(formatCop(PRICES.agents.cop, 'en'));
     expect(en.workbench.audits.impl.paras[0]).toContain(`USD ${PRICES.agents.usd}`);
-    const [diagnostic, full] = en.workbench.audits.tiers.items;
-    expect(diagnostic[1]).toContain(`USD ${PRICES.auditDiagnostic.usd}`);
-    expect(diagnostic[2]).toContain(formatCop(PRICES.auditDiagnostic.cop, 'en'));
-    expect(full[1]).toContain(`USD ${PRICES.audit.usd}`);
-    expect(full[2]).toContain(formatCop(PRICES.audit.cop, 'en'));
+    const [audit] = en.workbench.audits.price.items;
+    expect(audit[1]).toContain(`USD ${PRICES.audit.usd}`);
+    expect(audit[2]).toContain(formatCop(PRICES.audit.cop, 'en'));
   });
 
   it('shows the origin numbers in every visible Spanish price', () => {
@@ -144,19 +139,17 @@ describe('cold audit: prices have one origin', () => {
     expect(consultation[2]).toContain(formatCop(PRICES.consultation.cop, 'es'));
     expect(agents[1]).toContain(`USD ${PRICES.agents.usd}`);
     expect(agents[2]).toContain(formatCop(PRICES.agents.cop, 'es'));
-    expect(auditCard[1]).toContain(`USD ${PRICES.auditDiagnostic.usd}`);
-    expect(auditCard[2]).toContain(formatCop(PRICES.auditDiagnostic.cop, 'es'));
+    expect(auditCard[1]).toContain(`USD ${PRICES.audit.usd}`);
+    expect(auditCard[2]).toContain(formatCop(PRICES.audit.cop, 'es'));
     expect(es.workbench.solutions.price.text).toContain(`USD ${PRICES.agents.usd}`);
     expect(es.workbench.solutions.price.cop).toContain(formatCop(PRICES.agents.cop, 'es'));
     expect(es.workbench.audits.impl.paras[0]).toContain(`USD ${PRICES.agents.usd}`);
-    const [diagnostic, full] = es.workbench.audits.tiers.items;
-    expect(diagnostic[1]).toContain(`USD ${PRICES.auditDiagnostic.usd}`);
-    expect(diagnostic[2]).toContain(formatCop(PRICES.auditDiagnostic.cop, 'es'));
-    expect(full[1]).toContain(`USD ${PRICES.audit.usd}`);
-    expect(full[2]).toContain(formatCop(PRICES.audit.cop, 'es'));
+    const [audit] = es.workbench.audits.price.items;
+    expect(audit[1]).toContain(`USD ${PRICES.audit.usd}`);
+    expect(audit[2]).toContain(formatCop(PRICES.audit.cop, 'es'));
   });
 
-  it('keeps en/es price parity on all four services', () => {
+  it('keeps en/es price parity on all three services', () => {
     const pairs: [string, string][] = [
       [en.workbench.tags.items[0][1], es.workbench.tags.items[0][1]],
       [en.workbench.tags.items[0][2], es.workbench.tags.items[0][2]],
@@ -166,10 +159,8 @@ describe('cold audit: prices have one origin', () => {
       [en.workbench.tags.items[2][2], es.workbench.tags.items[2][2]],
       [en.workbench.solutions.price.text, es.workbench.solutions.price.text],
       [en.workbench.solutions.price.cop, es.workbench.solutions.price.cop],
-      [en.workbench.audits.tiers.items[0][1], es.workbench.audits.tiers.items[0][1]],
-      [en.workbench.audits.tiers.items[0][2], es.workbench.audits.tiers.items[0][2]],
-      [en.workbench.audits.tiers.items[1][1], es.workbench.audits.tiers.items[1][1]],
-      [en.workbench.audits.tiers.items[1][2], es.workbench.audits.tiers.items[1][2]],
+      [en.workbench.audits.price.items[0][1], es.workbench.audits.price.items[0][1]],
+      [en.workbench.audits.price.items[0][2], es.workbench.audits.price.items[0][2]],
       [en.today.ads.audits.tail, es.today.ads.audits.tail],
     ];
     for (const [a, b] of pairs) expect(digits(a)).toBe(digits(b));
@@ -190,12 +181,11 @@ describe('cold audit: prices have one origin', () => {
       items: [
         { key: 'consultation', path: '/workbench/' },
         { key: 'agents', path: '/workbench/solutions/' },
-        { key: 'auditDiagnostic', path: '/workbench/audits/' },
         { key: 'audit', path: '/workbench/audits/' },
       ],
       prices: PRICES,
     }) as { offers: { price: string; priceCurrency: string }[] };
-    expect(node.offers.map((o) => o.price)).toEqual(['45', '780', '400', '1500']);
+    expect(node.offers.map((o) => o.price)).toEqual(['45', '780', '400']);
     for (const offer of node.offers) expect(offer.priceCurrency).toBe('USD');
   });
 });
