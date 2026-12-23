@@ -145,8 +145,8 @@ describe('workbench', () => {
     expect(es.workbench.tags.items[2][3]).toContain('oportunidades de mejora');
     expect(en.workbench.tags.items[2][3]).toContain('reproducible evidence');
     expect(es.workbench.tags.items[2][3]).toContain('evidencia reproducible');
-    expect(en.workbench.tags.items[2][3]).toContain('Rapid diagnostic or full audit');
-    expect(es.workbench.tags.items[2][3]).toContain('Diagnóstico rápido o auditoría completa');
+    expect(en.workbench.tags.items[2][3]).toContain('The scope is agreed in writing');
+    expect(es.workbench.tags.items[2][3]).toContain('El alcance queda por escrito');
     expect(en.workbench.tags.items.map(([t]) => t)).toEqual(['Consultation', 'Your software factory', 'Audit']);
     expect(es.workbench.tags.items.map(([t]) => t)).toEqual(['Consulta', 'Tu fábrica de software', 'Auditoría']);
     expect(en.workbench.tags.items.map(([, , , , s]) => s)).toEqual(['I work through your case with you', 'I build what you need', 'I review what you have']);
@@ -380,7 +380,7 @@ describe('workbench', () => {
   });
 
   it('the machine-readable offers compose from the single price origin without drift', () => {
-    expect(VIEW).toContain('auditDiagnostic');
+    expect(VIEW).toContain("key: 'audit'");
     expect(VIEW).toContain('workbenchServiceNode');
   });
 

@@ -925,7 +925,7 @@ export const en = {
     tags: { kicker: 'Services and prices', items: [
       ['Consultation', `USD ${PRICES.consultation.usd} / hour`, `COP ${formatCop(PRICES.consultation.cop, 'en')} / hour`, 'An hour with me, the person who builds this lab, to examine your idea, problem or process. I explore alternatives and help you identify a technically viable automation or artificial intelligence solution. Every answer comes from something I already built, used and broke in the lab.', 'I work through your case with you'],
       ['Your software factory', `From USD ${PRICES.agents.usd}`, `In Colombia: from COP ${formatCop(PRICES.agents.cop, 'en')}`, 'Every factory gets its own itemised quote. I build the first application with you, with artificial intelligence agents, automation and WhatsApp, and leave you the software factory to keep improving it. It includes 30 days of support counted from installation.', 'I build what you need'],
-      ['Audit', `From USD ${PRICES.auditDiagnostic.usd}`, `In Colombia: from COP ${formatCop(PRICES.auditDiagnostic.cop, 'en')}`, 'An independent review of your automation and artificial intelligence systems, with reproducible evidence for every finding. I identify risks, verify their behavior, and document findings and opportunities for improvement, with the roadmap in writing. Rapid diagnostic or full audit: agreed in writing.', 'I review what you have'],
+      ['Audit', `From USD ${PRICES.audit.usd}`, `In Colombia: from COP ${formatCop(PRICES.audit.cop, 'en')}`, 'An independent review of your automation and artificial intelligence systems, with reproducible evidence for every finding. I identify risks, verify their behavior, and document findings and opportunities for improvement, with the roadmap in writing. The scope is agreed in writing before I start.', 'I review what you have'],
     ] as [string, string, string, string, string][] },
     freeCall: { figure: 'Free', cond: 'I look at what you need and tell you whether the Workbench is the right place for it.' },
     solutions: {
@@ -989,7 +989,7 @@ export const en = {
     audits: {
       machineAlt: 'An engraved assayer’s desk: a brass assay instrument under a glass case, a row of brass weights, an open ruled ledger with a loupe, and a seal with a garnet handle',
       title: 'Workbench audits: independent review with evidence — UniverLab',
-      description: 'A rapid diagnostic or a full audit of your agents or AI, with reproducible evidence: a written report, a dedicated page, a PDF and a repository.',
+      description: 'An independent review of your agents or AI, with reproducible evidence: a written report, a dedicated page, a PDF and a repository.',
       head: 'Workbench audits',
       lede: 'An independent review of your system of agents or artificial intelligence, done without indulgence. Every finding comes with evidence someone else can reproduce, and you end with an ordered plan of what to fix.',
       scope: { kicker: 'What I review', items: [
@@ -1026,11 +1026,10 @@ export const en = {
         'It does not include your subscriptions, your harnesses or your model tokens: those are your own accounts and your own costs.',
       ] },
       privacy: { kicker: 'Confidentiality', text: 'I use your data only for the audit. The report, the evidence, your data and the audit repository are deleted 6 months after delivery, or sooner if you ask, except for an audit with a signed publication authorisation that is not yet published, which is kept until it is published or the publication process closes.', link: 'The detail is in the privacy policy →' },
-      tiers: { kicker: 'Price: two tiers', items: [
-        ['Diagnostic', `USD ${PRICES.auditDiagnostic.usd}`, `In Colombia: from COP ${formatCop(PRICES.auditDiagnostic.cop, 'en')}`, 'Scoped work: a written report with findings, each with reproducible evidence, plus the roadmap in priority order. No isolated copy, no dedicated page and no later verification.'],
-        ['Full audit', `USD ${PRICES.audit.usd}`, `In Colombia: from COP ${formatCop(PRICES.audit.cop, 'en')}`, 'The complete review: isolated copy, dedicated page, PDF report, private checksum repository and one verification of the fixes within 6 months.'],
+      price: { kicker: 'Price', items: [
+        ['Audit', `From USD ${PRICES.audit.usd}`, `In Colombia: from COP ${formatCop(PRICES.audit.cop, 'en')}`, 'The complete review: isolated copy, dedicated page, PDF report, private checksum repository and one verification of the fixes within 6 months.'],
       ] as [string, string, string, string][] },
-      tiersNote: 'The scope and the final price are agreed in writing before I start. Audits and software factories are paid 50 % when the order is signed and 50 % on delivery.',
+      priceNote: 'The scope and the final price are agreed in writing before I start. Audits and software factories are paid 50 % when the order is signed and 50 % on delivery.',
       cardLink: 'What I review and what you receive →',
       offers: { kicker: 'Voluntary publishing', public: {
         title: 'Voluntary publishing',

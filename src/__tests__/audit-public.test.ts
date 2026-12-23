@@ -693,13 +693,13 @@ describe('published audit dictionaries, view and terms', () => {
     expect(es.workbench.audits.offers.public.title).toMatch(/voluntaria/i);
   });
 
-  it('the audits view renders the tiers and the opt-in offers with no founding slot', () => {
+  it('the audits view renders the price and the opt-in offers with no founding slot', () => {
     const view = readFileSync(resolve(__dirname, '..', 'views', 'WorkbenchAudits.astro'), 'utf8');
     expect(view).not.toContain('founding');
     expect(view).not.toContain('data-founding-body');
     expect(view).not.toContain('id="founding-left"');
-    expect(view).toContain('a.tiers.kicker');
-    expect(view).toContain('a.tiersNote');
+    expect(view).toContain('a.price.kicker');
+    expect(view).toContain('a.priceNote');
     expect(view).toContain('a.offers.public.title');
     expect(view).toContain('a.offers.reaudit.title');
     for (const rule of ['a.offers.rules', 'a.offers.kicker']) expect(view).toContain(rule);

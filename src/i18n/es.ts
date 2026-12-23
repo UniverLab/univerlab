@@ -920,7 +920,7 @@ export const es: Dict = {
     tags: { kicker: 'Servicios y precios', items: [
       ['Consulta', `USD ${PRICES.consultation.usd} / hora`, `En Colombia: ${formatCop(PRICES.consultation.cop, 'es')} COP / hora`, 'Una hora conmigo, la persona que construye este laboratorio, para analizar tu idea, problema o proceso. Exploro alternativas y te ayudo a identificar una solución técnicamente viable en automatización e inteligencia artificial. Cada respuesta sale de algo que ya construí, usé y rompí en el laboratorio.', 'Analizo tu caso contigo'],
       ['Tu fábrica de software', `Desde USD ${PRICES.agents.usd}`, `En Colombia: desde ${formatCop(PRICES.agents.cop, 'es')} COP`, 'Cada fábrica lleva su cotización detallada. Construyo contigo la primera aplicación, con agentes de inteligencia artificial, automatización y WhatsApp, y te dejo la fábrica de software para seguir mejorándola. Incluye 30 días de soporte contados desde la instalación.', 'Construyo lo que necesitas'],
-      ['Auditoría', `Desde USD ${PRICES.auditDiagnostic.usd}`, `En Colombia: desde ${formatCop(PRICES.auditDiagnostic.cop, 'es')} COP`, 'Una revisión independiente de tus sistemas de inteligencia artificial y automatización, con evidencia reproducible para cada hallazgo. Identifico riesgos, verifico su comportamiento y documento hallazgos y oportunidades de mejora, con la hoja de ruta por escrito. Diagnóstico rápido o auditoría completa: lo acordamos por escrito.', 'Reviso lo que ya tienes'],
+      ['Auditoría', `Desde USD ${PRICES.audit.usd}`, `En Colombia: desde ${formatCop(PRICES.audit.cop, 'es')} COP`, 'Una revisión independiente de tus sistemas de inteligencia artificial y automatización, con evidencia reproducible para cada hallazgo. Identifico riesgos, verifico su comportamiento y documento hallazgos y oportunidades de mejora, con la hoja de ruta por escrito. El alcance queda por escrito antes de empezar.', 'Reviso lo que ya tienes'],
     ] as [string, string, string, string, string][] },
     freeCall: { figure: 'Gratis', cond: 'Miro lo que necesitas y te digo si el Banco de trabajo es el lugar indicado.' },
     solutions: {
@@ -984,7 +984,7 @@ export const es: Dict = {
     audits: {
       machineAlt: 'Mesa de ensayador grabada: un instrumento de ensayo de latón bajo campana de vidrio, una fila de pesas de latón, un libro mayor abierto con una lupa y un sello de mango granate',
       title: 'Auditorías: revisión independiente con evidencia — UniverLab',
-      description: 'Diagnóstico rápido o auditoría completa de tus agentes o IA, con evidencia reproducible: informe escrito, página dedicada, PDF y repositorio.',
+      description: 'Una revisión independiente de tus agentes o inteligencia artificial, con evidencia reproducible: informe escrito, página dedicada, PDF y repositorio.',
       head: 'Auditorías del Banco de trabajo',
       lede: 'Una revisión independiente de tu sistema de agentes o inteligencia artificial, hecha sin indulgencia. Cada hallazgo trae evidencia que otra persona puede reproducir, y terminas con un plan ordenado de qué arreglar.',
       scope: { kicker: 'Qué reviso', items: [
@@ -1021,11 +1021,10 @@ export const es: Dict = {
         'No incluye tus suscripciones, tus harnesses ni tus tokens de modelos: son tus propias cuentas y tus propios costos.',
       ] },
       privacy: { kicker: 'Confidencialidad', text: 'Uso tus datos solo para la auditoría. El informe, las evidencias, tus datos y el repositorio de la auditoría se eliminan 6 meses después de la entrega, o antes si lo pides, salvo una auditoría con autorización de publicación firmada que aún no se publica, que se conserva hasta que se publique o hasta que el proceso de publicación se cierre.', link: 'El detalle está en la política de privacidad →' },
-      tiers: { kicker: 'Precio: dos niveles', items: [
-        ['Diagnóstico', `USD ${PRICES.auditDiagnostic.usd}`, `En Colombia: ${formatCop(PRICES.auditDiagnostic.cop, 'es')} COP`, 'Alcance acotado: informe escrito con hallazgos, cada uno con evidencia reproducible, más la hoja de ruta en orden de prioridad. Sin copia aislada, sin página dedicada y sin verificación posterior.'],
-        ['Auditoría completa', `USD ${PRICES.audit.usd}`, `En Colombia: ${formatCop(PRICES.audit.cop, 'es')} COP`, 'Revisión completa: copia aislada, página dedicada, informe en PDF, repositorio privado con checksums y una verificación de correcciones dentro de los 6 meses siguientes.'],
+      price: { kicker: 'Precio', items: [
+        ['Auditoría', `Desde USD ${PRICES.audit.usd}`, `En Colombia: desde ${formatCop(PRICES.audit.cop, 'es')} COP`, 'La revisión completa: copia aislada, página dedicada, informe en PDF, repositorio privado con checksums y una verificación de correcciones dentro de los 6 meses siguientes.'],
       ] as [string, string, string, string][] },
-      tiersNote: 'El alcance y el precio final quedan por escrito antes de empezar. Las auditorías y las fábricas de software se pagan 50 % a la firma del encargo y 50 % a la entrega.',
+      priceNote: 'El alcance y el precio final quedan por escrito antes de empezar. Las auditorías y las fábricas de software se pagan 50 % a la firma del encargo y 50 % a la entrega.',
       cardLink: 'Qué reviso y qué recibes →',
       offers: { kicker: 'Publicación voluntaria', public: {
         title: 'Publicación voluntaria',

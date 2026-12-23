@@ -120,7 +120,7 @@ test('system prompt carries knowledge in spanish and the booking json shape', as
   expect(system).toContain('first-call');
 });
 
-test('answer carries the retired-offer prompt with tiers and opt-in publishing, no founding count', async () => {
+test('answer carries the retired-offer prompt with one audit price and opt-in publishing, no founding count', async () => {
   let sent: unknown;
   const ai = {
     run: async (_model: string, input: unknown) => {
@@ -131,7 +131,7 @@ test('answer carries the retired-offer prompt with tiers and opt-in publishing, 
   await answer(ai, [], 'en', modelConfig({}), '14155552671', [], 3);
   const messages = (sent as { messages: Array<{ role: string; content: string }> }).messages;
   expect(messages[0].content).toContain('USD 400');
-  expect(messages[0].content).toContain('USD 1500');
+  expect(messages[0].content).not.toContain('USD 1500');
   expect(messages[0].content).toContain('Voluntary publishing');
   expect(messages[0].content).not.toMatch(/founding/i);
   expect(messages[0].content).not.toContain('3 of 5 left');

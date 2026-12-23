@@ -7,7 +7,6 @@ test('spanish knowledge quotes pesos for a Colombian number and dollars otherwis
     '150.000 COP',
     '3.000.000 COP',
     '1.500.000 COP',
-    '5.800.000 COP',
     'Cuéntame',
     'Propongo',
     '30 días de soporte',
@@ -24,7 +23,7 @@ test('spanish knowledge quotes pesos for a Colombian number and dollars otherwis
   expect(abroad).toContain('USD 45');
   expect(abroad).toContain('USD 780');
   expect(abroad).toContain('USD 400');
-  expect(abroad).toContain('USD 1500');
+  expect(abroad).not.toContain('USD 1500');
   expect(abroad).not.toContain('150.000 COP');
   expect(abroad).not.toContain('1.500.000 COP');
 });
@@ -34,7 +33,7 @@ test('knowledge without a phone number defaults to dollars', () => {
   expect(k).toContain('USD 45');
   expect(k).toContain('USD 780');
   expect(k).toContain('USD 400');
-  expect(k).toContain('USD 1500');
+  expect(k).not.toContain('USD 1500');
   expect(k).not.toContain('150.000 COP');
   expect(k).not.toContain('1.500.000 COP');
 });
@@ -71,14 +70,13 @@ test('english knowledge quotes pesos for a Colombian number and dollars otherwis
   expect(co).toContain('COP 150,000');
   expect(co).toContain('COP 3,000,000');
   expect(co).toContain('COP 1,500,000');
-  expect(co).toContain('COP 5,800,000');
+  expect(co).not.toContain('COP 5,800,000');
   expect(co).not.toContain('USD 45');
   const abroad = knowledge('en', '14155552671');
   for (const s of [
     'USD 45',
     'USD 780',
     'USD 400',
-    'USD 1500',
     'Tell me',
     'Propose',
     '30 days of support',

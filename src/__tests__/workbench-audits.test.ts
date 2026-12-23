@@ -23,13 +23,13 @@ describe('workbench-audits', () => {
       for (const step of dict.how.steps) expect(step).toHaveLength(2);
       expect(dict.deliver.items).toHaveLength(5);
       for (const item of dict.deliver.items) expect(item).toHaveLength(2);
-      expect(dict.tiers.items).toHaveLength(2);
-      for (const item of dict.tiers.items) expect(item).toHaveLength(4);
+      expect(dict.price.items).toHaveLength(1);
+      for (const item of dict.price.items) expect(item).toHaveLength(4);
       expect(dict.impl.paras).toHaveLength(3);
       expect(typeof dict.scopeNote).toBe('string');
       expect(typeof dict.not.kicker).toBe('string');
       expect(typeof dict.not.text).toBe('string');
-      expect(typeof dict.tiersNote).toBe('string');
+      expect(typeof dict.priceNote).toBe('string');
     }
   });
 
@@ -202,7 +202,7 @@ describe('workbench-audits', () => {
     expect(en.workbench.audits.how.steps[6][0]).toMatch(/Delivery/);
   });
 
-  it('the audit card sits last with its diagnostic floor price and names the review of what exists', () => {
+  it('the audit card sits last with its starting price and names the review of what exists', () => {
     for (const dict of [en.workbench.tags, es.workbench.tags]) {
       expect(dict.items).toHaveLength(3);
     }
@@ -275,54 +275,44 @@ describe('workbench-audits', () => {
     }
   });
 
-  it('the two tiers lead with USD 400 and USD 1500 and keep the peso lines for Colombia', () => {
-    const [esDiag, esFull] = es.workbench.audits.tiers.items;
-    const [enDiag, enFull] = en.workbench.audits.tiers.items;
-    expect(esDiag[0]).toBe('Diagnóstico');
-    expect(enDiag[0]).toBe('Diagnostic');
-    expect(esFull[0]).toBe('Auditoría completa');
-    expect(enFull[0]).toBe('Full audit');
-    expect(esDiag[1]).toContain('USD 400');
-    expect(enDiag[1]).toContain('USD 400');
-    expect(esDiag[1]).not.toContain('1.500.000 COP');
-    expect(enDiag[1]).not.toContain('1,500,000');
-    expect(esDiag[2]).toContain('1.500.000 COP');
-    expect(enDiag[2]).toContain('1,500,000');
-    expect(esFull[1]).toContain('USD 1500');
-    expect(enFull[1]).toContain('USD 1500');
-    expect(esFull[1]).not.toContain('5.800.000 COP');
-    expect(enFull[1]).not.toContain('5,800,000');
-    expect(esFull[2]).toContain('5.800.000 COP');
-    expect(enFull[2]).toContain('5,800,000');
-    // The diagnostic is report plus evidence with no later verification.
-    expect(esDiag[3]).toMatch(/sin verificación posterior/);
-    expect(enDiag[3]).toMatch(/no later verification/);
-    expect(esDiag[3]).toMatch(/evidencia reproducible/);
-    expect(enDiag[3]).toMatch(/reproducible evidence/);
-    // The full tier carries the isolated copy, the page, the PDF, the
+  it('one audit leads with USD 400 and keeps the peso line for Colombia', () => {
+    const [esAudit] = es.workbench.audits.price.items;
+    const [enAudit] = en.workbench.audits.price.items;
+    expect(esAudit[0]).toBe('Auditoría');
+    expect(enAudit[0]).toBe('Audit');
+    expect(esAudit[1]).toBe('Desde USD 400');
+    expect(enAudit[1]).toBe('From USD 400');
+    expect(esAudit[2]).toContain('1.500.000 COP');
+    expect(enAudit[2]).toContain('1,500,000');
+    // The one audit carries the isolated copy, the page, the PDF, the
     // checksum repository and the verification within six months.
-    expect(esFull[3]).toMatch(/6 meses/);
-    expect(enFull[3]).toMatch(/6 months/);
-    expect(esFull[3]).toMatch(/checksum/);
-    expect(enFull[3]).toMatch(/checksum/);
+    expect(esAudit[3]).toMatch(/copia aislada, página dedicada, informe en PDF/);
+    expect(enAudit[3]).toMatch(/isolated copy, dedicated page, PDF report/);
+    expect(esAudit[3]).toMatch(/6 meses/);
+    expect(enAudit[3]).toMatch(/6 months/);
+    expect(esAudit[3]).toMatch(/checksum/);
+    expect(enAudit[3]).toMatch(/checksum/);
+    // The dearer second tier is gone for good.
+    const copy = JSON.stringify(en.workbench) + JSON.stringify(es.workbench);
+    expect(copy).not.toMatch(/USD 1500|5[.,]800[.,]000|dos niveles|two tiers/);
     expect(es.workbench.audits.impl.paras.join(' ')).toContain('USD 780');
     expect(en.workbench.audits.impl.paras.join(' ')).toContain('USD 780');
     expect(es.workbench.audits.impl.paras.join(' ')).toContain('3.000.000 COP');
     expect(en.workbench.audits.impl.paras.join(' ')).toContain('3,000,000');
     expect(es.workbench.audits.impl.paras.join(' ')).toContain('30 días de soporte');
     expect(en.workbench.audits.impl.paras.join(' ')).toContain('30 days of support');
-    expect(en.workbench.audits.tiersNote).toContain('50 %');
-    expect(en.workbench.audits.tiersNote).not.toMatch(/fees|commissions|comisiones|PayPal|paid by the client|paga el cliente/i);
-    expect(es.workbench.audits.tiersNote).toContain('50 %');
-    expect(es.workbench.audits.tiersNote).not.toMatch(/fees|commissions|comisiones|PayPal|paid by the client|paga el cliente/i);
+    expect(en.workbench.audits.priceNote).toContain('50 %');
+    expect(en.workbench.audits.priceNote).not.toMatch(/fees|commissions|comisiones|PayPal|paid by the client|paga el cliente/i);
+    expect(es.workbench.audits.priceNote).toContain('50 %');
+    expect(es.workbench.audits.priceNote).not.toMatch(/fees|commissions|comisiones|PayPal|paid by the client|paga el cliente/i);
   });
 
   it('the peso line renders as a smaller Spanish-only note', () => {
     expect(VIEW).toContain('wba-price-cop');
     expect(VIEW).toContain("lang === 'es'");
-    expect(VIEW).toContain('a.tiers.items');
-    expect(VIEW).toContain('a.tiersNote');
-    expect(VIEW).toContain('wba-tier');
+    expect(VIEW).toContain('a.price.items');
+    expect(VIEW).toContain('a.priceNote');
+    expect(VIEW).toContain('wba-amount');
     expect(VIEW).toContain('.wba-price-cop');
   });
 
@@ -350,11 +340,11 @@ describe('workbench-audits', () => {
     expect(copy).not.toMatch(/20 % (del precio|of the price|de descuento|discount)/);
   });
 
-  it('the view retired the founding offer and renders both tiers', () => {
+  it('the view retired the founding offer and renders the price', () => {
     expect(VIEW).not.toContain('founding');
     expect(VIEW).not.toContain('data-founding-body');
     expect(VIEW).not.toContain('founding-left');
-    expect(VIEW).toContain('a.tiers.kicker');
+    expect(VIEW).toContain('a.price.kicker');
     expect(VIEW).toContain('a.offers.public.title');
     expect(VIEW).toContain('a.offers.reaudit.title');
     expect(VIEW).toContain('a.offers.zenodoNote');
