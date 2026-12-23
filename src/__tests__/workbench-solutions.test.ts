@@ -17,12 +17,12 @@ const LLMS = readFileSync(resolve(__dirname, '../../public/llms.txt'), 'utf8');
 const ASTRO = readFileSync(resolve(__dirname, '../../astro.config.mjs'), 'utf8');
 
 describe('workbench-solutions', () => {
-  it('both languages carry the same solutions keys with 5 kinds, 5 steps, 4 deliverables', () => {
+  it('both languages carry the same solutions keys with 6 kinds, 6 steps, 4 deliverables', () => {
     expect(Object.keys(en.workbench.solutions).sort()).toEqual(Object.keys(es.workbench.solutions).sort());
     for (const dict of [en.workbench.solutions, es.workbench.solutions]) {
-      expect(dict.kinds.items).toHaveLength(5);
+      expect(dict.kinds.items).toHaveLength(6);
       for (const item of dict.kinds.items) expect(item).toHaveLength(2);
-      expect(dict.how.steps).toHaveLength(5);
+      expect(dict.how.steps).toHaveLength(6);
       for (const step of dict.how.steps) expect(step).toHaveLength(2);
       expect(dict.deliver.items).toHaveLength(4);
       for (const item of dict.deliver.items) expect(item).toHaveLength(2);
@@ -32,20 +32,22 @@ describe('workbench-solutions', () => {
     }
   });
 
-  it('the kinds name the five solutions, each with one short example', () => {
+  it('the kinds name the six solutions, business tools first, each with one short example', () => {
     expect(en.workbench.solutions.kinds.items.map(([t]) => t)).toEqual([
+      'Internal tool',
+      'WhatsApp agent',
       'Custom Canopy graph',
       'LangGraph agent',
       'Artificial intelligence in your tool',
       'Chat assistant',
-      'WhatsApp agent',
     ]);
     expect(es.workbench.solutions.kinds.items.map(([t]) => t)).toEqual([
+      'Herramienta interna',
+      'Agente de WhatsApp',
       'Grafo Canopy a medida',
       'Agente sobre LangGraph',
       'Inteligencia artificial en tu herramienta',
       'Asistente de chat',
-      'Agente de WhatsApp',
     ]);
     for (const dict of [en.workbench.solutions, es.workbench.solutions]) {
       for (const [, b] of dict.kinds.items) {
@@ -53,17 +55,17 @@ describe('workbench-solutions', () => {
       }
     }
     // The WhatsApp kind is the restaurant that takes bookings.
-    expect(en.workbench.solutions.kinds.items[4][1]).toMatch(/restaurant.*booking/i);
-    expect(es.workbench.solutions.kinds.items[4][1]).toMatch(/restaurante.*reserva/i);
-    expect(en.workbench.solutions.lede).toContain('agentic solution');
-    expect(es.workbench.solutions.lede).toContain('solución agéntica');
+    expect(en.workbench.solutions.kinds.items[1][1]).toMatch(/restaurant.*booking/i);
+    expect(es.workbench.solutions.kinds.items[1][1]).toMatch(/restaurante.*reserva/i);
+    expect(en.workbench.solutions.lede).toContain('I build it with you');
+    expect(es.workbench.solutions.lede).toContain('la construyo contigo');
   });
 
-  it('the design and install copy speaks in the first person singular', () => {
-    expect(es.workbench.solutions.description).toContain('Diseño e instalo');
-    expect(en.workbench.solutions.description).toContain('I design and install');
-    expect(es.workbench.solutions.lede).toContain('Diseño e instalo');
-    expect(en.workbench.solutions.lede).toContain('I design and install');
+  it('the build and train copy speaks in the first person singular', () => {
+    expect(es.workbench.solutions.description).toContain('capacito a quien la va a operar');
+    expect(en.workbench.solutions.description).toContain('train whoever will run it');
+    expect(es.workbench.solutions.lede).toContain('Si una herramienta comercial te sirve, úsala');
+    expect(en.workbench.solutions.lede).toContain('If a commercial tool works for you, use it');
     const esHow = es.workbench.solutions.how.steps.map(([, b]) => b).join(' ');
     const enHow = en.workbench.solutions.how.steps.map(([, b]) => b).join(' ');
     expect(esHow).toContain('Diseño el flujo');
@@ -80,13 +82,14 @@ describe('workbench-solutions', () => {
     expect(en.workbench.solutions.cardLink).toContain('What I build and what you receive');
   });
 
-  it('how the work goes: call, written scope, design, build, installation with support', () => {
+  it('how the work goes: call, written scope, design, build, installation with support, optional follow-up', () => {
     expect(es.workbench.solutions.how.steps.map(([t]) => t)).toEqual([
       'Llamada gratis',
       'Alcance por escrito',
       'Diseño',
       'Construcción',
       'Instalación y soporte',
+      'Seguimiento, si lo quieres',
     ]);
     expect(en.workbench.solutions.how.steps.map(([t]) => t)).toEqual([
       'Free call',
@@ -94,6 +97,7 @@ describe('workbench-solutions', () => {
       'Design',
       'Build',
       'Installation and support',
+      'Follow-up, if you want it',
     ]);
     expect(es.workbench.solutions.how.steps[4][1]).toMatch(/30 días de soporte/);
     expect(en.workbench.solutions.how.steps[4][1]).toMatch(/30 days of support/);
@@ -123,7 +127,7 @@ describe('workbench-solutions', () => {
       expect(json.toLowerCase()).not.toContain('correo');
       expect(json.toLowerCase()).not.toContain('email');
     }
-    expect(es.workbench.solutions.lede).toContain('solución agéntica');
+    expect(es.workbench.solutions.lede).toContain('la construyo contigo');
   });
 
   it('the price leads with USD 150 and keeps the peso line for Colombia', () => {
