@@ -48,21 +48,21 @@ describe('workbench', () => {
     }
   });
 
-  it('the lede names the solo lab, the training and the periodic review', () => {
+  it('the lede names the solo lab, the software factory and the procedure the client keeps', () => {
     expect(en.workbench.intro).toContain('This lab is me');
     expect(es.workbench.intro).toContain('Este laboratorio soy yo');
-    expect(en.workbench.intro).toContain('train the person who will run it');
-    expect(es.workbench.intro).toContain('capacito a la persona que la va a operar');
-    expect(en.workbench.intro).toContain('review it over time');
-    expect(es.workbench.intro).toContain('la reviso cada cierto tiempo');
+    expect(en.workbench.intro).toContain('I leave you a software factory');
+    expect(es.workbench.intro).toContain('te dejo montada y afinada una fábrica de software');
+    expect(en.workbench.intro).toContain('the procedure to improve it, change it and add to it');
+    expect(es.workbench.intro).toContain('el procedimiento para mejorarla, cambiarla y agregarle cosas');
     expect(VIEW).toContain('{w.intro}');
   });
 
   it('the headline needs no development team and the lede builds in the first person', () => {
     expect(es.workbench.head).toContain('sin contratar un equipo de desarrollo');
-    expect(es.workbench.intro).toContain('construyo contigo la herramienta');
+    expect(es.workbench.intro).toContain('la construyo contigo');
     expect(en.workbench.head).toContain('without hiring a development team');
-    expect(en.workbench.intro).toContain('I build with you the tool');
+    expect(en.workbench.intro).toContain('I build the first application with you');
   });
 
   it('the primary button books the free call, with a shorter phone label', () => {
@@ -135,8 +135,8 @@ describe('workbench', () => {
     expect(es.workbench.tags.items[0][3]).toContain('técnicamente viable');
     expect(en.workbench.tags.items[0][3]).toContain('I already built, used and broke');
     expect(es.workbench.tags.items[0][3]).toContain('construí, usé y rompí');
-    expect(en.workbench.tags.items[1][3]).toContain('I build with you the tool');
-    expect(es.workbench.tags.items[1][3]).toContain('Construyo contigo la herramienta');
+    expect(en.workbench.tags.items[1][3]).toContain('I build the first application with you');
+    expect(es.workbench.tags.items[1][3]).toContain('Construyo contigo la primera aplicación');
     expect(en.workbench.tags.items[1][3]).toContain('WhatsApp');
     expect(es.workbench.tags.items[1][3]).toContain('WhatsApp');
     expect(en.workbench.tags.items[1][3]).toContain('30 days of support counted from installation');
@@ -151,8 +151,8 @@ describe('workbench', () => {
     expect(es.workbench.tags.items.map(([t]) => t)).toEqual(['Consulta', 'Solución con agentes', 'Auditoría']);
     expect(en.workbench.tags.items.map(([, , , , s]) => s)).toEqual(['I work through your case with you', 'I build what you need', 'I review what you have']);
     expect(es.workbench.tags.items.map(([, , , , s]) => s)).toEqual(['Analizo tu caso contigo', 'Construyo lo que necesitas', 'Reviso lo que ya tienes']);
-    expect(en.workbench.tags.items[1][3]).toContain('I build with you the tool');
-    expect(es.workbench.tags.items[1][3]).toContain('Construyo contigo la herramienta');
+    expect(en.workbench.tags.items[1][3]).toContain('I build the first application with you');
+    expect(es.workbench.tags.items[1][3]).toContain('Construyo contigo la primera aplicación');
     // The ownership terms left the card: no repository, subscription,
     // harness, token or cost word survives on the agentic card.
     expect(en.workbench.tags.items[1][3]).not.toMatch(/repositor|scripci|harness|token|cost/i);
@@ -185,8 +185,8 @@ describe('workbench', () => {
     const bodies: Array<[string, string]> = [
       [en.workbench.tags.items[0][3], 'technically viable'],
       [es.workbench.tags.items[0][3], 'técnicamente viable'],
-      [en.workbench.tags.items[1][3], 'your business needs'],
-      [es.workbench.tags.items[1][3], 'tu negocio necesita'],
+      [en.workbench.tags.items[1][3], 'the software factory to keep improving it'],
+      [es.workbench.tags.items[1][3], 'la fábrica de software para seguir mejorándola'],
     ];
     for (const [body, support] of bodies) {
       expect(body).toContain(support);
@@ -395,8 +395,8 @@ describe('workbench', () => {
     for (const plural of ['construimos', 'usamos', 'rompimos', 'exploramos', 'diseñamos', 'instalamos', 'identificamos', 'verificamos', 'documentamos', 'proponemos', 'implementamos', 'trabajamos', 'aprendemos', 'hacemos', 'ofrecemos', 'decidimos', 'entendemos', 'nuestr', 'quienes construy', 'te ayudamos', 'podemos ayudar', 'damos acceso']) {
       expect(esJson.toLowerCase()).not.toContain(plural);
     }
-    expect(es.workbench.intro).toContain('construyo contigo la herramienta');
-    expect(en.workbench.intro).toContain('I build with you the tool');
+    expect(es.workbench.intro).toContain('la construyo contigo');
+    expect(en.workbench.intro).toContain('I build the first application with you');
   });
 
   it('no bare Spanish "banco" survives in the workbench copy', () => {
