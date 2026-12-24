@@ -136,7 +136,7 @@ describe('cosmic plate component', () => {
     expect(script).toMatch(/disc\?\.draw\(n, en, seg % 1, true, seg \* 0\.01\)/);
     expect(script).toMatch(/entro = now;/);
     expect(script).toMatch(/paintAt\(performance\.now\(\)\)/);
-    expect(disc).toMatch(/ctx\.drawImage\(dots, -cx \* D, -cy \* D\);/);
+    expect(disc).toMatch(/ctx\.drawImage\(dots, -half \* D, -half \* D\);/);
     expect(disc).toMatch(/ctx\.drawImage\(over, 0, 0\);/);
   });
 

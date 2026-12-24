@@ -127,6 +127,12 @@ const payload = {
     position: absolute; left: 1.4rem; bottom: 1.1rem;
     display: flex; flex-direction: column; gap: 0.15rem;
     pointer-events: none;
+    isolation: isolate;
+  }
+  /* The page's paper behind the words: the dots of deep time pass under them. */
+  .cosmic-cap::before {
+    content: ''; position: absolute; inset: -1.1rem -2.2rem; z-index: -1;
+    background: radial-gradient(closest-side, var(--bg) 60%, transparent);
   }
   .cap-name { font-family: var(--font-serif); font-style: italic; font-size: clamp(1.15rem, 2.4vw, 1.6rem); }
   .cap-scale { font-family: var(--font-mono); font-size: 0.74rem; letter-spacing: 0.06em; color: var(--ink-dim); }
@@ -177,6 +183,8 @@ const payload = {
     .cosmic-stage { aspect-ratio: 4 / 5; max-height: 86svh; }
     /* On a phone the caption sits above the counter, not beside it. */
     .cosmic-cap { left: 1rem; bottom: 3.9rem; }
+    /* The longest sentence must stay clear of the labels under it. */
+    .cosmic-frase { font-size: 0.88rem; line-height: 1.25; text-wrap: balance; }
     .cosmic-reloj { right: 1rem; bottom: 0.9rem; font-size: 0.68rem; }
     .cosmic-reloj b { font-size: 1rem; line-height: 1.75; }
     .cosmic-frase { inset: 0.9rem 5% auto; }

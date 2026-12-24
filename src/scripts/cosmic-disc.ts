@@ -105,12 +105,12 @@ export function createDisc(canvas: HTMLCanvasElement, opts: DiscOptions): Disc {
     g.globalAlpha = 1;
   };
 
-  /** The dot field, centred on (cx, cy), unrotated: it is turned at draw time. */
-  const drawDots = (g: CanvasRenderingContext2D, n: number, cx: number, cy: number, c: number, fuera: number) => {
+  /** The dot field, centred in a square of side 2·half, unrotated: it is turned at draw time. */
+  const drawDots = (g: CanvasRenderingContext2D, n: number, half: number, c: number, fuera: number) => {
     const GAL = galaxies();
     g.setTransform(D, 0, 0, D, 0, 0);
-    g.clearRect(0, 0, W, H);
-    g.translate(cx, cy);
+    g.clearRect(0, 0, 2 * half, 2 * half);
+    g.translate(half, half);
     g.fillStyle = colors.ink;
     const j = sm(species * 1.2, species * 14, n);
     const cA = c * lerp(1, 0.8, j);
@@ -239,17 +239,20 @@ export function createDisc(canvas: HTMLCanvasElement, opts: DiscOptions): Disc {
     const R = Math.min(W * 0.46, H * (W < 560 ? 0.36 : 0.385));
     const c = R / Math.sqrt(n);
     const fuera = Math.hypot(W, H) * 0.6;
-    return { cx, cy, R, c, fuera };
+    // Reaches the farthest corner of the plate, so a turned field never shows its edge.
+    const half = Math.ceil(Math.hypot(cx, Math.max(cy, H - cy)));
+    return { cx, cy, R, c, fuera, half };
   };
 
   const ensure = (n: number) => {
     const k = `${n}|${W}x${H}x${D}|${colors.ink}|${colors.accent}|${colors.bg}`;
     if (k === key) return;
     key = k;
-    dots.width = over.width = canvas.width;
-    dots.height = over.height = canvas.height;
-    const { cx, cy, R, c, fuera } = geometry(n);
-    drawDots(dots.getContext('2d') as CanvasRenderingContext2D, n, cx, cy, c, fuera);
+    const { cx, cy, R, c, fuera, half } = geometry(n);
+    dots.width = dots.height = Math.ceil(2 * half * D);
+    over.width = canvas.width;
+    over.height = canvas.height;
+    drawDots(dots.getContext('2d') as CanvasRenderingContext2D, n, half, c, fuera);
     drawOver(over.getContext('2d') as CanvasRenderingContext2D, n, cx, cy, c, R, fuera);
   };
 
@@ -270,13 +273,13 @@ export function createDisc(canvas: HTMLCanvasElement, opts: DiscOptions): Disc {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       if (o <= 0.002 || !W) return;
       ensure(n);
-      const { cx, cy } = geometry(n);
+      const { cx, cy, half } = geometry(n);
       const lg = cl(Math.log10(n) / 3);
       ctx.globalAlpha = o;
       ctx.save();
       ctx.translate(cx * D, cy * D);
       ctx.rotate(rot);
-      ctx.drawImage(dots, -cx * D, -cy * D);
+      ctx.drawImage(dots, -half * D, -half * D);
       ctx.restore();
       ctx.drawImage(over, 0, 0);
       ctx.globalAlpha = 1;
