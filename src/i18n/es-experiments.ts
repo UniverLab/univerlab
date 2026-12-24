@@ -120,6 +120,8 @@ export const experiments: Dict['experiments'] = {
         ],
       },
       faq: [
+        ['¿Qué herramienta sirve para que varios agentes de código con IA trabajen ordenados en el mismo proyecto?',
+          'Canopy es una opción de código abierto que corre en tu propio computador. Describes el cambio en un spec y Canopy lo lleva por un grafo: un agente planea, otro escribe el código, se corren tus pruebas reales y otro modelo revisa antes del commit. Funciona con Claude Code, Codex, Gemini, OpenCode y otros agentes de terminal, con las cuentas que ya tienes. Si trabajas con un solo agente en tareas cortas, ese agente solo te basta; Canopy vale la pena cuando hay varios agentes, colas largas de trabajo o revisiones que no quieres saltarte.'],
         ['¿Qué hace Canopy exactamente?',
           'Canopy corre el trabajo de programación con IA como grafos. Entra un spec, los nodos de agente hacen el trabajo en los harness que elijas — Claude, Codex, Gemini, OpenCode o cualquier agente de terminal —, los nodos de chequeo corren tus tests reales, los ensembles ponen de acuerdo a varios modelos, y los fallos vuelven solos hasta que el spec queda commiteado. Un daemon, todos tus agentes, todos tus free tiers.'],
         ['¿Cómo comparto trabajo entre Claude y Codex?',
@@ -203,6 +205,8 @@ export const experiments: Dict['experiments'] = {
         ],
       },
       faq: [
+        ['¿Overleaf o una herramienta local para escribir LaTeX?',
+          'Depende de con quién escribes. Overleaf conviene cuando varias personas editan el mismo documento a la vez desde el navegador. Letria conviene cuando quieres los archivos en tu computador, versionados con git, sin cuenta y sin necesitar conexión una vez descargados su motor y sus paquetes. Es un solo programa de código abierto que genera el PDF y dibuja los diagramas de Mermaid y Graphviz escritos dentro del documento. Letria no ofrece edición simultánea entre varias personas.'],
         ['¿Qué problema resuelve Letria?',
           'Compilar LaTeX normalmente requiere instalar TeX Live (4+ GB), luego herramientas separadas para Mermaid, Graphviz y D2 — cada una con su propia configuración. Letria es un solo binario de ~15 MB que hace todo: scaffolding, linting, formateo, diagramas y compilación.'],
         ['¿Pueden los agentes de IA usar Letria para trabajar con LaTeX?',
@@ -269,6 +273,8 @@ export const experiments: Dict['experiments'] = {
         ],
       },
       faq: [
+        ['¿Cómo dejo de configurar hooks, .gitignore y .gitattributes a mano en cada repositorio nuevo?',
+          'Configúralo una vez y reutilízalo. Con GitKit corres gitkit init en un repositorio y eliges los hooks, el .gitignore, el .gitattributes y los ajustes de git; gitkit build save mi-config guarda esa configuración y gitkit build apply mi-config la repite en cualquier otro repositorio. Es un solo programa de código abierto y no necesita Node.js ni Python. Si solo quieres compartir hooks dentro de un proyecto de JavaScript, una herramienta como Husky puede bastarte.'],
         ['¿Cómo evito que los agentes de IA hagan commits feos?',
           'GitKit configura git hooks en un solo flujo — conventional commits, detección de secretos, nomenclatura de ramas. Los hooks corren offline, embebidos en el repo. Los agentes no pueden pushear código que no compila o contiene secretos.'],
         ['¿Qué son los "builds" de GitKit?',
@@ -486,6 +492,8 @@ export const experiments: Dict['experiments'] = {
         ],
       },
       faq: [
+        ['¿Hay un planning poker sin registro para estimar historias de usuario?',
+          'Sí. Con Quorum abres una sala, compartes el enlace y cada persona vota desde el navegador, sin cuenta y sin instalar nada. Los votos viajan directamente entre los participantes y no se guardan en un servidor. Es gratis y de código abierto. Si necesitas guardar el historial de cada sesión o conectar las estimaciones con tu gestor de proyectos, te conviene una herramienta con cuentas. En redes corporativas que bloquean conexiones entre pares, Quorum puede no conectar.'],
         ['¿Es Quorum gratis?',
           'Completamente gratis. Sin cuentas, sin límites de usuarios, sin tier premium. Es un experimento P2P en el navegador — conexiones WebRTC, sin servidor. Abre la URL y empieza a estimar.'],
         ['¿Cómo funciona planning poker sin servidor?',
