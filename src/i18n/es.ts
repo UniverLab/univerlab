@@ -74,6 +74,11 @@ export const es: Dict = {
       psLab: 'P. D. {type}',
       turnFront: 'Dar la vuelta',
       turnBack: 'Volver al frente',
+      bornHead: 'Nace {name}',
+      diedHead: 'Muere {name}',
+      bornNone: 'Un nacimiento en la ciencia',
+      diedNone: 'Una muerte en la ciencia',
+      noLetters: 'Hoy no hay cartas',
     },
   },
   // La paleta de comandos (ficha de catálogo), su ficha de temas y los avisos

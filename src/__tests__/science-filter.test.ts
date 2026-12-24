@@ -282,9 +282,9 @@ describe('the newspaper pages ask for the whole day', () => {
     expect(src).toMatch(/fetchPool\(fetch, lang, day, FULL_POOL\)/);
   });
 
-  it('the mailbox letter shapes its pool with letterPool instead', () => {
+  it('the mailbox letter picks from the whole day with pastFact (events, then births, then deaths)', () => {
     const src = read('scripts/mail.ts');
-    expect(src).toMatch(/dailyFact<Fact>\(letterPool\(pool\)/);
+    expect(src).toMatch(/pastFact<Fact>\(pool, new Date\(\)\)/);
   });
 
   it.each([

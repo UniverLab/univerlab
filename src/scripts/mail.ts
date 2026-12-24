@@ -18,7 +18,7 @@ import {
   labLetters,
   pastLetter,
   pastLetterParts,
-  dailyFact,
+  pastFact,
   fitText,
   letterMode,
   boxLabel,
@@ -32,7 +32,6 @@ import { splitSides } from '../lib/mail-sides';
 import {
   readOtdCache,
   fetchPool,
-  letterPool,
   passagesText,
   summaryText,
   type FilterLang,
@@ -72,6 +71,11 @@ interface MailCopy {
   today: string;
   readWikipedia: string;
   continuesWikipedia: string;
+  bornHead: string;
+  diedHead: string;
+  bornNone: string;
+  diedNone: string;
+  noLetters: string;
   allToday: string;
   readAnnouncement: string;
   datelinePlace: string;
@@ -187,6 +191,9 @@ function startMailbox(): void {
   let queue: MailLetter[] = [];
   let past: PastLetter | null = null;
   let pastRequested = false;
+  // The line that says no letter came today, and its timer (4 seconds).
+  const note = document.querySelector<HTMLElement>('.mailbox-note');
+  let noteTimer: number | undefined;
   // Today's opened ids plus every lab letter ever opened here: the lab list
   // outlives the day, so a release letter is delivered once, not daily.
   let opened: string[] = readOpened().concat(readLabSeen());
@@ -349,6 +356,19 @@ function startMailbox(): void {
   }
 
   /* ── Opening ─────────────────────────────────────────────────────────── */
+  /* The note under the box: shown 4 seconds, restarted by each tap. */
+  function showNote(): void {
+    if (!note) return;
+    clearTimeout(noteTimer);
+    note.textContent = copy.noLetters;
+    noteTimer = window.setTimeout(hideNote, 4000);
+  }
+
+  function hideNote(): void {
+    clearTimeout(noteTimer);
+    if (note) note.textContent = '';
+  }
+
   function openLetter(from?: HTMLElement | null): void {
     if (pop) return;
     // No fetch runs at load: the first open fetches the past letter once and
@@ -356,17 +376,19 @@ function startMailbox(): void {
     if (!queue.length && !past) {
       if (!pastRequested) {
         pastRequested = true;
-        void loadPast().then(() => {
-          if (queue.length || past) openLetter(from);
-          // A failed fetch must not silence the box for the rest of the
-          // session: the next open tries again.
-          else pastRequested = false;
+        void loadPast().then((found) => {
+          // A failed read must not silence the box for the rest of the
+          // session: the next open reads the list again.
+          pastRequested = false;
+          if (found || queue.length || past) openLetter(from);
+          else showNote();
         });
       }
       return;
     }
     const letter: MailLetter | null = queue.length ? (queue.shift() as MailLetter) : past;
     if (!letter) return;
+    hideNote();
     syncBox();
     opener = from || box;
     box.setAttribute('aria-expanded', 'true');
@@ -818,7 +840,9 @@ function startMailbox(): void {
     } catch (e) {}
   }
 
-  async function loadPast(): Promise<void> {
+  /** Reads today's list and queues its letter. False when the list cannot be
+   *  read or holds no fact: the mailbox then shows the no-letters note. */
+  async function loadPast(): Promise<boolean> {
     let pool = readOtdCache(lang);
     if (!pool || !pool.length) {
       try {
@@ -827,11 +851,11 @@ function startMailbox(): void {
         pool = null;
       }
     }
-    if (!pool || !pool.length) return;
-    // The cache holds the whole day; the letter is events only — births
-    // and deaths stay in the newspaper's Nacimientos/Defunciones columns.
-    const fact = dailyFact<Fact>(letterPool(pool), new Date());
-    if (!fact) return;
+    if (!pool || !pool.length) return false;
+    // The letter is one of the day's events; a day with none takes a birth,
+    // then a death (pastFact keeps the pick of the day all day long).
+    const fact = pastFact<Fact>(pool, new Date());
+    if (!fact) return false;
     const letter = pastLetter(fact, new Date());
     past = letter;
     // The past letter waits at the back of the queue — unless it is already
@@ -840,6 +864,7 @@ function startMailbox(): void {
       queue = queue.concat(letter);
       syncBox();
     }
+    return true;
   }
 
   function wireEvents(): void {

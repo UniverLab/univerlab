@@ -139,6 +139,29 @@
 }
 .mailbox .badge[hidden] { display: none; }
 
+/* The no-letters note sits under the box, its right edge on the box's, in the
+   small mono label of a letter's meta row. Empty (and so silent) by default. */
+.mailbox-note {
+  position: absolute;
+  right: 2px;
+  top: calc(100% + 5px);
+  z-index: 2;
+  margin: 0;
+  padding: 2px 4px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  line-height: 1.3;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--ink);
+  background: var(--bg);
+  /* A transient line over the page: it never takes a tap meant for the page. */
+  pointer-events: none;
+}
+/* Empty between the tries: no padding or plate, so nothing shows. */
+.mailbox-note:empty { padding: 0; background: none; }
+
 /* A small envelope falls into the slot when lab mail arrives. */
 .mail-drop {
   position: fixed;

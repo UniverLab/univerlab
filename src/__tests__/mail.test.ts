@@ -12,6 +12,7 @@ import {
   labLetters,
   pastLetter,
   pastLetterParts,
+  pastFact,
   dailyFact,
   letterMode,
   boxLabel,
@@ -208,9 +209,7 @@ describe('the letter from the past', () => {
     expect(dailyFact(null as unknown as string[], NOW)).toBeNull();
   });
 
-  it('draws nothing when the day has no event: the mailbox queues no past letter', () => {
-    // A pool of filtered births and deaths only — the letter must never
-    // fall back to either of them.
+  it('falls back to a birth, then a death, when the day has no event', () => {
     const pool = buildPool(
       {
         events: [],
@@ -221,13 +220,121 @@ describe('the letter from the past', () => {
     );
     expect(pool.filter((f) => f.kind === 'born')).toHaveLength(1);
     expect(pool.filter((f) => f.kind === 'died')).toHaveLength(1);
+    // The events-only pool stays events-only: the newspaper's lead reads it.
     expect(letterPool(pool)).toEqual([]);
-    expect(dailyFact<Fact>(letterPool(pool), NOW)).toBeNull();
-    // The script's early return on a null fact is what keeps the queue (and
-    // the flag) untouched that day.
-    expect(MAIL_SRC).toMatch(
-      /const fact = dailyFact<Fact>\(letterPool\(pool\), new Date\(\)\);\s*if \(!fact\) return;/,
+    // The letter's pool is the whole day: births are chosen when no event is.
+    expect(pastFact<Fact>(pool, NOW)?.kind).toBe('born');
+    // The script reads the whole cached day and returns false on no fact.
+    expect(MAIL_SRC).toMatch(/const fact = pastFact<Fact>\(pool, new Date\(\)\);\s*if \(!fact\) return false;/);
+  });
+});
+
+describe('pastFact picks the day\'s kind of fact, events first', () => {
+  const ev = { kind: 'event', text: 'an event' };
+  const born = { kind: 'born', text: 'a birth' };
+  const died = { kind: 'died', text: 'a death' };
+
+  it('takes an event when the day has one', () => {
+    expect(pastFact([born, ev, died], NOW)).toBe(ev);
+  });
+
+  it('takes a birth when the day has births and deaths but no event', () => {
+    expect(pastFact([died, born], NOW)).toBe(born);
+  });
+
+  it('takes a death when the day has only deaths', () => {
+    expect(pastFact([died], NOW)).toBe(died);
+  });
+
+  it('is null for an empty list', () => {
+    expect(pastFact([], NOW)).toBeNull();
+  });
+
+  it('keeps the same pick all day (it is dailyFact within the group)', () => {
+    const events = [ev, { kind: 'event', text: 'another' }];
+    expect(pastFact(events, NOW)).toBe(dailyFact(events, NOW));
+    expect(pastFact(events, new Date(NOW.getTime() + 3600000))).toBe(pastFact(events, NOW));
+  });
+});
+
+describe('a birth or a death heads the letter with its name', () => {
+  const COPY_EN = {
+    readWikipedia: en.header.mailbox.readWikipedia,
+    continuesWikipedia: en.header.mailbox.continuesWikipedia,
+    bornHead: en.header.mailbox.bornHead,
+    diedHead: en.header.mailbox.diedHead,
+    bornNone: en.header.mailbox.bornNone,
+    diedNone: en.header.mailbox.diedNone,
+  };
+  const COPY_ES = {
+    readWikipedia: es.header.mailbox.readWikipedia,
+    continuesWikipedia: es.header.mailbox.continuesWikipedia,
+    bornHead: es.header.mailbox.bornHead,
+    diedHead: es.header.mailbox.diedHead,
+    bornNone: es.header.mailbox.bornNone,
+    diedNone: es.header.mailbox.diedNone,
+  };
+
+  it('a named birth reads "<name> is born", in English', () => {
+    const l = pastLetter(
+      { year: '1833', text: 'Swedish chemist.', link: 'https://x', kind: 'born', page: 'Alfred Nobel' },
+      NOW,
     );
+    expect(l.factKind).toBe('born');
+    expect(l.name).toBe('Alfred Nobel');
+    const parts = pastLetterParts(l, COPY_EN);
+    expect(parts.headline).toBe('Alfred Nobel is born');
+    expect(parts.body).toBe('Swedish chemist.');
+    expect(parts.linkLabel).toBe('Read on Wikipedia →');
+  });
+
+  it('a named death reads "Muere <name>", in Spanish', () => {
+    const l = pastLetter(
+      { year: '1962', text: 'Físico danés.', link: 'https://y', kind: 'died', page: 'Niels Bohr' },
+      NOW,
+    );
+    const parts = pastLetterParts(l, COPY_ES);
+    expect(parts.headline).toBe('Muere Niels Bohr');
+    expect(parts.body).toBe('Físico danés.');
+    expect(parts.linkLabel).toBe('Leer en Wikipedia →');
+  });
+
+  it('a birth reads "Nace <name>", in Spanish, and a death "<name> dies", in English', () => {
+    const birth = pastLetter({ year: '1833', text: 'x', link: 'https://x', kind: 'born', page: 'Nobel' }, NOW);
+    const death = pastLetter({ year: '1962', text: 'y', link: 'https://y', kind: 'died', page: 'Bohr' }, NOW);
+    expect(pastLetterParts(birth, COPY_ES).headline).toBe('Nace Nobel');
+    expect(pastLetterParts(death, COPY_EN).headline).toBe('Bohr dies');
+  });
+
+  it('without a name, the generic headline stands in, in both languages', () => {
+    const birth = pastLetter({ year: '1833', text: 'x', link: 'https://x', kind: 'born', page: '' }, NOW);
+    const death = pastLetter({ year: '1962', text: 'y', link: 'https://y', kind: 'died', page: '' }, NOW);
+    expect(pastLetterParts(birth, COPY_EN).headline).toBe('A birth in science');
+    expect(pastLetterParts(death, COPY_EN).headline).toBe('A death in science');
+    expect(pastLetterParts(birth, COPY_ES).headline).toBe('Un nacimiento en la ciencia');
+    expect(pastLetterParts(death, COPY_ES).headline).toBe('Una muerte en la ciencia');
+  });
+
+  it('an event letter keeps its own headline and no fact kind', () => {
+    const l = pastLetter({ year: '1928', text: 'penicillin', link: 'https://x', kind: 'event', page: 'Penicillin' }, NOW);
+    expect(l.factKind).toBeUndefined();
+    expect(l.name).toBeUndefined();
+  });
+});
+
+describe('the mailbox shows the no-letters note when the list cannot give a letter', () => {
+  it('loadPast returns false on a failed read and on a day with no fact', () => {
+    expect(MAIL_SRC).toMatch(/async function loadPast\(\): Promise<boolean>/);
+    expect(MAIL_SRC).toMatch(/if \(!pool \|\| !pool\.length\) return false;/);
+    expect(MAIL_SRC).toMatch(/if \(!fact\) return false;/);
+    expect(MAIL_SRC).toMatch(/return true;\s*\}/);
+  });
+
+  it('the note is announced and shows the copy in both languages', () => {
+    expect(en.header.mailbox.noLetters).toBe('No letters today');
+    expect(es.header.mailbox.noLetters).toBe('Hoy no hay cartas');
+    expect(MAIL_SRC).toMatch(/querySelector<HTMLElement>\('\.mailbox-note'\)/);
+    expect(MAIL_SRC).toMatch(/setTimeout\(hideNote, 4000\)/);
   });
 });
 
