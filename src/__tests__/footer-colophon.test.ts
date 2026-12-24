@@ -319,7 +319,7 @@ describe('Footer — two grouped link headings', () => {
 
   it('the footer links the lab on TikTok and YouTube', () => {
     expect(TIKTOK_URL).toBe('https://www.tiktok.com/@univerlab');
-    expect(YOUTUBE_URL).toBe('https://www.youtube.com/@UniverLabOrg');
+    expect(YOUTUBE_URL).toBe('https://www.youtube.com/@UniverLab');
     expect(src).toMatch(/href: TIKTOK_URL,\s+label: 'TikTok',\s+ext: true/);
     expect(src).toMatch(/href: YOUTUBE_URL,\s+label: 'YouTube',\s+ext: true/);
     expect(src).toMatch(/brandSvg\(TIKTOK_PATH\)/);
