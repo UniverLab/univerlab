@@ -50,7 +50,7 @@ describe('canopy in use block', () => {
     expect(text).toContain('1.2.0 — 63.6%');
     expect(text).toContain('1.1.0 — 36.4%');
     expect(text).toContain(
-      'Each canopy with announcements on reads the feed once an hour. This is a minimum, and it includes our own machines.',
+      'Each canopy with announcements on reads the feed once an hour. This is an estimate, and it includes our own machines.',
     );
   });
 
@@ -64,7 +64,7 @@ describe('canopy in use block', () => {
     expect(text).toContain('Versiones, últimas 24 horas');
     expect(text).toContain('1.2.0 — 63.6%');
     expect(text).toContain(
-      'Cada Canopy con los anuncios activados consulta el servicio una vez por hora. Es un mínimo e incluye nuestros propios equipos.',
+      'Cada Canopy con los anuncios activados consulta el servicio una vez por hora. Es una estimación e incluye nuestros propios equipos.',
     );
   });
 

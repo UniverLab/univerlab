@@ -7,6 +7,6 @@ export const canopyReads = {
   canopyReadsAverage: 'Average per hour',
   canopyReadsVersions: 'Versions, last 24 hours',
   canopyReadsNote:
-    'Each canopy with announcements on reads the feed once an hour. This is a minimum, and it includes our own machines.',
+    'Each canopy with announcements on reads the feed once an hour. This is an estimate, and it includes our own machines.',
   canopyReadsUnavailable: 'Not available yet',
 };

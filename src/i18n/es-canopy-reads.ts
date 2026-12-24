@@ -7,6 +7,6 @@ export const canopyReads = {
   canopyReadsAverage: 'Promedio por hora',
   canopyReadsVersions: 'Versiones, últimas 24 horas',
   canopyReadsNote:
-    'Cada Canopy con los anuncios activados consulta el servicio una vez por hora. Es un mínimo e incluye nuestros propios equipos.',
+    'Cada Canopy con los anuncios activados consulta el servicio una vez por hora. Es una estimación e incluye nuestros propios equipos.',
   canopyReadsUnavailable: 'Aún no disponible',
 };
