@@ -3,6 +3,7 @@
  *  part of this dictionary. */
 import { experiments } from './en-experiments.ts';
 import { sign } from './en-sign.ts';
+import { cosmosTime } from './en-cosmos.ts';
 import { admin } from './en-admin.ts';
 import { novena, whatsappBubble } from './en-novena.ts';
 import { PRICES, formatCop } from '../lib/prices.ts';
@@ -410,17 +411,16 @@ export const en = {
     // the observable universe, then compresses deep time down to one life.
     hint: 'Scroll: the plate pulls back.',
     usScale: 'h ≈ 1.7 m',
-    timelineTitle: 'Deep time',
-    // Deep time as a list of spans: [duration, what it measures], biggest
-    // first, read as typography (mono span over serif name).
+    // Deep time, biggest first: [duration, what it measures, years].
     timescales: [
-      ['13.8 billion years', 'The age of the universe'],
-      ['4.6 billion years', "The Sun's lifetime"],
-      ['4.5 billion years', "Earth's existence"],
-      ['3.8 billion years', 'Life on Earth'],
-      ['300,000 years', 'Our species'],
-      ['80 years', 'A human life'],
-    ] as [string, string][],
+      ['13.8 billion years', 'The age of the universe', 13.8e9],
+      ['4.6 billion years', "The Sun's lifetime", 4.6e9],
+      ['4.5 billion years', "Earth's existence", 4.5e9],
+      ['3.8 billion years', 'Life on Earth', 3.8e9],
+      ['300,000 years', 'Our species', 3e5],
+      ['80 years', 'A human life', 80],
+    ] as [string, string, number][],
+    time: cosmosTime,
     us: 'Us',
     coda: 'Somewhere inside all of it, one point is asking what it all is.',
     addressTitle: 'Your cosmic address',

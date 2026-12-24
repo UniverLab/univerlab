@@ -4,6 +4,7 @@ import type { Dict } from './en';
  *  los repositorios permanece solo en inglés. */
 import { experiments } from './es-experiments.ts';
 import { sign } from './es-sign.ts';
+import { cosmosTime } from './es-cosmos.ts';
 import { admin } from './es-admin.ts';
 import { novena, whatsappBubble } from './es-novena.ts';
 import { PRICES, formatCop } from '../lib/prices.ts';
@@ -416,17 +417,16 @@ export const es: Dict = {
     // observable, y luego comprime el tiempo profundo hasta una vida humana.
     hint: 'Desplázate: la lámina se aleja.',
     usScale: 'h ≈ 1,7 m',
-    timelineTitle: 'Tiempo profundo',
-    // El tiempo profundo como una lista de tramos: [duración, qué mide], de
-    // mayor a menor, leída como tipografía (tramo mono sobre nombre serif).
+    // Tramos de tiempo profundo, de mayor a menor: [duración, qué mide, años].
     timescales: [
-      ['13 800 millones de años', 'La edad del universo'],
-      ['4600 millones de años', 'La vida del Sol'],
-      ['4500 millones de años', 'La existencia de la Tierra'],
-      ['3800 millones de años', 'La vida en la Tierra'],
-      ['300 000 años', 'Nuestra especie'],
-      ['80 años', 'Una vida humana'],
-    ] as [string, string][],
+      ['13 800 millones de años', 'La edad del universo', 13.8e9],
+      ['4600 millones de años', 'La vida del Sol', 4.6e9],
+      ['4500 millones de años', 'La existencia de la Tierra', 4.5e9],
+      ['3800 millones de años', 'La vida en la Tierra', 3.8e9],
+      ['300 000 años', 'Nuestra especie', 3e5],
+      ['80 años', 'Una vida humana', 80],
+    ] as [string, string, number][],
+    time: cosmosTime,
     us: 'Nosotros',
     coda: 'En algún lugar de todo esto, un punto se pregunta qué es todo esto.',
     addressTitle: 'Tu dirección cósmica',

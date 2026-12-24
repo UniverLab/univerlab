@@ -69,7 +69,7 @@ describe('manifesto v4 sections', () => {
   });
 
   it('draws the plates of sections I to IV', () => {
-    expect(src).toContain('<CosmicPlate copy={c} />');
+    expect(src).toContain('<CosmicPlate lang={lang} copy={c} />');
     expect(src).toContain('kind="membrane"');
     expect(src).toContain('kind="foci"');
     expect(src).toContain('kind="triangle"');
