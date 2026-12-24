@@ -9,8 +9,9 @@ import '../styles/mail.css';
 
 const lang = getLang(Astro.url);
 const t = useTranslations(lang);
-// The lab letter's postscript names its kind in the page's language.
-const copy = { ...t.header.mailbox, types: t.today.logbook.types };
+// The lab letter's postscript names its kind in the page's language, with the
+// newspaper's own names for the kinds (today.types).
+const copy = { ...t.header.mailbox, types: t.today.types };
 
 // What a lab letter needs at runtime: identity, number and essence colour.
 // A live listing: archived experiments leave the mailbox for /archive.
@@ -48,6 +49,8 @@ const exps = liveExperiments.map((e) => ({
   </svg>
   <span class="badge" hidden></span>
 </button>
+<!-- Filled for 4 seconds when no letter came today (scripts/mail.ts). -->
+<p class="mailbox-note" role="status" aria-live="polite"></p>
 
 <script>
   import '../scripts/mail';

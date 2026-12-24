@@ -425,7 +425,7 @@ describe('facetmedia EXP-009', () => {
   it('emits FAQPage JSON-LD for facetmedia without breaking array-shaped faqs', () => {
     const LAYOUT = readFileSync(resolve(__dirname, '../layouts/ExperimentLayout.astro'), 'utf8');
     expect(LAYOUT).toContain('faqItems?: [string, string][]');
-    expect(LAYOUT).toContain("'@type': 'FAQPage'");
+    expect(readFileSync(resolve(__dirname, '../lib/structured-data.ts'), 'utf8')).toContain("'@type': 'FAQPage'");
     expect(LAYOUT).toContain('faqItems ?? (Array.isArray(expFaq) ? expFaq : expFaq?.items');
     expect(VIEW).toContain('facetFaqItems(e.faq.items, caps, lang)');
     expect(VIEW).toContain('faqItems={resolvedFaq}');

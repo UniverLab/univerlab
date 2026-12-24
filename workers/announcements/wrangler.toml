@@ -10,6 +10,11 @@ id = "6456e427df724870ba557449758fe47d"
 name = "LOG_HUB"
 class_name = "LogHub"
 
+# Anonymous count of canopy reads of GET / (version and time only). See canopy-reads.ts.
+[[analytics_engine_datasets]]
+binding = "CANOPY_READS"
+dataset = "univerlab_canopy_reads"
+
 # SQLite-backed is required on the Workers Free plan.
 [[migrations]]
 tag = "v1"

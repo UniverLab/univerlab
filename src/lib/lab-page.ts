@@ -9,7 +9,8 @@ import { en } from '../i18n/en';
 import { es } from '../i18n/es';
 import { entriesMarkdown, firstParagraph, sortEntries, type Entry } from './lab-feed';
 import { entryTexts } from './field-notes';
-import { layoutClassifieds, spanFor, typeWeight, type AdSlot } from './lab-classifieds';
+import { layoutOrdered, spanFor, type AdSlot } from './lab-classifieds';
+import { letterOrder, NO_LAB_QUERY, type LabQuery } from './lab-query';
 import { cutFor, hashSeed, ornamentImg } from './classifieds-ornaments';
 import { liveExperiments } from './experiments';
 import { couponNoticeHtml, couponNotices, couponNoteHtml, paperCouponsMarkdown, type CouponNotice } from './paper-coupons';
@@ -94,11 +95,14 @@ function typeLabel(raw: unknown, t: Dict): string {
 function filterButtons(
   kind: 'topic' | 'type',
   items: ReadonlyArray<{ id: string; label: string; count: number }>,
+  active: string,
 ): string {
   const attr = kind === 'topic' ? 'data-topic' : 'data-type';
-  const btn = (id: string, label: string, count: number): string =>
-    `<button type="button" class="lab-filter" ${attr}="${esc(id)}" aria-pressed="${id === 'all'}">` +
-    `${esc(label)}<span class="lab-filter-count">${count}</span></button>`;
+  const btn = (id: string, label: string, count: number): string => {
+    const on = id === active;
+    return `<button type="button" class="lab-filter${on ? ' is-active' : ''}" ${attr}="${esc(id)}" aria-pressed="${on}">` +
+      `${esc(label)}<span class="lab-filter-count">${count}</span></button>`;
+  };
   const shown = items.filter((i) => i.id === 'all' || i.count > 0);
   return shown.map((i) => btn(i.id, i.label, i.count)).join('');
 }
@@ -190,7 +194,7 @@ function frameAccent(e: Entry): string {
   return '';
 }
 
-function slotHtml(slot: AdSlot, t: Dict, variant: number, page: number, used: Set<string>, lead: boolean, spanCls: string, frame: string, lang: LabPageLang): string {
+function slotHtml(slot: AdSlot, t: Dict, variant: number, page: number, used: Set<string>, lead: boolean, spanCls: string, frame: string, lang: LabPageLang, leadKicker = ''): string {
   const e = slot.entry;
   const texts = entryTexts(e, lang);
   const localized = { ...e, title: texts.title, body: texts.body };
@@ -206,11 +210,7 @@ function slotHtml(slot: AdSlot, t: Dict, variant: number, page: number, used: Se
     `<span class="rep-word rep-2" aria-hidden="true">${word}</span>`;
   if (slot.size === 'display') {
     const cls = lead ? 'log-entry display-notice lead-story' : 'log-entry display-notice';
-    // The lead is the newest launch; with none it is the newest news.
-    const launch = typeWeight(e.type) === 3;
-    const kicker = lead
-      ? `<p class="lead-kicker">${esc(launch ? t.labPage.leadKicker : t.labPage.leadKickerNews)}</p>`
-      : '';
+    const kicker = lead ? `<p class="lead-kicker">${esc(leadKicker)}</p>` : '';
     const art = displayArtSize(e.topic);
     return (
       `<article class="${cls}${v}" ${slotAttrs(e)}>` +
@@ -268,7 +268,7 @@ function slotHtml(slot: AdSlot, t: Dict, variant: number, page: number, used: Se
  *  fixed per edition, so one edition never reshuffles on reload. On page 1
  *  the display notice reads as the lead story in the middle of the page, closed
  *  by a rule. */
-function gridHtml(slots: AdSlot[], coupons: CouponNotice[], after: number, t: Dict, lang: LabPageLang, page: number): string {
+function gridHtml(slots: AdSlot[], coupons: CouponNotice[], after: number, t: Dict, lang: LabPageLang, page: number, leadKicker = ''): string {
   const used = new Set<string>();
   type Item = { kind: 'slot'; slot: AdSlot } | { kind: 'coupon'; html: string };
   const items: Item[] = slots.map((slot) => ({ kind: 'slot' as const, slot }));
@@ -335,7 +335,7 @@ function gridHtml(slots: AdSlot[], coupons: CouponNotice[], after: number, t: Di
     let frame = frameAccent(s.entry);
     if (frame && frame === prevFrame) frame = '';
     prevFrame = frame;
-    out += slotHtml(s, t, tv, page, used, isLead, spanCls, frame ? ` ${frame}` : '', lang);
+    out += slotHtml(s, t, tv, page, used, isLead, spanCls, frame ? ` ${frame}` : '', lang, leadKicker);
     prevTv = tv;
     prevSpan = span;
     if (isLead && !leadClosed) {
@@ -367,13 +367,13 @@ function topicTypeCounts(rows: Entry[]): { topics: Array<{ id: string; label: st
   };
 }
 
-function filtersHtml(rows: Entry[], t: Dict): string {
+function filtersHtml(rows: Entry[], t: Dict, query: LabQuery = NO_LAB_QUERY): string {
   const { topics, types } = topicTypeCounts(rows);
   const all = { id: 'all', label: t.labPage.all, count: rows.length };
   return (
     `<div class="lab-filters">` +
-    `<div class="lab-filter-row" data-kind="topic">${filterButtons('topic', [all, ...topics])}</div>` +
-    `<div class="lab-filter-row" data-kind="type">${filterButtons('type', [all, ...types.map((x) => ({ ...x, label: typeLabel(x.id, t) }))])}</div>` +
+    `<div class="lab-filter-row" data-kind="topic">${filterButtons('topic', [all, ...topics], query.topic || 'all')}</div>` +
+    `<div class="lab-filter-row" data-kind="type">${filterButtons('type', [all, ...types.map((x) => ({ ...x, label: typeLabel(x.id, t) }))], query.type || 'all')}</div>` +
     `</div>`
   );
 }
@@ -381,6 +381,8 @@ function filtersHtml(rows: Entry[], t: Dict): string {
 export interface ClassifiedsOpts {
   unavailable?: boolean;
   foundingLeft?: number | null;
+  /** The address's filters and `entry`; none by default. */
+  query?: LabQuery;
 }
 
 /** The Logbook pointer line: the overflow's way on. The client materializes
@@ -420,13 +422,21 @@ export function classifiedsHtml(
 ): { page1: string; page2: string; truncated: boolean } {
   const t = dict(lang);
   const notices = couponNotices(lang, opts?.foundingLeft);
-  const { pages, truncated } = layoutClassifieds(entries || [], notices.length);
+  const ordered = letterOrder(entries || [], opts?.query ?? NO_LAB_QUERY);
+  const { pages, truncated } = layoutOrdered(ordered.entries, notices.length);
   const half = Math.ceil(notices.length / 2);
   const empty = { page1: '', page2: '', truncated };
   if (!pages.length) return empty;
+  // The lead's kicker: "Latest launch" for a launch, "Latest news" for any
+  // other type, "From your letter" when the address put it first.
+  const lead = pages[0][0].entry;
+  const launch = typeof lead.type === 'string' && lead.type.trim().toLowerCase() === 'launch';
+  const leadKicker = ordered.fromLetter
+    ? t.labPage.leadKickerLetter
+    : launch ? t.labPage.leadKicker : t.labPage.leadKickerNews;
   const rest = notices.slice(half);
   const page1 =
-    `<div id="lab-log" class="classifieds">${gridHtml(pages[0], notices.slice(0, half), 2, t, lang, 1)}` +
+    `<div id="lab-log" class="classifieds">${gridHtml(pages[0], notices.slice(0, half), 2, t, lang, 1, leadKicker)}` +
     `${pages[1] ? '' : gridHtml([], rest, 8, t, lang, 1)}${couponNoteHtml(lang)}` +
     `<template data-fill="logbook-pointer">${logbookPointerHtml(t, lang)}</template>${footFillHtml(lang)}</div>`;
   // Page 3 carries no head of its own: the folio line, then notices. Its grid
@@ -459,7 +469,7 @@ export function labPageHtml(
   if (!rows.length) return '';
   const { page1 } = classifiedsHtml(rows, lang, opts);
   return headHtml(t) +
-    filtersHtml(rows, t) +
+    filtersHtml(rows, t, opts?.query) +
     page1;
 }
 

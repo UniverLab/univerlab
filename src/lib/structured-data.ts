@@ -192,3 +192,23 @@ export function workbenchServiceNode(
     })),
   };
 }
+
+/**
+ * FAQPage JSON-LD for a list of [question, answer] pairs. The experiment
+ * layout and the Workbench service pages build it the same way, so the
+ * rich result reads the same entries the visible FAQ section renders.
+ */
+export function faqPageSchema(entries: [string, string][]): Record<string, unknown> {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: entries.map(([question, answer]) => ({
+      '@type': 'Question',
+      name: question,
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: answer,
+      },
+    })),
+  };
+}

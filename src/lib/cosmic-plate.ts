@@ -6,7 +6,8 @@
 //
 // Everything is generated at build time from a seeded random, so the markup is
 // static and identical on every build. The page script only sets each scene's
-// transform and opacity from the scroll (see src/scripts/cosmic-plate.ts).
+// transform and opacity from the scroll (see src/scripts/cosmic-plate.ts). The
+// deep-time phase is drawn on a canvas (src/lib/cosmic-time.ts), not here.
 // Strokes use currentColor and vector-effect="non-scaling-stroke", so the plate
 // inks itself for day and night and its lines stay hairline at any zoom; star
 // fields are one <path> per scene of zero-length round-capped segments, so a
@@ -17,6 +18,8 @@ export const ZOOM = 6;
 /** The space phase runs z = 0…SPACE_END, the time phase SPACE_END…Z_END. */
 export const SPACE_END = 7;
 export const Z_END = 10;
+/** Share of the scroll spent in space; the time phase takes the rest. */
+export const E_FIN = 0.36;
 
 export const VIEW = { x: -500, y: -320, w: 1000, h: 640 };
 
@@ -32,9 +35,12 @@ export function rng(seed: number): () => number {
   };
 }
 
-/** Scroll progress (0…1 through the plate) to camera depth z. */
+/** Scroll progress (0…1 through the plate) to camera depth z: the space phase
+ *  takes the first E_FIN of the scroll, the time phase the rest. */
 export function progressToZ(p: number): number {
-  return Math.max(0, Math.min(1, p)) * Z_END;
+  const q = Math.max(0, Math.min(1, p));
+  if (q < E_FIN) return (q / E_FIN) * SPACE_END;
+  return SPACE_END + ((q - E_FIN) / (1 - E_FIN)) * (Z_END - SPACE_END);
 }
 
 /** Scale of scene i at depth z: 1 when the camera sits on it, 1/ZOOM one step later. */
@@ -47,12 +53,21 @@ const smooth = (a: number, b: number, x: number): number => {
   return t * t * (3 - 2 * t);
 };
 
+/** Camera depth of the scenes (not of the captions): it eases through the
+ *  first moments of the time phase, as the prototype does, so the last scene
+ *  leaves while deep time comes in. */
+export function sceneDepth(p: number): number {
+  const q = Math.max(0, Math.min(1, p));
+  if (q < E_FIN) return progressToZ(q);
+  return SPACE_END + smooth(E_FIN, E_FIN + 0.05, q) * 2.6;
+}
+
 /** Opacity of scene i at depth z: it fades in as it comes into frame, holds,
  *  and fades as it shrinks into the next scene. The first scene is already
- *  showing at z = 0 and the last holds until the time phase takes over. */
+ *  showing at z = 0; the last one leaves last, as deep time takes the plate. */
 export function sceneOpacity(i: number, z: number, last = SPACE_END): number {
   const fadeIn = i === 0 ? 1 : smooth(i - 0.7, i - 0.2, z);
-  const fadeOut = i === last ? 1 - smooth(SPACE_END + 0.1, SPACE_END + 0.6, z) : 1 - smooth(i + 0.35, i + 0.85, z);
+  const fadeOut = i === last ? 1 - smooth(last + 1.2, last + 2.4, z) : 1 - smooth(i + 0.35, i + 0.85, z);
   return Math.max(0, Math.min(fadeIn, fadeOut));
 }
 
@@ -61,11 +76,6 @@ export function captionIndex(z: number): number {
   // Scene i fades out from i+0.35 while i+1 fades in from i+0.3: the caption
   // hands over where the two cross, a little past the midpoint.
   return Math.max(0, Math.min(SPACE_END, Math.floor(z + 0.4)));
-}
-
-/** Time phase progress 0…1 (0 before it starts). */
-export function timeProgress(z: number): number {
-  return smooth(SPACE_END + 0.3, Z_END - 0.15, z);
 }
 
 /* ── Drawing helpers ─────────────────────────────────────────────────────── */
@@ -301,43 +311,4 @@ function observable(): string {
 /** SVG markup of each scene, index 0…7, in pull-back order. */
 export function scenes(): string[] {
   return [observer(), earth(), solarSystem(), orionArm(), milkyWay(), localGroup(), laniakea(), observable()];
-}
-
-/* ── Deep time ───────────────────────────────────────────────────────────── */
-
-/** Billions of years before now, for the five marks the rule carries. */
-export const TIME_MARKS_GYR = [4.6, 4.5, 3.8, 0.0003, 0.00000008];
-export const UNIVERSE_GYR = 13.8;
-
-/** x position (−450…450) of an event `ago` Gyr before now on the full rule. */
-export function timeX(agoGyr: number, spanGyr = UNIVERSE_GYR): number {
-  return 450 - (agoGyr / spanGyr) * 900;
-}
-
-/** The time rule: 13.8 Gyr across, one tick per Gyr, the marks drawn as
- *  ticks the script reveals in turn; and below it the magnifier, the last
- *  300 000 years spread across the same width, where a human life (80 years)
- *  is 0.24 units: a hairline. */
-export function timeRule(): string {
-  const ticks = Array.from({ length: 14 }, (_, k) => {
-    const x = timeX(13 - k + 0.8);
-    return `<path d="M${f(x)} -60 v${k % 5 === 0 ? -10 : -5}" ${LINE} stroke-width="0.7"/>`;
-  }).join('');
-  const marks = TIME_MARKS_GYR.slice(0, 3)
-    .map((g, k) => `<path class="tm tm-${k}" d="M${f(timeX(g))} -60 v-34" ${LINE} stroke-width="1"/>`)
-    .join('');
-  const lifeW = (80 / 300000) * 900;
-  return [
-    `<path d="M-450 -60 H450" ${LINE} stroke-width="1.2"/>`,
-    ticks,
-    marks,
-    // The magnifier: the last sliver of the rule, opened out below.
-    `<g class="tm-lens">`,
-    `<path d="M449 -56 L-450 40 M450 -56 L450 40" ${LINE} stroke-width="0.5" stroke-dasharray="2 4" opacity="0.7"/>`,
-    `<path d="M-450 60 H450" ${LINE} stroke-width="1.2"/>`,
-    `<path d="M-450 60 v-8 M450 60 v-8" ${LINE} stroke-width="0.8"/>`,
-    `<path class="tm tm-3" d="M-450 60 v-30" ${LINE} stroke-width="1"/>`,
-    `<path class="tm tm-4" d="M${f(450 - lifeW)} 60 v-44 M450 60 v-44" ${LINE} stroke-width="0.8"/>`,
-    `</g>`,
-  ].join('');
 }

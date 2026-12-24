@@ -6,8 +6,10 @@
  */
 
 import {
+  buildCanopyReadsQuery,
   buildFunnelQuery,
   buildInstallsQuery,
+  summarizeCanopyReads,
   coarseClientClass,
   handleAdminAnalytics,
   parseAnalyticsWindow,
@@ -182,7 +184,7 @@ describe('admin analytics queries', () => {
     });
     expect(res.status).toBe(200);
     expect(parseAnalyticsWindow('banana')).toBe(30);
-    expect(seen.length).toBe(3);
+    expect(seen.length).toBe(4);
     for (const body of seen) expect(body).toContain("INTERVAL '30' DAY");
   });
 
@@ -633,5 +635,106 @@ describe('admin analytics outcome filtering', () => {
     for (const expected of ['Event', 'Page', 'Source', 'Medium', 'Campaign', 'Count', 'Tool', 'Client', 'Status']) {
       expect(labels.has(expected)).toBe(true);
     }
+  });
+});
+
+describe('canopy reads of the feed (univerlab_canopy_reads)', () => {
+  const NOW = Date.UTC(2026, 11, 24, 12, 0, 0);
+  const H = (hoursAgo: number) => NOW - hoursAgo * 3_600_000;
+
+  it('builds an hourly, per-version query over the window', () => {
+    const q = buildCanopyReadsQuery(7);
+    expect(q).toContain('univerlab_canopy_reads');
+    expect(q).toContain("INTERVAL '7' DAY");
+    expect(q).toContain("toStartOfInterval(timestamp, INTERVAL '1' HOUR)");
+    expect(q).toContain('GROUP BY hour, version');
+  });
+
+  it('answers the busiest hour, the average per hour and the last-24-hour shares', () => {
+    const rows = [
+      { hour: H(30), version: '0.9.0', count: 10 },
+      { hour: H(2), version: '1.2.0', count: 30 },
+      { hour: H(1), version: '1.1.0', count: 20 },
+      { hour: H(1), version: '1.2.0', count: 5 },
+    ];
+    expect(summarizeCanopyReads(rows, NOW)).toEqual({
+      ok: true,
+      busiestHour: 30,
+      // 65 reads over the 30 hours from the first read until now.
+      averagePerHour: 2.2,
+      // The 0.9.0 reads are older than 24 hours: the share base is 55.
+      versions: [
+        { version: '1.2.0', share: 63.6 },
+        { version: '1.1.0', share: 36.4 },
+      ],
+    });
+  });
+
+  it('answers zeros and no versions without reads', () => {
+    expect(summarizeCanopyReads([], NOW)).toEqual({ ok: true, busiestHour: 0, averagePerHour: 0, versions: [] });
+  });
+
+  it('divides by at least one hour', () => {
+    expect(summarizeCanopyReads([{ hour: H(0), version: '1.0.0', count: 7 }], NOW)).toMatchObject({
+      busiestHour: 7,
+      averagePerHour: 7,
+    });
+  });
+
+  const hourText = (ms: number) => new Date(ms).toISOString().slice(0, 13).replace('T', ' ') + ':00:00';
+  const lastHour = Math.floor(Date.now() / 3_600_000) * 3_600_000 - 3_600_000;
+
+  function canopySql(canopy: 'fail' | Record<string, unknown>[], seen: string[]) {
+    return (async (_input: unknown, init?: { body?: unknown }) => {
+      const body = String(init?.body ?? '');
+      seen.push(body);
+      if (body.includes('univerlab_canopy_reads')) {
+        if (canopy === 'fail') return new Response('boom', { status: 500 });
+        return new Response(JSON.stringify({ data: canopy }), { status: 200 });
+      }
+      const marker = body.includes("LIKE 'wa_%'") ? 'wa' : body.includes('univerlab_funnel') ? 'funnel' : 'installs';
+      const data = marker === 'funnel' ? [{ event: 'page_view', tool: '', path: '/', utm_source: '', utm_medium: '', utm_campaign: '', count: 4 }] : [];
+      return new Response(JSON.stringify({ data }), { status: 200 });
+    }) as unknown as typeof fetch;
+  }
+
+  it('adds canopyReads to the answer and caches it when every part succeeded', async () => {
+    const { cache, puts } = cacheStub();
+    const seen: string[] = [];
+    const rows = [
+      { hour: hourText(lastHour), version: '1.2.0', count: 12 },
+      { hour: hourText(lastHour - 3_600_000), version: '1.1.0', count: 4 },
+    ];
+    const res = await handleAdminAnalytics(get('/api/admin-analytics?window=7', 'owner-jwt'), envOf(creds()), {
+      ...deps,
+      fetchImpl: canopySql(rows, seen),
+      cache,
+    });
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(body['canopyReads']).toMatchObject({
+      ok: true,
+      busiestHour: 12,
+      versions: [
+        { version: '1.2.0', share: 75 },
+        { version: '1.1.0', share: 25 },
+      ],
+    });
+    expect(puts()).toBe(1);
+  });
+
+  it('fails only the canopy query: the rest is delivered and the answer is not cached', async () => {
+    const { cache, puts } = cacheStub();
+    const seen: string[] = [];
+    const res = await handleAdminAnalytics(get('/api/admin-analytics?window=30', 'owner-jwt'), envOf(creds()), {
+      ...deps,
+      fetchImpl: canopySql('fail', seen),
+      cache,
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(body['ok']).toBe(true);
+    expect(body['canopyReads']).toEqual({ ok: false });
+    expect(body['funnel']).toHaveLength(1);
+    expect(puts()).toBe(0);
   });
 });

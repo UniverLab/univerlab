@@ -410,9 +410,23 @@ describe('privacy documents the aggregate funnel and install counts', () => {
     expect(text(privacyEs)).toContain('90 días');
   });
 
-  it('both privacy pages say the installed binaries send no telemetry', () => {
-    expect(text(privacyEn)).toContain('zero telemetry');
-    expect(text(privacyEs)).toContain('ninguna telemetría');
+  it('both privacy pages say the installed binaries do not report what you do with them', () => {
+    expect(text(privacyEn)).toContain('The installed binaries do not report what you do with them.');
+    expect(text(privacyEs)).toContain('Los binarios instalados no informan lo que haces con ellos.');
+  });
+
+  it('neither privacy page keeps the zero-telemetry claim', () => {
+    expect(text(privacyEn)).not.toContain('zero telemetry');
+    expect(text(privacyEs)).not.toContain('ninguna telemetría');
+  });
+
+  it('both privacy pages describe the canopy reads of the feed', () => {
+    expect(text(privacyEn)).toContain(
+      'Canopy reads this feed once an hour while its announcements are on. We count those reads by canopy version, only the version and the time, with no IP address, country or identifier, for 90 days. Turn announcements off in canopy and the reads stop.',
+    );
+    expect(text(privacyEs)).toContain(
+      'Canopy consulta estos anuncios una vez por hora mientras los tenga activados. Contamos esas consultas por versión de Canopy: solo la versión y la hora, sin dirección IP, país ni identificador, durante 90 días. Al desactivar los anuncios en Canopy, las consultas terminan.',
+    );
   });
 
   it('neither privacy page keeps the old blanket marketing line', () => {

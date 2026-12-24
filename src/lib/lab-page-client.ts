@@ -12,6 +12,7 @@ import {
 } from './lab-page';
 import { fitClassifieds, fitPaper } from './paper-fit';
 import { normalizeTopic } from './field-notes';
+import { hasLabQuery, parseLabQuery, type LabQuery } from './lab-query';
 
 export interface LabSource {
   entries: Entry[];
@@ -59,7 +60,7 @@ export function paintLabEdition(
   doc: Document,
   rows: Entry[],
   lang: LabPageLang,
-  opts?: { unavailable?: boolean; foundingLeft?: number | null },
+  opts?: { unavailable?: boolean; foundingLeft?: number | null; query?: LabQuery },
 ): void {
   const needs = labPageNeeds(doc);
   if (needs.lab) {
@@ -213,6 +214,32 @@ function paintStrip(scope: ParentNode, id: PageId): void {
   }
 }
 
+/** The page an address opens: the hash wins (`#lab2` page 3, `#lab` page 2,
+ *  any other hash page 1); with no hash, any classifieds parameter opens
+ *  page 2; otherwise page 1. The before-paint script in TodaysPaper uses the
+ *  same rule. */
+export function pageFor(hash: string, search: string): PageId {
+  if (hash === '#lab2') return 'lab2';
+  if (hash === '#lab') return 'lab';
+  if (hash) return 'page-1';
+  return hasLabQuery(parseLabQuery(search)) ? 'lab' : 'page-1';
+}
+
+/** Show the page an arriving address opens, without a turn or a scroll: the
+ *  hidden flags, the tabs and the strip are set at once. */
+function showArrival(paper: HTMLElement): void {
+  const scope: ParentNode = paper.ownerDocument ?? paper;
+  const id = pageFor(window.location.hash, window.location.search);
+  for (const page of PAGE_ORDER) {
+    const section = scope.querySelector?.(`#${page}`) as HTMLElement | null;
+    if (section) section.hidden = page !== id;
+  }
+  for (const tab of Array.from(scope.querySelectorAll?.('.paper-tab') ?? []) as HTMLElement[]) {
+    tab.classList.toggle('is-active', tab.getAttribute('data-page') === id);
+  }
+  paintStrip(scope, id);
+}
+
 function tabShow(paper: HTMLElement, id: PageId): void {
   // The masthead tabs live inside the sheet; the slim strip outside it
   // carries arrows and a count. Sync every tab in the document.
@@ -281,6 +308,16 @@ function tabShow(paper: HTMLElement, id: PageId): void {
   fitPaper(scope);
 }
 
+/** The address this state composes the classifieds for. */
+function queryOf(st: FilterState): LabQuery {
+  return {
+    topic: st.topic === 'all' ? null : st.topic,
+    type: st.type === 'all' ? null : st.type,
+    roadmap: st.roadmap,
+    entry: st.entry,
+  };
+}
+
 function matchState(el: HTMLElement, topic: string, type: string, roadmap: string | null): boolean {
   if (roadmap !== null && (el.getAttribute('data-roadmap') || '') !== roadmap) return false;
   if (topic !== 'all' && (el.getAttribute('data-topic') || '') !== topic) return false;
@@ -292,6 +329,8 @@ interface FilterState {
   topic: string;
   type: string;
   roadmap: string | null;
+  /** The address's `entry`: it leads until a filter is clicked by hand. */
+  entry: string | null;
 }
 
 const states = new WeakMap<object, FilterState>();
@@ -299,7 +338,7 @@ const states = new WeakMap<object, FilterState>();
 function stateOf(root: ParentNode): FilterState {
   let s = states.get(root);
   if (!s) {
-    s = { topic: 'all', type: 'all', roadmap: null };
+    s = { topic: 'all', type: 'all', roadmap: null, entry: null };
     states.set(root, s);
   }
   return s;
@@ -334,13 +373,7 @@ function paintLab(root: ParentNode): void {
   const st = stateOf(root);
   const src = store.get(root);
   if (src) {
-    const rows = src.entries.filter(
-      (e) =>
-        (st.roadmap === null || (e.roadmap_id || '') === st.roadmap) &&
-        (st.topic === 'all' || normalizeTopic(e.topic) === st.topic) &&
-        (st.type === 'all' || (typeof e.type === 'string' ? e.type.toLowerCase() : '') === st.type),
-    );
-    const { page1, page2 } = classifiedsHtml(rows, src.lang, { foundingLeft: src.foundingLeft });
+    const { page1, page2 } = classifiedsHtml(src.entries, src.lang, { foundingLeft: src.foundingLeft, query: queryOf(st) });
     const labBody = lab.querySelector('#lab-body') as HTMLElement | null;
     if (labBody) {
       const tmp = doc.createElement('div');
@@ -459,8 +492,7 @@ export function bindLabPage(root: ParentNode = document): void {
   const st = stateOf(root);
 
   const showFromHash = (): void => {
-    const h = window.location.hash;
-    tabShow(paper, h === '#lab2' ? 'lab2' : h === '#lab' ? 'lab' : 'page-1');
+    tabShow(paper, pageFor(window.location.hash, window.location.search));
   };
 
   // Tabs read as plain anchors without JS. With JS the click never leaves
@@ -508,6 +540,8 @@ export function bindLabPage(root: ParentNode = document): void {
     if (btn.hasAttribute('data-topic')) st.topic = btn.getAttribute('data-topic') || 'all';
     else if (btn.hasAttribute('data-type')) st.type = btn.getAttribute('data-type') || 'all';
     else return;
+    // A filter clicked by hand replaces the address's `entry` lead.
+    st.entry = null;
     // Without stored entries (the edge filled the pages) the paint below
     // only refreshes the pressed state; fetch once so the filter recomposes
     // the pages from the matching entries when the read lands.
@@ -515,23 +549,16 @@ export function bindLabPage(root: ParentNode = document): void {
     paintLab(root);
   });
 
-  // Deep links from the roadmap board and the experiment pages land here
-  // filtered — and on page 2, whatever the hash says.
-  try {
-    const params = new URLSearchParams(window.location.search);
-    const roadmap = params.get('roadmap');
-    const topic = params.get('topic');
-    if (roadmap) st.roadmap = roadmap;
-    if (topic) st.topic = topic;
-    if (roadmap || topic) {
-      tabShow(paper, 'lab');
-      ensureEntries(root, paintLab);
-    } else {
-      showFromHash();
-    }
-  } catch {
-    showFromHash();
-  }
+  // Deep links from the roadmap board, the experiment pages and the lab
+  // letters land here filtered. The edge (or the before-paint script) has
+  // already shown the right page: arriving only syncs the state, never a turn.
+  const query = parseLabQuery(window.location.search);
+  if (query.roadmap !== null) st.roadmap = query.roadmap;
+  if (query.topic !== null) st.topic = query.topic;
+  if (query.type !== null) st.type = query.type;
+  if (query.entry !== null) st.entry = query.entry;
+  showArrival(paper);
+  if (hasLabQuery(query)) ensureEntries(root, paintLab);
   paintLab(root);
   window.addEventListener('hashchange', showFromHash);
 }

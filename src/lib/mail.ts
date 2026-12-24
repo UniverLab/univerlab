@@ -58,6 +58,11 @@ export interface PastLetter {
   /** The fallback body when the event has no text of its own: one passage
    *  per linked page that carries text, each naming its source page. */
   passages?: { page: string; text: string }[];
+  /** What the fact is: an event (the default) or, when the day has none, a
+   *  birth or a death of science. */
+  factKind?: 'event' | 'born' | 'died';
+  /** The person a birth or a death names: the fact's page title. */
+  name?: string;
 }
 
 export type MailLetter = LabLetter | PastLetter;
@@ -152,7 +157,8 @@ export function labLetters(
         title: texts.title,
         body: firstParagraph(texts.body),
         type: e.type || '',
-        link: exp ? `/newspaper/?topic=${exp.id}#lab` : '/newspaper/#lab',
+        // The letter opens its own announcement first on the classifieds page.
+        link: `${lang === 'es' ? '/es' : ''}/newspaper/?entry=${encodeURIComponent(e.id)}#lab`,
         date: e.date,
         exp,
       };
@@ -168,9 +174,12 @@ export function pastLetter(
     summary?: string;
     summaryCut?: boolean;
     passages?: { page: string; text: string }[];
+    kind?: 'event' | 'born' | 'died';
+    page?: string;
   },
   now: Date,
 ): PastLetter {
+  const person = fact.kind === 'born' || fact.kind === 'died';
   return {
     kind: 'past',
     id: `past-${dayKey(now)}`,
@@ -180,6 +189,7 @@ export function pastLetter(
     ...(fact.summary !== undefined ? { summary: fact.summary } : {}),
     ...(fact.summaryCut !== undefined ? { summaryCut: fact.summaryCut } : {}),
     ...(fact.passages !== undefined ? { passages: fact.passages } : {}),
+    ...(person ? { factKind: fact.kind, name: fact.page || '' } : {}),
   };
 }
 
@@ -192,10 +202,29 @@ export interface PastLetterParts {
   linkLabel: string;
 }
 
-export function pastLetterParts(
-  l: PastLetter,
-  copy: { readWikipedia: string; continuesWikipedia: string },
-): PastLetterParts {
+/** The copy a past letter prints with; the birth and death keys are only
+ *  read when the day had no event. */
+export interface PastLetterCopy {
+  readWikipedia: string;
+  continuesWikipedia: string;
+  bornHead?: string;
+  diedHead?: string;
+  bornNone?: string;
+  diedNone?: string;
+}
+
+export function pastLetterParts(l: PastLetter, copy: PastLetterCopy): PastLetterParts {
+  if (l.factKind === 'born' || l.factKind === 'died') {
+    // A birth or a death has no summary: its name heads the letter and its
+    // text is the body. Without a name, the generic headline stands in.
+    const named = !!l.name;
+    const template =
+      l.factKind === 'born'
+        ? named ? copy.bornHead : copy.bornNone
+        : named ? copy.diedHead : copy.diedNone;
+    const headline = named ? (template || '').replace('{name}', l.name as string) : (template || '');
+    return { headline, body: l.text, linkLabel: copy.readWikipedia };
+  }
   if (l.summary) {
     const linkLabel = l.summaryCut ? copy.continuesWikipedia : copy.readWikipedia;
     return { headline: l.text, body: summaryText(l), linkLabel };
@@ -214,6 +243,14 @@ export function dailyFact<T>(items: T[], now: Date): T | null {
   let h = 0;
   for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0;
   return items[h % items.length];
+}
+
+/** Today's letter from the day's pool: an event when the day has one, else
+ *  a birth, else a death. Each group keeps dailyFact's pick, so it holds all
+ *  day; null when the pool has no fact of any kind. */
+export function pastFact<T extends { kind: string }>(pool: T[], now: Date): T | null {
+  const of = (kind: string) => (pool || []).filter((f) => f.kind === kind);
+  return dailyFact(of('event'), now) ?? dailyFact(of('born'), now) ?? dailyFact(of('died'), now);
 }
 
 /** A letter opened today opens straight onto the letter: the ritual (out of

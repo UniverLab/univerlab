@@ -34,12 +34,14 @@
 
 import { DurableObject } from 'cloudflare:workers';
 import { buildFeedXml, etagForFeed } from './feed';
+import { canopyVersion, recordCanopyRead } from './canopy-reads';
 import { FOUNDING_KV_KEY, FOUNDING_TOTAL, parseFoundingLeft } from '../../../src/lib/founding-spots.ts';
 
 export interface Env {
   ANNOUNCEMENTS: KVNamespace;
   LOG_HUB: DurableObjectNamespace<LogHub>;
   AUTH_TOKEN: string;
+  CANOPY_READS?: AnalyticsEngineDataset;
 }
 
 interface Entry {
@@ -1034,7 +1036,7 @@ export class LogHub extends DurableObject<Env> {
 }
 
 export default {
-  async fetch(req: Request, env: Env): Promise<Response> {
+  async fetch(req: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
     const url = new URL(req.url);
 
     // Liveness for the status worker's service binding: GET-only, no auth,
@@ -1062,6 +1064,12 @@ export default {
 
     // GET / — mirror read with pagination
     if (req.method === 'GET' && url.pathname === '/') {
+      const version = canopyVersion(req.headers.get('User-Agent'));
+      if (version !== null) {
+        const record = () => recordCanopyRead(env, version);
+        if (ctx) ctx.waitUntil(Promise.resolve().then(record));
+        else record();
+      }
       const raw = await env.ANNOUNCEMENTS.get('entries');
       let entries: Entry[];
       try {

@@ -3,6 +3,7 @@
  *  part of this dictionary. */
 import { experiments } from './en-experiments.ts';
 import { sign } from './en-sign.ts';
+import { cosmosTime } from './en-cosmos.ts';
 import { admin } from './en-admin.ts';
 import { novena, whatsappBubble } from './en-novena.ts';
 import { PRICES, formatCop } from '../lib/prices.ts';
@@ -48,10 +49,7 @@ export const en = {
       openNone: 'Mailbox: no new letters',
       close: 'Close the letter',
       stage: 'The letter: turn it over and break the seal',
-      hintFlip: '',
-      hintFlipTouch: '',
-      hintSeal: '',
-      hintSealTouch: '',
+      hintFlip: '', hintFlipTouch: '', hintSeal: '', hintSealTouch: '',
       next: 'Next letter ({n}) →',
       bandPast: 'Mail from the past',
       bandLab: 'Lab mail',
@@ -73,7 +71,8 @@ export const en = {
       greet: 'Dear reader,',
       closing: 'With regards,',
       sign: 'The UniverLab laboratory',
-      psLab: 'P.S. {type}',
+      psLab: 'P.S. {type}', turnFront: 'Turn over', turnBack: 'Back to the front',
+      bornHead: '{name} is born', diedHead: '{name} dies', bornNone: 'A birth in science', diedNone: 'A death in science', noLetters: 'No letters today',
     },
   },
   // The command palette (catalog card), its theme card and the paper slips:
@@ -412,17 +411,16 @@ export const en = {
     // the observable universe, then compresses deep time down to one life.
     hint: 'Scroll: the plate pulls back.',
     usScale: 'h ≈ 1.7 m',
-    timelineTitle: 'Deep time',
-    // Deep time as a list of spans: [duration, what it measures], biggest
-    // first, read as typography (mono span over serif name).
+    // Deep time, biggest first: [duration, what it measures, years].
     timescales: [
-      ['13.8 billion years', 'The age of the universe'],
-      ['4.6 billion years', "The Sun's lifetime"],
-      ['4.5 billion years', "Earth's existence"],
-      ['3.8 billion years', 'Life on Earth'],
-      ['300,000 years', 'Our species'],
-      ['80 years', 'A human life'],
-    ] as [string, string][],
+      ['13.8 billion years', 'The age of the universe', 13.8e9],
+      ['4.6 billion years', "The Sun's lifetime", 4.6e9],
+      ['4.5 billion years', "Earth's existence", 4.5e9],
+      ['3.8 billion years', 'Life on Earth', 3.8e9],
+      ['300,000 years', 'Our species', 3e5],
+      ['80 years', 'A human life', 80],
+    ] as [string, string, number][],
+    time: cosmosTime,
     us: 'Us',
     coda: 'Somewhere inside all of it, one point is asking what it all is.',
     addressTitle: 'Your cosmic address',
@@ -766,7 +764,7 @@ export const en = {
       unavailable: 'The lab mail did not arrive — try again later.',
       logbookPointer: 'The full record is in the Logbook →',
       leadKicker: 'Latest launch',
-      leadKickerNews: 'Latest news',
+      leadKickerNews: 'Latest news', leadKickerLetter: 'From your letter',
       coupons: { cut: 'cut here' },
     },
     logbook: {

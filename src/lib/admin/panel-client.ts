@@ -6,6 +6,7 @@
 import { validateAuditDocument } from '../audit/validate-document';
 import { formatBytes } from '../audit/util';
 import { analyticsFailureMessage, coarseClientClass } from './analytics';
+import { canopyLabelsOf, renderCanopyReads } from './canopy-reads-view';
 import { renderWaTable, type WaPayloadRow } from './wa-funnel';
 import { hideUsageTable, renderUsageSection } from './usage-table';
 import {
@@ -618,6 +619,8 @@ export async function renderAnalytics(s: Pick<AdminClientStrings, 'loadError'> &
     return;
   }
   const data = await readJson(res);
+  const canopyEl = document.getElementById('admin-analytics-canopy');
+  if (canopyEl) renderCanopyReads(canopyEl, data, canopyLabelsOf(canopyEl));
   const failure = analyticsFailureMessage(res.status, data, s);
   if (failure) {
     say(failure);

@@ -3,11 +3,12 @@ import BaseLayout from './BaseLayout.astro';
 import Banner from '../components/Banner.astro';
 import DemoFigure from '../components/DemoFigure.astro';
 import LabPlate from '../components/LabPlate.astro';
+import FaqSection from '../components/FaqSection.astro';
 import HeroPlate from '../components/HeroPlate.astro';
 import { machineInk, plateTuning } from '../lib/machines';
 import FieldNotes from '../components/FieldNotes.astro';
 import { byId, licenseUrl, liveExperiments, type ExperimentId } from '../lib/experiments';
-import { experimentAppNode } from '../lib/structured-data';
+import { experimentAppNode, faqPageSchema } from '../lib/structured-data';
 import { pageModified } from '../lib/doc-last-modified';
 import { citationTexts } from '../lib/citation';
 import { latestRelease } from '../lib/releases';
@@ -77,20 +78,7 @@ type FaqShape = [string, string][] | { title: string; items: [string, string][] 
 const expFaq = e.faq as FaqShape | undefined;
 const faqEntries: [string, string][] =
   faqItems ?? (Array.isArray(expFaq) ? expFaq : expFaq?.items ?? []);
-const faqSchema = faqEntries.length > 0
-  ? {
-      '@context': 'https://schema.org',
-      '@type': 'FAQPage',
-      mainEntity: faqEntries.map(([question, answer]) => ({
-        '@type': 'Question',
-        name: question,
-        acceptedAnswer: {
-          '@type': 'Answer',
-          text: answer,
-        },
-      })),
-    }
-  : undefined;
+const faqSchema = faqEntries.length > 0 ? faqPageSchema(faqEntries) : undefined;
 
 // FAQPage stays its own block — its shape is out of scope here — but the array
 // is now always an array: the crumb exists on every experiment page, including
@@ -257,20 +245,7 @@ const mailtoHref = `mailto:?subject=${encodeURIComponent(mailtoSubject)}&body=${
 
     <slot name="before-faq" />
 
-    {e.faq && e.faq.length > 0 && (
-      <section class="wrap faq-section" id="faq">
-        <span class="label">{t.common.faq}</span>
-        <h2>{t.common.faq}</h2>
-        <dl class="faq-list">
-          {e.faq.map(([question, answer]) => (
-            <div class="faq-item">
-              <dt class="faq-q">{question}</dt>
-              <dd class="faq-a">{answer}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
-    )}
+    {e.faq && e.faq.length > 0 && <FaqSection entries={e.faq} lang={lang} />}
 
     <nav class="wrap exp-nav" aria-label="Experiments">
       <a class="exp-nav-link prev" href={localizePath(`/${prevExp.id}`, lang)} style={`--essence: ${prevExp.essenceHex}`} aria-label={`${prevExp.number} ${prevExp.name}`}>
@@ -518,18 +493,6 @@ const mailtoHref = `mailto:?subject=${encodeURIComponent(mailtoSubject)}&body=${
   .exp-nav .prev:hover .arrow { transform: translateX(-3px); }
   .exp-nav .next:hover .arrow { transform: translateX(3px); }
 
-  /* FAQ section */
-  .faq-section { padding-block: 3rem; max-width: 52rem; }
-  .faq-section h2 { font-size: 1.6rem; margin-block: 0.6rem 1.4rem; }
-  .faq-list { margin: 0; padding: 0; display: flex; flex-direction: column; }
-  .faq-item { padding-block: 1.2rem; border-bottom: 1px solid var(--line); }
-  .faq-item:first-child { border-top: 1px solid var(--line); }
-  .faq-q {
-    font-family: var(--font-mono); font-size: 0.88rem; font-weight: 500;
-    color: var(--ink); margin: 0 0 0.5rem; letter-spacing: 0.01em;
-  }
-  .faq-a { margin: 0; color: var(--ink-dim); font-size: 0.95rem; line-height: 1.65; }
-
   /* Cite section — same metrics as the FAQ section it precedes. */
   .cite-section { padding-block: 3rem; max-width: 52rem; }
   .cite-section h2 { font-size: 1.6rem; margin-block: 0.6rem 1.4rem; }
@@ -587,19 +550,6 @@ const mailtoHref = `mailto:?subject=${encodeURIComponent(mailtoSubject)}&body=${
   :global(html[data-surface='paper'] .exp .genesis .prose code),
   :global(html[data-surface='paper'] .exp .genesis .prose em) {
     color: var(--ink);
-  }
-
-  /* FAQ: ruled off from the content above by the wide divider (T1), then
-     dense dashed separators (T2). The first item's top rule is the same
-     treatment, not a fourth one. */
-  :global(html[data-surface='paper'] .faq-section) {
-    border-top: 1px dashed var(--rule-t1);
-  }
-  :global(html[data-surface='paper'] .faq-item) {
-    border-bottom: 1px dashed var(--rule-t2);
-  }
-  :global(html[data-surface='paper'] .faq-item:first-child) {
-    border-top: 1px dashed var(--rule-t2);
   }
 
   /* Prev/next nav: structure stays (still no top rule — the footer opens with

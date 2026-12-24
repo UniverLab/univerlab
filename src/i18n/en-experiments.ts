@@ -118,6 +118,8 @@ export const experiments = {
         ],
       },
       faq: [
+        ['What tool can make several AI coding agents work in order on the same project?',
+          'Canopy is an open-source option that runs on your own computer. You describe the change in a spec and Canopy takes it through a graph: one agent plans, another writes the code, your real tests run, and another model reviews before the commit. It works with Claude Code, Codex, Gemini, OpenCode and other terminal agents, using the accounts you already have. If you work with a single agent on short tasks, that agent on its own is enough; Canopy is worth it when there are several agents, long queues of work or reviews you do not want to skip.'],
         ['What does Canopy actually do?',
           'Canopy runs AI coding work as graphs. A spec enters, agent nodes do the work on the harnesses you choose — Claude, Codex, Gemini, OpenCode or any terminal agent — check nodes run your real tests, ensembles get several models to agree, and failures route back automatically until the spec is committed. One daemon, all your agents, all your free tiers.'],
         ['How do I share work between Claude and Codex?',
@@ -201,6 +203,8 @@ export const experiments = {
         ],
       },
       faq: [
+        ['Overleaf or a local tool for writing LaTeX?',
+          'It depends on who you write with. Overleaf fits when several people edit the same document at the same time in the browser. Letria fits when you want the files on your own computer, versioned with git, with no account and no connection needed once its engine and packages are downloaded. It is a single open-source program that builds the PDF and draws Mermaid and Graphviz diagrams written inside the document. Letria does not offer live editing between several people.'],
         ['What problem does Letria solve?',
           'Compiling LaTeX normally requires installing TeX Live (4+ GB), then separate tools for Mermaid, Graphviz, and D2 diagrams — each with its own setup. Letria is a single ~15 MB binary that handles everything: scaffolding, linting, formatting, diagrams, and compilation.'],
         ['Can AI agents use Letria to work with LaTeX?',
@@ -267,6 +271,8 @@ export const experiments = {
         ],
       },
       faq: [
+        ['How do I stop setting up hooks, .gitignore and .gitattributes by hand in every new repository?',
+          'Set it up once and reuse it. With GitKit you run gitkit init in one repository and pick the hooks, .gitignore, .gitattributes and git settings; gitkit build save my-setup saves that setup, and gitkit build apply my-setup repeats it in any other repository. It is a single open-source program and does not need Node.js or Python. If you only want to share hooks inside one JavaScript project, a tool such as Husky may be enough.'],
         ['How do I prevent AI agents from making bad commits?',
           'GitKit sets up git hooks in one flow — conventional commits, secret detection, branch naming. Hooks run offline, embedded in the repo. Agents can\'t push code that doesn\'t compile or contains secrets.'],
         ['What are GitKit "builds"?',
@@ -484,6 +490,8 @@ export const experiments = {
         ],
       },
       faq: [
+        ['Is there a planning poker without sign-up to estimate user stories?',
+          'Yes. With Quorum you open a room, share the link and everyone votes from the browser, with no account and no installation. Votes travel directly between the participants and are not stored on a server. It is free and open source. If you need to keep the history of every session or connect the estimates to your project manager, a tool with accounts fits better. On corporate networks that block peer-to-peer connections Quorum may not connect.'],
         ['Is Quorum free?',
           'Completely free. No accounts, no user limits, no premium tier. It\'s a P2P experiment in the browser — WebRTC connections, no server. Open the URL and start estimating.'],
         ['How does planning poker work without a server?',

@@ -1,7 +1,9 @@
+import { canopyReads } from './es-canopy-reads.ts';
 // Copy del cuarto de control — separado de es.ts para mantener
 // los diccionarios bajo el presupuesto de tamaño del gate. Se incluye
 // en el diccionario sin cambios.
 export const admin = {
+  ...canopyReads,
   title: 'Admin — UniverLab',
   description: 'La sala de control: auditorías, firmas y agenda.',
   h1: 'Sala de control',
