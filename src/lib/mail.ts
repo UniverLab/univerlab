@@ -152,7 +152,8 @@ export function labLetters(
         title: texts.title,
         body: firstParagraph(texts.body),
         type: e.type || '',
-        link: exp ? `/newspaper/?topic=${exp.id}#lab` : '/newspaper/#lab',
+        // The letter opens its own announcement first on the classifieds page.
+        link: `${lang === 'es' ? '/es' : ''}/newspaper/?entry=${encodeURIComponent(e.id)}#lab`,
         date: e.date,
         exp,
       };

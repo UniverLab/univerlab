@@ -766,7 +766,7 @@ export const en = {
       unavailable: 'The lab mail did not arrive — try again later.',
       logbookPointer: 'The full record is in the Logbook →',
       leadKicker: 'Latest launch',
-      leadKickerNews: 'Latest news',
+      leadKickerNews: 'Latest news', leadKickerLetter: 'From your letter',
       coupons: { cut: 'cut here' },
     },
     logbook: {

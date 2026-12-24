@@ -1,15 +1,11 @@
 import { renderRoadmapTwin, roadmapTwinRoute } from './roadmap-twin';
 import { foundingRoute, rewriteFoundingSpots } from './founding-spots';
-import { fetchFoundingLeft } from '../src/lib/founding-spots';
-import { labPageHtml, labPageHtml2, labPageMarkdown } from '../src/lib/lab-page';
-import { entriesUpTo, loadEntries, loadRoadmap } from '../src/lib/lab-feed';
+import { loadRoadmap } from '../src/lib/lab-feed';
+import { liveTodayEdition } from './today-live';
+import { parseLabQuery } from '../src/lib/lab-query';
 import { liveLogbook, logbookRoute, rewriteSelector } from './logbook-edge';
-import { buildPool } from '../src/lib/science-filter';
 import {
   editionDateFor,
-  otdUrl,
-  todayEditionHtml,
-  todayEditionMarkdown,
   todayRoute,
 } from '../src/lib/today-edition';
 import { rewriteEditionWords } from './edition-words';
@@ -110,43 +106,6 @@ function timeoutSignal(ms: number): { signal: AbortSignal; clear: () => void } {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), ms);
   return { signal: ctrl.signal, clear: () => clearTimeout(timer) };
-}
-
-/** Both public reads for the newspaper, in parallel, rendered for `lang`.
- *  Rejects on any failure — the caller's catch is what degrades to the
- *  static page. The Wikipedia read carries the project's User-Agent and is
- *  edge-cached one hour per language and day; the lab read reuses the API
- *  policy. Both share one 3 s deadline. Page 2 (the logbook) does not depend
- *  on the edition's date: any edition prints the same logbook. */
-async function liveTodayEdition(
-  lang: 'en' | 'es',
-  fetchImpl: typeof fetch,
-  signal: AbortSignal,
-  date: Date,
-): Promise<{ html: string; labHtml: string; lab2Html: string; markdown: string }> {
-  // Both reads run together: the shared 3 s deadline must not be spent twice,
-  // and a slow Wikipedia response must not push the lab mail past it.
-  const otd = fetchImpl(otdUrl(lang, date), {
-    headers: { 'User-Agent': 'UniverLab/1.0 (https://univerlab.org)' },
-    cf: { cacheTtl: 3600, cacheEverything: true },
-    signal,
-  } as RequestInit).then((res) => {
-    if (!res.ok) throw new Error(`otd ${res.status}`);
-    return res.json() as Promise<Parameters<typeof buildPool>[0]>;
-  });
-  const entries = loadEntries({ fetchImpl, init: apiInit(), signal }).catch(() => null);
-  const founding = fetchFoundingLeft(fetchImpl).catch(() => null);
-  const [data, labEntries, foundingLeft] = await Promise.all([otd, entries, founding]);
-  // An old edition prints only the news it could have carried.
-  const lab = entriesUpTo(labEntries ?? [], date);
-  const unavailable = labEntries === null;
-  const feed = { facts: buildPool(data, lang), lab };
-  return {
-    html: todayEditionHtml(feed, lang, date),
-    labHtml: labPageHtml(lab, lang, { unavailable, foundingLeft }),
-    lab2Html: labPageHtml2(lab, lang, { unavailable, foundingLeft }),
-    markdown: `${todayEditionMarkdown(feed, lang, date)}\n${labPageMarkdown(lab, lang, { unavailable, foundingLeft })}\n`,
-  };
 }
 
 /** One address segment: a system name or an edition id. A page route carries
@@ -1071,7 +1030,8 @@ export async function onRequest(context: {
       const { signal, clear } = timeoutSignal(API_TIMEOUT_MS);
       try {
         const edDate = editionDateFor(new URL(request.url).search);
-        const { html, labHtml, lab2Html } = await liveTodayEdition(todayLang, fetch, signal, edDate);
+        const query = parseLabQuery(new URL(request.url).search);
+        const { html, labHtml, lab2Html } = await liveTodayEdition(todayLang, fetch, signal, edDate, apiInit(), query);
         const RW = (globalThis as unknown as { HTMLRewriter?: unknown }).HTMLRewriter;
         if (typeof RW === 'function') {
           const rewriter = new (RW as new () => {
@@ -1159,7 +1119,7 @@ export async function onRequest(context: {
       try {
         const { signal, clear } = timeoutSignal(API_TIMEOUT_MS);
         try {
-          const { markdown } = await liveTodayEdition(todayMdLang, fetch, signal, editionDateFor(url.search));
+          const { markdown } = await liveTodayEdition(todayMdLang, fetch, signal, editionDateFor(url.search), apiInit());
           return new Response(markdown, { headers: MARKDOWN_HEADERS });
         } finally {
           clear();

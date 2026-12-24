@@ -106,8 +106,8 @@ describe('layoutClassifieds', () => {
     ];
     const { pages } = layoutClassifieds(rows);
     expect(pages).toHaveLength(1);
-    // The newest launch leads; the rest follow by date, newest first.
-    expect(pages[0].map((s) => s.entry.id)).toEqual(['launch-new', 'note-new', 'launch-old']);
+    // The newest entry of any type leads; the rest follow by date, newest first.
+    expect(pages[0].map((s) => s.entry.id)).toEqual(['note-new', 'launch-new', 'launch-old']);
     expect(pages[0].map((s) => s.size)).toEqual(['display', 'boxed', 'boxed']);
   });
 
@@ -208,5 +208,23 @@ describe('spanFor', () => {
 
   it('flows one-line notices full width', () => {
     expect(spanFor(entry, 'line', 0)).toBe(1);
+  });
+});
+
+describe('paperOrder', () => {
+  it('lists every entry newest first, whatever its type, so a newer update leads an older launch', () => {
+    const rows: Entry[] = [
+      at('tex-launch', '2026-12-08T10:00:00.000Z', 'launch'),
+      at('canopy-update', '2026-12-17T10:00:00.000Z', 'update'),
+      at('note', '2026-12-10T10:00:00.000Z', 'note'),
+    ];
+    expect(paperOrder(rows).map((e) => e.id)).toEqual(['canopy-update', 'note', 'tex-launch']);
+  });
+
+  it('breaks equal dates by id, newest id first, whatever the input order', () => {
+    const same = '2026-12-17T10:00:00.000Z';
+    const rows: Entry[] = [at('a', same, 'note'), at('c', same, 'launch'), at('b', same, 'update')];
+    expect(paperOrder(rows).map((e) => e.id)).toEqual(['c', 'b', 'a']);
+    expect(paperOrder([...rows].reverse()).map((e) => e.id)).toEqual(['c', 'b', 'a']);
   });
 });

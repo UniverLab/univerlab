@@ -24,6 +24,7 @@ import TodaysPaper from './TodaysPaper.astro';
   import { bindLabPage, labPageNeeds, paintLabEdition, syncPages } from '../lib/lab-page-client';
   import { initPaperSheet } from '../lib/paper-sheet';
   import { fitPaper } from '../lib/paper-fit';
+  import { parseLabQuery } from '../lib/lab-query';
 
   (function () {
     bindLabPage(document);
@@ -37,7 +38,11 @@ import TodaysPaper from './TodaysPaper.astro';
     // The sheet's fixed height reserves every page's space, so fitting
     // never shifts layout; fit again once images land, which moves feet.
     var refit = function () { fitPaper(document); syncPages(document); };
-    window.addEventListener('load', refit);
+    // Load only re-fits: the classifieds may still be unfilled here (the
+    // reads have not landed), and syncPages would read an empty page 2 as
+    // one with nothing to read and turn the reader to page 1. The fill
+    // calls refit itself once the pages are composed.
+    window.addEventListener('load', function () { fitPaper(document); });
     if (!needs.read) { refit(); return; }
 
     var loading = document.getElementById('today-loading');
@@ -78,7 +83,13 @@ import TodaysPaper from './TodaysPaper.astro';
         // when the Wikipedia read failed and page 1 reports the error.
         // An old edition prints only the news it could have carried.
         var labRows = entriesUpTo(parts[1] || [], day);
-        paintLabEdition(document, labRows, lang, { unavailable: parts[1] === null, foundingLeft: parts[2] });
+        // The same address the edge reads: its filters and `entry` decide the
+        // order and the kicker, so a fallback fill matches the edge's.
+        paintLabEdition(document, labRows, lang, {
+          unavailable: parts[1] === null,
+          foundingLeft: parts[2],
+          query: parseLabQuery(window.location.search),
+        });
         if (needEdition) {
           if (!parts[0] || !parts[0].length) { failed(); return; }
           ed.innerHTML = todayEditionHtml({ facts: parts[0], lab: labRows }, lang, day);

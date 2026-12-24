@@ -766,9 +766,7 @@ describe('bindLabPage', () => {
       window.location.hash = '#lab';
       bindLabPage(document);
       expect((document.getElementById('lab') as HTMLElement).hidden).toBe(false);
-      // The turn overlaps: the leaving page hides only when the leaf lands.
-      expect((document.getElementById('page-1') as HTMLElement).hidden).toBe(false);
-      jest.advanceTimersByTime(700);
+      // Arriving has no turn: page 1 is hidden at once.
       expect((document.getElementById('page-1') as HTMLElement).hidden).toBe(true);
       const tabs = Array.from(document.querySelectorAll('.paper-tab'));
       expect(tabs).toHaveLength(3);

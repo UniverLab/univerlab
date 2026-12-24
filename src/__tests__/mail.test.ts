@@ -170,9 +170,11 @@ describe('labLetters', () => {
   it('leaves an entry that names no experiment without an experiment line', () => {
     const [general] = labLetters([ann('g1', 1, 'general')], [], NOW, [EXP_CANOPY]);
     expect(general.exp).toBeUndefined();
-    expect(general.link).toBe('/newspaper/#lab');
+    expect(general.link).toBe('/newspaper/?entry=g1#lab');
     const [canopy] = labLetters([ann('g2', 1, 'canopy')], [], NOW, [EXP_CANOPY]);
-    expect(canopy.link).toBe('/newspaper/?topic=canopy#lab');
+    expect(canopy.link).toBe('/newspaper/?entry=g2#lab');
+    const [es] = labLetters([ann('g3', 1, 'canopy')], [], NOW, [EXP_CANOPY], 'es');
+    expect(es.link).toBe('/es/newspaper/?entry=g3#lab');
   });
 
   it('reads the Spanish text when asked and translated, else English', () => {

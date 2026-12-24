@@ -762,6 +762,7 @@ export const es: Dict = {
       logbookPointer: 'El registro completo está en el Cuaderno →',
       leadKicker: 'Último lanzamiento',
       leadKickerNews: 'Última noticia',
+      leadKickerLetter: 'De tu carta',
       coupons: { cut: 'recorta aquí' },
     },
     logbook: {

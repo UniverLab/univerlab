@@ -14,7 +14,7 @@ const t = useTranslations(lang);
   built page cannot know ?d=. The paper is always light: sepia by day, a
   cooler grey under the moon — never dark. -->
 <p class="paper-logbook" style={`--paper-sheet-w:${SHEET_WIDTH_REM}rem`}><a href={localizePath('/logbook', lang)}>{t.today.logbookLink}</a></p>
-<div class="paper-viewport" data-paper-viewport>
+<div class="paper-viewport await-js" data-paper-viewport>
   <div class="paper-sheet" data-paper-sheet style={`--paper-sheet-w:${SHEET_WIDTH_REM}rem;--paper-sheet-h:${SHEET_HEIGHT_REM}rem`}>
 <div class="paper">
   <div class="paper-pages">
@@ -68,6 +68,47 @@ const t = useTranslations(lang);
   <form class="edition-pick edition-pick--bar" method="get" aria-label={t.today.pick.label}><a class="step prev" data-prev href="./" aria-label={t.today.pick.prev} title={t.today.pick.prev} set:html={iconSvg(chevronLeft, { size: 15 })} /><label class="words words--strip"><span data-words-short>&nbsp;</span><input type="date" name="d" required /></label><a class="step next" data-next href="./" aria-label={t.today.pick.next} title={t.today.pick.next} set:html={iconSvg(chevronRight, { size: 15 })} /></form>
   <button class="paper-fit" data-paper-fit type="button" hidden>{t.today.fit}</button>
 </div>
+
+<script is:inline define:vars={{ sheetWidthRem: SHEET_WIDTH_REM }}>
+  // Before the first paint, the page an address opens (the same rule as
+  // pageFor in lab-page-client.ts: the hash wins, then any classifieds
+  // parameter opens page 2, else page 1) and, below the desktop breakpoint,
+  // the scaled sheet at the size paper-sheet.ts will fit it to. The sections
+  // are above this script, so it can set them directly; the client script
+  // then takes over with the same values and no turn or scroll.
+  (function () {
+    var paper = document.querySelector('.paper');
+    if (!paper) return;
+    var params = new URLSearchParams(window.location.search);
+    var hasQuery = ['topic', 'type', 'roadmap', 'entry'].some(function (k) {
+      return (params.get(k) || '').trim() !== '';
+    });
+    var hash = window.location.hash;
+    var page = hash === '#lab2' ? 'lab2' : hash === '#lab' ? 'lab' : hash ? 'page-1' : hasQuery ? 'lab' : 'page-1';
+    paper.classList.add('js');
+    ['page-1', 'lab', 'lab2'].forEach(function (id) {
+      var section = document.getElementById(id);
+      if (section) section.hidden = id !== page;
+    });
+    document.querySelectorAll('.paper-tab').forEach(function (tab) {
+      tab.classList.toggle('is-active', tab.getAttribute('data-page') === page);
+    });
+    // The viewport starts hidden (await-js) so the long document is never
+    // painted: it is shown here, once the page and the sheet are set.
+    var viewport = document.querySelector('[data-paper-viewport]');
+    var sheet = viewport && viewport.querySelector('[data-paper-sheet]');
+    if (viewport && sheet && !window.matchMedia('(min-width: 64rem)').matches) {
+      viewport.classList.add('sheet');
+      var rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      var fit = (viewport.clientWidth || 1) / (sheet.offsetWidth || sheetWidthRem * rem);
+      viewport.style.height = Math.max(260, Math.round(sheet.offsetHeight * fit)) + 'px';
+      sheet.style.transform = 'translate(0px, 0px) scale(' + fit + ')';
+      var logbook = document.querySelector('.paper-logbook');
+      if (logbook) logbook.style.fontSize = 11.5 * fit + 'px';
+    }
+    if (viewport) viewport.classList.remove('await-js');
+  })();
+</script>
 
 <script>
   // The masthead date controls: the built page cannot know ?d=, so the
@@ -551,6 +592,9 @@ const t = useTranslations(lang);
      composition (no 48-63.99rem middle step, no phone stack) and the
      non-scaling type maxima. */
   .paper-viewport { position: relative; }
+  /* Hidden until the before-paint script has set the page and the sheet; the
+     noscript rule below shows the paper when scripts are off. */
+  .paper-viewport.await-js { visibility: hidden; }
   .paper-viewport .paper-sheet { margin-top: 2.5rem; width: var(--paper-sheet-w); max-width: 100%; margin-inline: auto; }
   .paper-viewport.sheet .paper-sheet { margin-top: 0; }
   .paper-viewport.sheet { overflow: hidden; touch-action: none; }
@@ -693,3 +737,4 @@ const t = useTranslations(lang);
     .paper .col + .col::before { display: none; }
   }
 </style>
+<noscript><style>.paper-viewport.await-js { visibility: visible; }</style></noscript>
