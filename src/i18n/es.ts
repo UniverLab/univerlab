@@ -72,6 +72,8 @@ export const es: Dict = {
       closing: 'Saludos cordiales,',
       sign: 'El laboratorio UniverLab',
       psLab: 'P. D. {type}',
+      turnFront: 'Dar la vuelta',
+      turnBack: 'Volver al frente',
     },
   },
   // La paleta de comandos (ficha de catálogo), su ficha de temas y los avisos

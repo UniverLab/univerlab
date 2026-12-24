@@ -505,8 +505,9 @@ describe('a lab letter reads as a letter', () => {
     // The body reads at a letter's measure and leading.
     expect(rule('.mail-pop .letter .body')).toMatch(/line-height:\s*1\.65/);
     expect(rule('.mail-pop .letter .body')).toMatch(/max-width:\s*60ch/);
-    // A long body still scrolls inside the sheet, capped to the viewport.
-    expect(rule('.mail-pop .letter .body')).toMatch(/overflow-y:\s*auto/);
+    // The body never scrolls: a text that does not fit the sheet goes to the back.
+    expect(rule('.mail-pop .letter .body')).toMatch(/overflow:\s*hidden/);
+    expect(rule('.mail-pop .letter .body')).not.toMatch(/overflow-y:\s*auto/);
     expect(rule('.mail-pop .letter')).toMatch(/max-height:\s*calc\(100dvh - 120px\)/);
   });
 });
@@ -514,14 +515,15 @@ describe('a lab letter reads as a letter', () => {
 /* The sheet keeps a letter page's proportions at every width, and the hand
    is self-hosted. */
 describe('the sheet keeps a letter page', () => {
-  it('holds portrait proportions with the body scrolling inside', () => {
+  it('holds portrait proportions with the text split across its sides', () => {
     // The sheet is a page near 1 : 1.3, never a strip that stretches.
     const ratio = /aspect-ratio:\s*([\d.]+)\s*\/\s*([\d.]+)/.exec(rule('.mail-pop .letter'));
     expect(ratio).not.toBeNull();
     expect(parseFloat(ratio![2]) / parseFloat(ratio![1])).toBeCloseTo(1.3, 2);
     expect(MAIL_CSS).not.toMatch(/min-height:\s*118%/);
-    // A long body scrolls inside the sheet instead of stretching it.
-    expect(rule('.mail-pop .letter p')).toMatch(/overflow-y:\s*auto/);
+    // A long body is split across the two sides: nothing scrolls inside it.
+    expect(rule('.mail-pop .letter p')).toMatch(/overflow:\s*hidden/);
+    expect(rule('.mail-pop .letter p')).not.toMatch(/overflow-y:\s*auto/);
     // A flex item only shrinks below its content with min-height:0. A floor
     // here (the old 6.2em) let a long headline push the links past the
     // fixed-height sheet, where overflow:hidden clipped them.
@@ -533,17 +535,12 @@ describe('the sheet keeps a letter page', () => {
     expect(rule('.mail-pop .letter p')).toMatch(/overflow-wrap:\s*anywhere/);
   });
 
-  it('keeps the typed line in view while the body scrolls', () => {
-    // Typing happens inside a now-scrollable body: without moving the page
-    // with the caret, everything after the first screenful types off-screen.
-    // The scroll target prefers the scrollable .body with the past sheet's
-    // paragraph as fallback: a lab sheet holds other paragraphs (dateline,
-    // greeting) before the body, so a group selector would land on the
-    // dateline and the typed line would scroll out of view.
-    expect(MAIL_SRC).toMatch(/querySelector\('\.letter \.body'\) \?\? .*querySelector\('\.letter p'\)/);
-    expect(MAIL_SRC).toMatch(
-      /typed\.textContent = line\.slice\(0, i\);\s*body\.scrollTop = body\.scrollHeight;/,
-    );
+  it('keeps the typed line in view: nothing scrolls, so the sides carry the text', () => {
+    // The body no longer scrolls under the caret: the typed text is split to
+    // fit the front, and the back holds the rest. No scrollTop anywhere.
+    expect(MAIL_SRC).not.toMatch(/scrollTop/);
+    expect(MAIL_SRC).toMatch(/const frontTyped = \$\('\.side\.front \.typed'\)/);
+    expect(MAIL_SRC).toMatch(/frontTyped\.textContent = line\.slice\(0, i\);/);
   });
 
   it('types the whole body and cuts nothing to fit', () => {
@@ -660,5 +657,100 @@ describe('a letter from the past is cut to its sheet', () => {
 
   it('never scrolls', () => {
     expect(rule('.mail-pop .letter.past p')).toMatch(/overflow:\s*hidden/);
+  });
+});
+
+/* A letter that does not fit one side turns over: the front holds the start,
+   the back the rest. The turn, the swipe, the keyboard, the resize, the chat
+   button and the postscript are pinned as the script and the sheet state them. */
+describe('a letter turns over when it does not fit one side', () => {
+  const MAILBOX_ASTRO = readFileSync(resolve(__dirname, '..', 'components', 'Mailbox.astro'), 'utf8');
+
+  it('lays out one side when the whole letter fits, and two sides otherwise', () => {
+    expect(MAIL_SRC).toMatch(/import \{ splitSides \} from '\.\.\/lib\/mail-sides';/);
+    expect(MAIL_SRC).toMatch(/if \(fits\(frontBody\)\) \{\s*showOneSide\(focusLost\);\s*return text;/);
+    expect(MAIL_SRC).toMatch(/const split = splitSides\(text, \{/);
+    // Not one word on the front: the whole letter on one side, cut.
+    expect(MAIL_SRC).toMatch(/if \(!split\.front\) \{/);
+  });
+
+  it('moves the sign, postscript, links and next button as whole parts', () => {
+    expect(MAIL_SRC).toMatch(/const tail = \[sign, ps, links, nb\]/);
+    expect(MAIL_SRC).toMatch(/for \(const node of tail\) host\.insertBefore\(node, turn\);/);
+  });
+
+  it('gives each side a turn button, and the back a close as well as the front', () => {
+    expect(MAIL_SRC).toMatch(/class="turn turn-front" hidden>\$\{esc\(copy\.turnFront\)\}/);
+    expect(MAIL_SRC).toMatch(/class="turn turn-back" hidden>\$\{esc\(copy\.turnBack\)\}/);
+    expect(MAIL_SRC).toMatch(/xBack\.addEventListener\('click', \(\) => closeLetter\(false\)\)/);
+    expect(MAIL_SRC).toMatch(/turnFront\.addEventListener\('click', \(\) => turnTo\('back', true\)\)/);
+    expect(MAIL_SRC).toMatch(/turnBack\.addEventListener\('click', \(\) => turnTo\('front', true\)\)/);
+  });
+
+  it('turns the sheet in 500 ms, and at once under reduced motion', () => {
+    expect(rule('.mail-pop .leaf.turned')).toMatch(/transform:\s*rotateY\(180deg\)/);
+    expect(rule('.mail-pop .leaf')).toMatch(/transition:\s*transform 500ms/);
+    expect(MAIL_CSS).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.mail-pop \.leaf \{ transition: none; \}/);
+    // The back is the same paper, turned to face the reader once the leaf turns.
+    expect(rule('.mail-pop .side.back')).toMatch(/transform:\s*rotateY\(180deg\)/);
+    expect(rule('.mail-pop .side')).toMatch(/backface-visibility:\s*hidden/);
+  });
+
+  it('swipes sideways by 40 px and more, either way, from anywhere on the sheet', () => {
+    expect(MAIL_SRC).toMatch(/sheet\.addEventListener\('pointerdown'/);
+    expect(MAIL_SRC).toMatch(/if \(Math\.abs\(dx\) < 40 \|\| Math\.abs\(dx\) <= Math\.abs\(dy\)\) return;/);
+    expect(MAIL_SRC).toMatch(/turnTo\(side === 'front' \? 'back' : 'front', false\)/);
+    // The sheet takes horizontal gestures as pointer events, not as page pans.
+    expect(rule('.mail-pop .letter')).toMatch(/touch-action:\s*pan-y/);
+  });
+
+  it('a swipe that starts on a link turns the sheet and does not activate the link', () => {
+    expect(MAIL_SRC).toMatch(/sheet\.addEventListener\(\s*'click',\s*\(e\) => \{\s*if \(!swiped\) return;\s*swiped = false;\s*e\.preventDefault\(\);\s*e\.stopPropagation\(\);\s*\},\s*true,?\s*\)/);
+  });
+
+  it('keeps only the visible side in the reading order and the keyboard: the hidden side is inert', () => {
+    expect(MAIL_SRC).toMatch(/frontSide\.toggleAttribute\('inert', hideFront\)/);
+    expect(MAIL_SRC).toMatch(/backSide\.toggleAttribute\('inert', hideBack\)/);
+    expect(MAIL_SRC).toMatch(/aria-hidden', String\(hideBack\)/);
+    // After a turn the focus goes to the other side's turn button.
+    expect(MAIL_SRC).toMatch(/if \(byButton \|\| hadFocus\) \(to === 'back' \? turnBack : turnFront\)\.focus/);
+  });
+
+  it('closes from either side with Escape, which the window listens for', () => {
+    expect(MAIL_SRC).toMatch(/if \(e\.key === 'Escape' && pop\) closeLetter\(false\);/);
+  });
+
+  it('computes the split again on a resize, and no longer closes the letter', () => {
+    expect(MAIL_SRC).not.toMatch(/addEventListener\('resize', \(\) => closeLetter\(true\)\)/);
+    expect(MAIL_SRC).toMatch(/addEventListener\('resize', \(\) => \{\s*if \(!pop\) return;\s*place\(pop\);\s*relayout\?\.\(\);/);
+    // The window's size is read again: the sheet's width and place follow it.
+    expect(MAIL_SRC).toMatch(/el\.style\.setProperty\('--w', w \+ 'px'\)/);
+    // A resize during the typing waits for the typing to end.
+    expect(MAIL_SRC).toMatch(/if \(laid && !typing && pop === me\) layout\(\);/);
+    // A font that arrives later than the ritual's wait computes the split again.
+    expect(MAIL_SRC).toMatch(/document\.fonts\?\.addEventListener\('loadingdone', \(\) => relayout\?\.\(\)\)/);
+  });
+
+  it('hides the chat button from the moment a letter opens until it closes', () => {
+    expect(MAIL_SRC).toMatch(/document\.documentElement\.dataset\.mailOpen = ''/);
+    expect(MAIL_SRC).toMatch(/delete document\.documentElement\.dataset\.mailOpen/);
+    expect(MAIL_CSS).toMatch(/\[data-mail-open\] \.wa-bubble \{ display: none !important; \}/);
+  });
+
+  it('names the postscript\u2019s kind in the newspaper\u2019s own words, in both languages', () => {
+    // Mailbox.astro reads today.types: the logbook never had one, so the raw
+    // type ("update") printed in Spanish.
+    expect(MAILBOX_ASTRO).toMatch(/types: t\.today\.types/);
+    expect(MAILBOX_ASTRO).not.toMatch(/logbook\.types/);
+    expect(es.today.types.update).toBe('actualización');
+    expect(en.today.types.update).toBe('update');
+    expect(MAIL_SRC).toMatch(/copy\.types\?\.\[m\.type\] \?\? m\.type/);
+  });
+
+  it('carries the turn copy in both languages', () => {
+    expect(en.header.mailbox.turnFront).toBe('Turn over');
+    expect(es.header.mailbox.turnFront).toBe('Dar la vuelta');
+    expect(en.header.mailbox.turnBack).toBe('Back to the front');
+    expect(es.header.mailbox.turnBack).toBe('Volver al frente');
   });
 });

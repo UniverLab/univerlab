@@ -28,6 +28,7 @@ import {
   type Announcement,
   type ExperimentInfo,
 } from '../lib/mail';
+import { splitSides } from '../lib/mail-sides';
 import {
   readOtdCache,
   fetchPool,
@@ -78,7 +79,10 @@ interface MailCopy {
   closing: string;
   sign: string;
   psLab: string;
-  /** Announcement kinds in the page's language (logbook labels). */
+  /** The turn buttons of a letter that has two sides. */
+  turnFront: string;
+  turnBack: string;
+  /** Announcement kinds in the page's language (the newspaper's names). */
   types?: Record<string, string>;
 }
 
@@ -188,6 +192,8 @@ function startMailbox(): void {
   let opened: string[] = readOpened().concat(readLabSeen());
   let pop: HTMLElement | null = null;
   let opener: HTMLElement | null = null;
+  // The open letter's split is computed again on a resize; null when closed.
+  let relayout: (() => void) | null = null;
 
   const bodyOf = (m: MailLetter) => {
     if (m.kind === 'lab') return m.body;
@@ -207,14 +213,27 @@ function startMailbox(): void {
   }
 
   /* ── The address side and the letter ─────────────────────────────────── */
+  /** Where the letter sits: top centre at every width, just under the header
+   *  (never above it, so the opened flap never covers the bar), centred in the
+   *  viewport. It still flies out of the mailbox's slot: `from` is measured from
+   *  the popover. Measured again whenever the window changes size. */
+  function place(el: HTMLElement): void {
+    const w = Math.min(320, innerWidth - 32);
+    const flapH = ((w * 186) / 300) * 0.565;
+    const r = box.getBoundingClientRect();
+    const left = Math.round((innerWidth - w) / 2);
+    el.style.setProperty('--w', w + 'px');
+    el.style.setProperty('--flap-room', Math.round(flapH - 6) + 'px');
+    el.style.left = left + 'px';
+    el.style.top = Math.round(r.bottom + 22) + 'px';
+    el.dataset.from = String(r.left + r.width / 2 - left); // the slot, in the popover's x
+  }
+
   function build(m: MailLetter): HTMLElement {
     const lab = m.kind === 'lab';
     // A letter from the past reads in its period hand; lab letters stay upright.
     const letterCls = lab ? 'letter' : 'letter past';
     const now = new Date();
-    const w = Math.min(320, innerWidth - 32);
-    const stageH = (w * 186) / 300;
-    const flapH = stageH * 0.565;
     const day = stampDay(now, lang);
     const years = Math.max(0, now.getFullYear() - (parseInt(m.kind === 'past' ? m.year : '', 10) || now.getFullYear()));
     // A lab letter is postmarked the day it was posted, not the day it is
@@ -228,8 +247,6 @@ function startMailbox(): void {
     el.className = 'mail-pop';
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-labelledby', 'mail-title');
-    el.style.setProperty('--w', w + 'px');
-    el.style.setProperty('--flap-room', Math.round(flapH - 6) + 'px');
 
     // A letter from the past carries the UI label row; a lab letter reads as a
     // letter instead, so its kind moves to a postscript and the meta row is gone.
@@ -259,25 +276,6 @@ function startMailbox(): void {
       lang === 'es'
         ? `${copy.datelinePlace}, ${stampDay(sent, lang)} de ${sent.getFullYear()}`
         : `${copy.datelinePlace}, ${stampDay(sent, lang)}, ${sent.getFullYear()}`;
-    const labInner = `
-          <div class="letter-shadow"></div><div class="grime"></div>
-          <button type="button" class="close" aria-label="${esc(copy.close)}">×</button>
-          <p class="dateline">${esc(labDateline)}</p>
-          <p class="greet">${esc(copy.greet)}</p>
-          ${heading}
-          <div class="body" aria-live="polite"><span class="typed"></span><span class="caret"></span></div>
-          <p class="sign">${esc(copy.closing)}<br>${esc(copy.sign)}</p>
-          <p class="ps">${esc(fmt(copy.psLab, { type: copy.types?.[m.type] ?? m.type }))}</p>
-          <div class="links">${links}</div>
-          <button type="button" class="next" hidden></button>`;
-    const pastInner = `
-          <div class="letter-shadow"></div><div class="grime"></div>
-          <button type="button" class="close" aria-label="${esc(copy.close)}">×</button>
-          <div class="meta">${meta}</div>
-          ${heading}
-          <p aria-live="polite"><span class="typed"></span><span class="caret"></span></p>
-          <div class="links">${links}</div>
-          <button type="button" class="next" hidden></button>`;
 
     let face: string;
     if (lab) {
@@ -309,12 +307,35 @@ function startMailbox(): void {
         </div>`;
     }
 
+    // The sheet is two sides of one paper: the front holds the start of the
+    // letter, the back the rest. The back's parts (signature, postscript,
+    // links, "next letter") start on the back; layout moves them to the front
+    // when the whole letter fits one side.
     el.innerHTML = `
       <div class="stage" tabindex="0" role="button" aria-label="${esc(copy.stage)}">
         <div class="shadow"></div>
         <div class="env-back">${ENVELOPE}</div>
         <div class="holder"><article class="${letterCls}">
-          ${lab ? labInner : pastInner}
+          <div class="letter-shadow"></div>
+          <div class="leaf">
+            <div class="side front">
+              <div class="grime"></div>
+              <button type="button" class="close" aria-label="${esc(copy.close)}">×</button>
+              ${lab ? `<p class="dateline">${esc(labDateline)}</p><p class="greet">${esc(copy.greet)}</p>` : `<div class="meta">${meta}</div>`}
+              ${heading}
+              <p class="body" aria-live="polite"><span class="typed"></span><span class="caret"></span></p>
+              <button type="button" class="turn turn-front" hidden>${esc(copy.turnFront)}</button>
+            </div>
+            <div class="side back" aria-hidden="true">
+              <div class="grime"></div>
+              <button type="button" class="close" aria-label="${esc(copy.close)}">×</button>
+              <p class="body"><span class="typed"></span></p>
+              ${lab ? `<p class="sign">${esc(copy.closing)}<br>${esc(copy.sign)}</p><p class="ps">${esc(fmt(copy.psLab, { type: copy.types?.[m.type] ?? m.type }))}</p>` : ''}
+              <div class="links">${links}</div>
+              <button type="button" class="next" hidden></button>
+              <button type="button" class="turn turn-back" hidden>${esc(copy.turnBack)}</button>
+            </div>
+          </div>
         </article></div>
         <div class="env-front">${FRONT}<div class="grime"></div></div>
         <div class="flap">${FLAP}<div class="grime"></div></div>
@@ -323,15 +344,7 @@ function startMailbox(): void {
       </div>
       <p class="hint-step" aria-live="polite"></p>`;
 
-    const r = box.getBoundingClientRect();
-    // Top centre at every width: centred in the viewport, just under the
-    // header (never above it, so the opened flap never covers the bar), which
-    // leaves the most room below for the letter laid out in front. It still
-    // flies out of the mailbox's slot: `from` is measured from the popover.
-    const left = Math.round((innerWidth - w) / 2);
-    el.style.left = left + 'px';
-    el.style.top = Math.round(r.bottom + 22) + 'px';
-    el.dataset.from = String(r.left + r.width / 2 - left); // the slot, in the popover's x
+    place(el);
     return el;
   }
 
@@ -352,53 +365,48 @@ function startMailbox(): void {
       }
       return;
     }
-    const now = new Date();
     const letter: MailLetter | null = queue.length ? (queue.shift() as MailLetter) : past;
     if (!letter) return;
     syncBox();
     opener = from || box;
     box.setAttribute('aria-expanded', 'true');
+    // The chat button steps aside for as long as a letter is open (mail.css).
+    document.documentElement.dataset.mailOpen = '';
 
     const me = build(letter);
     pop = me;
     document.body.appendChild(me);
     const $ = (s: string) => me.querySelector(s) as HTMLElement;
     const stage = $('.stage'), flap = $('.flap'), holder = $('.holder');
-    const sheet = $('.letter'), seal = $('.seal'), face = $('.face');
-    const typed = $('.typed'), links = $('.links'), x = $('.close');
-    // The scroll target prefers the scrollable .body: a lab sheet holds other
-    // paragraphs (dateline, greeting) before it, so a group selector would
-    // land on the dateline and the typed line would scroll out of view.
-    const body = (me.querySelector('.letter .body') ?? me.querySelector('.letter p')) as HTMLElement;
+    const sheet = $('.letter'), leaf = $('.leaf'), seal = $('.seal'), face = $('.face');
+    const frontSide = $('.side.front'), backSide = $('.side.back');
+    const frontBody = $('.side.front .body'), backBody = $('.side.back .body');
+    const frontTyped = $('.side.front .typed'), backTyped = $('.side.back .typed');
+    const xFront = $('.side.front .close'), xBack = $('.side.back .close');
+    const turnFront = $('.turn-front'), turnBack = $('.turn-back');
+    const links = $('.links'), nb = $('.next');
+    const sign = me.querySelector<HTMLElement>('.sign'), ps = me.querySelector<HTMLElement>('.ps');
+    // The parts that close a letter, in reading order; they move with layout.
+    const tail = [sign, ps, links, nb].filter((n): n is HTMLElement => n !== null);
     const shadow = $('.shadow'), lshadow = $('.letter-shadow'), hint = $('.hint-step');
     deckle(sheet);
     me.querySelectorAll<HTMLElement>('.grime').forEach((g) =>
       g.style.setProperty('--spots', spots()),
     );
-    x.addEventListener('click', () => closeLetter(false));
+    xFront.addEventListener('click', () => closeLetter(false));
+    xBack.addEventListener('click', () => closeLetter(false));
+    turnFront.addEventListener('click', () => turnTo('back', true));
+    turnBack.addEventListener('click', () => turnTo('front', true));
     const stageH = stage.offsetHeight;
     const letterTop = sheet.offsetTop;
     const up = -(letterTop + sheet.offsetHeight * 0.62);
     const front = Math.round(stageH * 0.4) - letterTop;
-    const nb = $('.next');
-    // The sheet keeps its proportions. A lab letter scrolls inside it; a letter
-    // from the past is cut to the room its headline leaves, and the links under
-    // it lead to the rest.
+    // The whole text: layout decides what the front shows and what the back holds.
     const text = bodyOf(letter);
-    function sheetText(): string {
-      if (letter!.kind === 'lab') return text;
-      const shown = typed.textContent;
-      // The "next letter" button joins the sheet at the end: count its room now.
-      const { hidden } = nb;
-      nb.hidden = !queue.length;
-      const fitted = fitText(text, (candidate) => {
-        typed.textContent = candidate;
-        return body.scrollHeight <= body.clientHeight;
-      });
-      typed.textContent = shown;
-      nb.hidden = hidden;
-      return fitted;
-    }
+    let two = false;
+    let side: 'front' | 'back' = 'front';
+    let typing = false;
+    let laid = false;
     // The hand is fetched when a letter opens, and it sets other line breaks
     // than its fallback. A font that does not arrive never holds the letter.
     const handReady = Promise.race([document.fonts?.ready, wait(1500)]);
@@ -410,14 +418,151 @@ function startMailbox(): void {
     writeOpened(opened);
     if (letter.kind === 'lab') writeLabSeen(markSeen(letter.id, readLabSeen()));
 
-    function offerNext(): void {
-      if (!queue.length) return;
-      nb.hidden = false;
-      nb.textContent = fmt(copy.next, { n: queue.length });
-      nb.addEventListener('click', () => {
-        closeLetter(true);
-        openLetter(box);
+    const fits = (el: HTMLElement) => el.scrollHeight <= el.clientHeight;
+    /** The lines of text in an element, counted from its laid-out text. */
+    const lines = (el: HTMLElement) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return new Set(Array.from(range.getClientRects(), (r) => Math.round(r.top))).size;
+    };
+    function mountTail(host: HTMLElement): void {
+      const turn = host === frontSide ? turnFront : turnBack;
+      for (const node of tail) host.insertBefore(node, turn);
+    }
+    function applyInert(): void {
+      const hideFront = two && side === 'back';
+      const hideBack = !two || side === 'front';
+      frontSide.toggleAttribute('inert', hideFront);
+      frontSide.setAttribute('aria-hidden', String(hideFront));
+      backSide.toggleAttribute('inert', hideBack);
+      backSide.setAttribute('aria-hidden', String(hideBack));
+    }
+    function showOneSide(focusLost: boolean): void {
+      two = false;
+      side = 'front';
+      leaf.classList.remove('turned');
+      applyInert();
+      if (focusLost) xFront.focus({ preventScroll: true });
+    }
+
+    /** Lays the letter out: the whole text on one side when it and every part
+     *  of the letter fit the front, else two sides. Returns the front's text. */
+    function layout(): string {
+      laid = true;
+      const focus = document.activeElement;
+      const focusLost = focus === turnFront || backSide.contains(focus);
+      nb.hidden = !queue.length;
+
+      frontTyped.textContent = text;
+      mountTail(frontSide);
+      backSide.hidden = true;
+      turnFront.hidden = true;
+      turnBack.hidden = true;
+      backTyped.textContent = '';
+      if (fits(frontBody)) {
+        showOneSide(focusLost);
+        return text;
+      }
+
+      backSide.hidden = false;
+      turnFront.hidden = false;
+      turnBack.hidden = false;
+      mountTail(backSide);
+      const split = splitSides(text, {
+        fitsFront: (c) => {
+          frontTyped.textContent = c;
+          return fits(frontBody);
+        },
+        backLines: (c) => {
+          backTyped.textContent = c;
+          return lines(backTyped);
+        },
+        fitsBack: (c) => {
+          backTyped.textContent = c;
+          return fits(backBody);
+        },
       });
+      if (!split.front) {
+        // Not one word fits the front: the whole letter on one side, cut.
+        mountTail(frontSide);
+        backSide.hidden = true;
+        turnFront.hidden = true;
+        turnBack.hidden = true;
+        backTyped.textContent = '';
+        const cut = fitText(text, (c) => {
+          frontTyped.textContent = c;
+          return fits(frontBody);
+        });
+        frontTyped.textContent = cut;
+        showOneSide(focusLost);
+        return cut;
+      }
+      frontTyped.textContent = split.front;
+      backTyped.textContent = split.back;
+      two = true;
+      applyInert();
+      return split.front;
+    }
+
+    /** Turns the sheet to the other side. A swipe or a turn button flips it in
+     *  500 ms (mail.css); the focus moves to the other side's turn button when
+     *  it was on the side that is now hidden, or when a button turned it. */
+    function turnTo(to: 'front' | 'back', byButton: boolean): void {
+      if (!two || typing || side === to) return;
+      const hadFocus = (side === 'front' ? frontSide : backSide).contains(document.activeElement);
+      side = to;
+      leaf.classList.toggle('turned', to === 'back');
+      applyInert();
+      if (byButton || hadFocus) (to === 'back' ? turnBack : turnFront).focus({ preventScroll: true });
+    }
+
+    // A swipe that starts anywhere on the sheet and moves at least 40 px
+    // sideways, more sideways than vertically, turns it either way.
+    let start: { x: number; y: number } | null = null;
+    let swiped = false;
+    sheet.addEventListener('pointerdown', (e) => {
+      swiped = false;
+      start = { x: e.clientX, y: e.clientY };
+    });
+    sheet.addEventListener('pointercancel', () => {
+      start = null;
+    });
+    sheet.addEventListener('pointerup', (e) => {
+      const from = start;
+      start = null;
+      if (!from || !two || typing) return;
+      const dx = e.clientX - from.x;
+      const dy = e.clientY - from.y;
+      if (Math.abs(dx) < 40 || Math.abs(dx) <= Math.abs(dy)) return;
+      swiped = true;
+      turnTo(side === 'front' ? 'back' : 'front', false);
+    });
+    // A swipe that started on a link or a button turns the sheet and does not
+    // activate it; a tap still activates it as always.
+    sheet.addEventListener(
+      'click',
+      (e) => {
+        if (!swiped) return;
+        swiped = false;
+        e.preventDefault();
+        e.stopPropagation();
+      },
+      true,
+    );
+
+    // Resize: the split is computed again, the visible side stays visible.
+    relayout = () => {
+      if (laid && !typing && pop === me) layout();
+    };
+
+    function finishTyping(): void {
+      me.querySelector('.caret')?.remove();
+      links.classList.add('on');
+      nb.classList.add('on');
+      turnFront.classList.add('on');
+      turnBack.classList.add('on');
+      xFront.classList.add('on');
+      xBack.classList.add('on');
     }
 
     // A letter already opened today, and every letter under reduced motion,
@@ -436,15 +581,12 @@ function startMailbox(): void {
       holder.classList.add('free');
       sheet.style.transform = `translateY(${front}px) rotate(-1.2deg)`;
       lshadow.style.opacity = '1';
-      me.querySelector('.caret')?.remove();
-      typed.textContent = sheetText();
-      links.classList.add('on');
-      offerNext();
+      layout();
+      finishTyping();
       void handReady.then(() => {
-        if (pop === me) typed.textContent = sheetText();
+        if (pop === me && !typing) layout();
       });
-      x.classList.add('on');
-      x.focus({ preventScroll: true });
+      xFront.focus({ preventScroll: true });
       return;
     }
 
@@ -576,23 +718,25 @@ function startMailbox(): void {
       );
       if (pop !== me) return;
 
-      /* 6. The fact is typed onto the letter, 7 ms a character, 40 after a
-       *    comma or a full stop. The body scrolls inside the sheet, so the
-       *    page follows the caret and the line being typed stays in view. */
-      x.classList.add('on');
+      /* 6. The fact is typed onto the front, 7 ms a character, 40 after a
+       *    comma or a full stop. The back is already written. */
+      xFront.classList.add('on');
+      xBack.classList.add('on');
       await handReady;
       if (pop !== me) return;
-      const line = sheetText();
+      typing = true;
+      const line = layout();
       for (let i = 1; i <= line.length; i++) {
         if (pop !== me) return;
-        typed.textContent = line.slice(0, i);
-        body.scrollTop = body.scrollHeight;
+        frontTyped.textContent = line.slice(0, i);
         await wait(line[i - 1] === ',' || line[i - 1] === '.' ? 40 : 7);
       }
-      me.querySelector('.caret')?.remove();
-      links.classList.add('on');
-      offerNext();
-      x.focus({ preventScroll: true });
+      typing = false;
+      // The split is computed again here too: a window that changed size while
+      // the letter was typed takes effect now.
+      layout();
+      finishTyping();
+      xFront.focus({ preventScroll: true });
     }
   }
 
@@ -600,6 +744,8 @@ function startMailbox(): void {
     if (!pop) return;
     const me = pop;
     pop = null;
+    relayout = null;
+    delete document.documentElement.dataset.mailOpen;
     box.setAttribute('aria-expanded', 'false');
     if (instant || reduced() || typeof me.animate !== 'function') me.remove();
     else {
@@ -729,7 +875,14 @@ function startMailbox(): void {
       closeLetter(false);
     }
   });
-  addEventListener('resize', () => closeLetter(true));
+  addEventListener('resize', () => {
+    if (!pop) return;
+    place(pop);
+    relayout?.();
+  });
+  // A font that arrives after the letter opened (the hand may land past the
+  // ritual's wait) changes the line breaks: the split is computed again.
+  document.fonts?.addEventListener('loadingdone', () => relayout?.());
 
   syncBox();
   void loadLabMail();

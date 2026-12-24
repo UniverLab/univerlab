@@ -73,7 +73,7 @@ export const en = {
       greet: 'Dear reader,',
       closing: 'With regards,',
       sign: 'The UniverLab laboratory',
-      psLab: 'P.S. {type}',
+      psLab: 'P.S. {type}', turnFront: 'Turn over', turnBack: 'Back to the front',
     },
   },
   // The command palette (catalog card), its theme card and the paper slips:
