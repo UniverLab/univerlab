@@ -5,7 +5,9 @@ import Machine from '../components/Machine.astro';
 import { getLang, localizePath, useTranslations } from '../i18n';
 import { bookTarget } from '../lib/book-target';
 import { PRICES } from '../lib/prices';
-import { workbenchServiceNode } from '../lib/structured-data';
+import { faqPageSchema, workbenchServiceNode } from '../lib/structured-data';
+import { workbenchFaq } from '../lib/workbench-faq';
+import FaqSection from '../components/FaqSection.astro';
 const lang = getLang(Astro.url);
 const t = useTranslations(lang);
 const w = t.workbench;
@@ -13,6 +15,9 @@ const s = w.solutions;
 const WHATSAPP = 'https://wa.me/573053892323';
 const waHref = `${WHATSAPP}?text=${encodeURIComponent(w.ctaMessage)}`;
 const bookHref = bookTarget(lang);
+// The questions under the page: the same entries feed the FAQPage data below
+// and the section rendered after the body.
+const faq = workbenchFaq(lang, 'solutions');
 // Machine-readable offer from the single price origin — the same PRICES the
 // visible price line composes from, so the rich result cannot drift.
 const site = Astro.site ?? new URL('https://univerlab.org');
@@ -21,7 +26,7 @@ const structuredData = [workbenchServiceNode(site, {
   pagePath: localizePath('/workbench/solutions', lang),
   items: [{ key: 'agents', path: localizePath('/workbench/solutions', lang) }],
   prices: PRICES,
-})];
+}), faqPageSchema(faq)];
 ---
 <BaseLayout title={s.title} description={s.description} circadian structuredData={structuredData}>
 {/* Inlined so the page ships no CSS chunk: every chunk is linked site-wide
@@ -130,5 +135,6 @@ const structuredData = [workbenchServiceNode(site, {
       <small>{w.close.phone}</small>
     </section>
   </section>
+  <FaqSection entries={faq} lang={lang} />
   <div class="wbs-sticky"><a class="wbs-btn" href={bookHref}>{w.ctaShort}</a><a class="wbs-alt" href={waHref} target="_blank" rel="noopener">{w.altCta}</a></div>
 </BaseLayout>

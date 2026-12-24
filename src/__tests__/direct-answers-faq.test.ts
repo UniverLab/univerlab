@@ -11,6 +11,8 @@ import { es } from '../i18n/es';
 import { htmlToMarkdown } from '../../scripts/build-md';
 
 const LAYOUT = readFileSync(resolve(__dirname, '../layouts/ExperimentLayout.astro'), 'utf8');
+const FAQ_SECTION = readFileSync(resolve(__dirname, '../components/FaqSection.astro'), 'utf8');
+const STRUCTURED = readFileSync(resolve(__dirname, '../lib/structured-data.ts'), 'utf8');
 
 type Pair = [string, string];
 
@@ -96,8 +98,10 @@ describe('direct answers at the top of each tool page FAQ', () => {
     // mainEntity is built from the same faqEntries, and the markdown twin is
     // converted from that rendered <main>. One source feeds all three.
     expect(LAYOUT).toMatch(/Array\.isArray\(expFaq\) \? expFaq : expFaq\?\.items/);
-    expect(LAYOUT).toMatch(/faqEntries\.map\(\(\[question, answer\]\)/);
-    expect(LAYOUT).toMatch(/\{e\.faq\.map\(\(\[question, answer\]\)/);
+    expect(LAYOUT).toMatch(/faqSchema = faqEntries\.length > 0 \? faqPageSchema\(faqEntries\)/);
+    expect(LAYOUT).toMatch(/<FaqSection entries=\{e\.faq\} lang=\{lang\} \/>/);
+    expect(STRUCTURED).toMatch(/mainEntity: entries\.map\(\(\[question, answer\]\)/);
+    expect(FAQ_SECTION).toMatch(/\{entries\.map\(\(\[question, answer\]\)/);
   });
 
   for (const lang of ['en', 'es'] as const) {

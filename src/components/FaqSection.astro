@@ -1,0 +1,43 @@
+---
+import { useTranslations, type Lang } from '../i18n';
+
+// The FAQ block shared by the experiment layout and the Workbench service
+// pages. Each entry is a [question, answer] pair; the markup is the same
+// wherever the block appears, so the markdown twin reads it the same way.
+interface Props { entries: [string, string][]; lang: Lang; }
+const { entries, lang } = Astro.props;
+const t = useTranslations(lang);
+---
+<section class="wrap faq-section" id="faq">
+  <span class="label">{t.common.faq}</span>
+  <h2>{t.common.faq}</h2>
+  <dl class="faq-list">
+    {entries.map(([question, answer]) => (
+      <div class="faq-item">
+        <dt class="faq-q">{question}</dt>
+        <dd class="faq-a">{answer}</dd>
+      </div>
+    ))}
+  </dl>
+</section>
+<style is:inline>
+  /* FAQ section — inlined so every page that renders it ships the same rules
+     without a CSS chunk of its own. */
+  .faq-section { padding-block: 3rem; max-width: 52rem; }
+  .faq-section h2 { font-size: 1.6rem; margin-block: 0.6rem 1.4rem; }
+  .faq-list { margin: 0; padding: 0; display: flex; flex-direction: column; }
+  .faq-item { padding-block: 1.2rem; border-bottom: 1px solid var(--line); }
+  .faq-item:first-child { border-top: 1px solid var(--line); }
+  .faq-q {
+    font-family: var(--font-mono); font-size: 0.88rem; font-weight: 500;
+    color: var(--ink); margin: 0 0 0.5rem; letter-spacing: 0.01em;
+  }
+  .faq-a { margin: 0; color: var(--ink-dim); font-size: 0.95rem; line-height: 1.65; }
+
+  /* Paper surface: ruled off from the content above by the wide divider (T1),
+     then dense dashed separators (T2). The first item's top rule is the same
+     treatment, not a fourth one. */
+  html[data-surface='paper'] .faq-section { border-top: 1px dashed var(--rule-t1); }
+  html[data-surface='paper'] .faq-item { border-bottom: 1px dashed var(--rule-t2); }
+  html[data-surface='paper'] .faq-item:first-child { border-top: 1px dashed var(--rule-t2); }
+</style>
