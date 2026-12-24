@@ -12,6 +12,8 @@
 // - `univerlab_installs` (workers/get/src/index.ts): blob1 tool,
 //   blob2 platform, blob3 clientClass, blob4 country, blob5 referrer host,
 //   blob6 outcome.
+// - `univerlab_canopy_reads` (workers/announcements/src/canopy-reads.ts):
+//   blob1 canopy version. One point per canopy read of the feed; nothing else.
 
 import { isOwnerEmail, readToken } from '../sign/handlers';
 
@@ -119,6 +121,93 @@ export function buildWaFunnelQuery(days: AnalyticsWindow): string {
   );
 }
 
+/** Hourly reads of canopy by version over the window. `days` is allowlisted
+ *  by parseAnalyticsWindow, so interpolation is safe. The window is always at
+ *  least 7 days, so this one query also covers the last 24 hours used for the
+ *  version shares. */
+export function buildCanopyReadsQuery(days: AnalyticsWindow): string {
+  return (
+    `SELECT toStartOfInterval(timestamp, INTERVAL '1' HOUR) AS hour, blob1 AS version, ` +
+    `SUM(_sample_interval) AS count FROM univerlab_canopy_reads ` +
+    `WHERE timestamp > NOW() - INTERVAL '${days}' DAY ` +
+    `GROUP BY hour, version ORDER BY hour`
+  );
+}
+
+export interface CanopyReadRow {
+  /** Start of the hour, epoch milliseconds. */
+  hour: number;
+  version: string;
+  count: number;
+}
+
+export interface CanopyReads {
+  ok: true;
+  /** Largest number of reads in one hour of the window. */
+  busiestHour: number;
+  /** Reads of the window divided by the hours from its first read until now, one decimal. */
+  averagePerHour: number;
+  /** Share of the reads of the last 24 hours, in percent, one decimal, largest first. */
+  versions: { version: string; share: number }[];
+}
+
+const HOUR_MS = 3_600_000;
+const DAY_MS = 24 * HOUR_MS;
+
+/** Pure: the three canopy numbers from the hourly rows. `now` is injected so
+ *  tests are exact. Empty rows give zeros and no versions. */
+export function summarizeCanopyReads(rows: CanopyReadRow[], now: number): CanopyReads {
+  const perHour = new Map<number, number>();
+  let total = 0;
+  let first = Number.POSITIVE_INFINITY;
+  for (const r of rows) {
+    perHour.set(r.hour, (perHour.get(r.hour) ?? 0) + r.count);
+    total += r.count;
+    if (r.count > 0 && r.hour < first) first = r.hour;
+  }
+  let busiestHour = 0;
+  for (const v of perHour.values()) if (v > busiestHour) busiestHour = v;
+
+  const hours = Number.isFinite(first) ? Math.max(1, (now - first) / HOUR_MS) : 1;
+  const averagePerHour = Number((total / hours).toFixed(1));
+
+  const byVersion = new Map<string, number>();
+  let base = 0;
+  const cutoff = now - DAY_MS;
+  for (const r of rows) {
+    if (r.hour < cutoff) continue;
+    byVersion.set(r.version, (byVersion.get(r.version) ?? 0) + r.count);
+    base += r.count;
+  }
+  const versions = [...byVersion.entries()]
+    .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
+    .map(([version, count]) => ({
+      version,
+      share: base > 0 ? Number(((count / base) * 100).toFixed(1)) : 0,
+    }));
+
+  return { ok: true, busiestHour, averagePerHour, versions };
+}
+
+/** Analytics Engine returns the hour as "YYYY-MM-DD HH:MM:SS" in UTC, with
+ *  no zone marker; read it as UTC. NaN when it does not parse. */
+function hourMs(raw: unknown): number {
+  const s = String(raw ?? '').trim();
+  if (s === '') return Number.NaN;
+  const iso = /[zZ]$|[+-]\d\d:?\d\d$/.test(s) ? s.replace(' ', 'T') : s.replace(' ', 'T') + 'Z';
+  return Date.parse(iso);
+}
+
+function canopyRows(data: Record<string, unknown>[]): CanopyReadRow[] {
+  const out: CanopyReadRow[] = [];
+  for (const r of data) {
+    const hour = hourMs(r['hour']);
+    if (!Number.isFinite(hour)) continue;
+    out.push({ hour, version: str(r['version']), count: num(r['count']) });
+  }
+  return out;
+}
+
 function num(v: unknown): number {
   const n = typeof v === 'number' ? v : Number.parseFloat(String(v ?? ''));
   return Number.isFinite(n) && n >= 0 ? n : 0;
@@ -222,15 +311,29 @@ export async function handleAdminAnalytics(
   }
 
   const fetchImpl = deps.fetchImpl ?? fetch;
+  // The canopy count is its own query: when it fails the rest is still
+  // delivered, and the answer is not cached (see below).
+  const canopyPromise: Promise<CanopyReads | { ok: false }> = fetchSql(
+    accountId,
+    apiToken,
+    buildCanopyReadsQuery(window),
+    fetchImpl,
+  ).then(
+    (data) => summarizeCanopyReads(canopyRows(data), Date.now()),
+    () => ({ ok: false as const }),
+  );
   let funnel: FunnelRow[];
   let installs: InstallRow[];
   let wa: WaRow[];
+  let canopyReads: CanopyReads | { ok: false };
   try {
-    const [funnelData, installsData, waData] = await Promise.all([
+    const [funnelData, installsData, waData, canopy] = await Promise.all([
       fetchSql(accountId, apiToken, buildFunnelQuery(window), fetchImpl),
       fetchSql(accountId, apiToken, buildInstallsQuery(window), fetchImpl),
       fetchSql(accountId, apiToken, buildWaFunnelQuery(window), fetchImpl),
+      canopyPromise,
     ]);
+    canopyReads = canopy;
     funnel = funnelRows(funnelData);
     installs = installRows(installsData);
     wa = waRows(waData);
@@ -243,8 +346,8 @@ export async function handleAdminAnalytics(
     return json({ ok: false, error: 'unavailable', window }, 502);
   }
 
-  const res = json({ ok: true, window, funnel, installs, wa });
-  if (cache) {
+  const res = json({ ok: true, window, funnel, installs, wa, canopyReads });
+  if (cache && canopyReads.ok) {
     const cached = new Response(await res.clone().text(), {
       status: 200,
       headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'max-age=3600' },

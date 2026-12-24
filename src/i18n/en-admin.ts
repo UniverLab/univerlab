@@ -1,7 +1,9 @@
+import { canopyReads } from './en-canopy-reads.ts';
 // Control-room copy (English) — split out of en.ts to keep the
 // dictionary files under the gate's size budget. Included in the
 // language dictionary unchanged.
 export const admin = {
+  ...canopyReads,
   title: 'Admin — UniverLab',
   description: 'The owner control room: audits, signing requests and the booking service.',
   h1: 'Control room',

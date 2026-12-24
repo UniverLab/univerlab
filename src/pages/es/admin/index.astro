@@ -170,6 +170,13 @@ const bookingApi = import.meta.env.PUBLIC_BOOKING_API || 'https://booking.univer
         </thead>
         <tbody id="admin-analytics-installs"></tbody>
       </table>
+      <div class="admin-canopy" id="admin-analytics-canopy" hidden
+        data-canopy-title={a.canopyReadsTitle}
+        data-canopy-busiest={a.canopyReadsBusiest}
+        data-canopy-average={a.canopyReadsAverage}
+        data-canopy-versions={a.canopyReadsVersions}
+        data-canopy-note={a.canopyReadsNote}
+        data-canopy-unavailable={a.canopyReadsUnavailable}></div>
       <h3>{a.analyticsWaTitle}</h3>
       <table class="sign-table admin-table" id="admin-analytics-wa-table" hidden>
         <thead>
