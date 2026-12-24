@@ -5,4 +5,4 @@
  * is a one-line change here, picked up by every importer.
  */
 export const TIKTOK_URL = 'https://www.tiktok.com/@univerlab';
-export const YOUTUBE_URL = 'https://www.youtube.com/@UniverLabOrg';
+export const YOUTUBE_URL = 'https://www.youtube.com/@UniverLab';
