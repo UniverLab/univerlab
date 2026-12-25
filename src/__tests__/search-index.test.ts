@@ -94,6 +94,10 @@ describe('words', () => {
     expect(tokens('a the el de lab').map((t) => t.w)).toEqual(['lab']);
   });
 
+  it('spends no word of the limit on short function words', () => {
+    expect(queryWords('how to install canopy in my computer').words).toEqual(['install', 'canopy', 'computer']);
+  });
+
   it('keeps the words of a query in order, distinct, at most eight', () => {
     const q = queryWords('beta alpha beta gamma delta epsilon zeta eta theta iota kappa');
     expect(q.words).toEqual(['beta', 'alpha', 'gamma', 'delta', 'epsilon', 'zeta', 'eta', 'theta']);
@@ -239,7 +243,7 @@ describe('answers', () => {
 
   it('answers in Spanish with lang=es', async () => {
     const res = await answerSearch({ q: 'canopy', lang: 'es' }, reader);
-    expect(res.body.startsWith('# Resultados de búsqueda')).toBe(true);
+    expect(res.body.startsWith('# Search results')).toBe(true);
     const none = await answerSearch({ q: 'zzzqqq', lang: 'es' }, reader);
     expect(none.body).toContain('No se encontró nada');
   });
@@ -314,5 +318,10 @@ describe('build', () => {
       ['Start here', 'start'],
     ]);
     expect(sections[1].x).toBe('Welcome.');
+  });
+
+  it('reads an escaped heading as plain text', () => {
+    const { sections } = twinSections('# Terms\n\n## 3\\. Published audits\n\nText.\n', new Map());
+    expect(sections[1].h).toBe('3. Published audits');
   });
 });

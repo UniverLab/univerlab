@@ -697,7 +697,7 @@ export const es: Dict = {
       'El archivo que dice sin rodeos que aquí no hay nada que registrar, y lo que se le pide a un cliente que lee esta API.',
     mcpHeading: 'Servidor MCP',
     mcpIntro:
-      'Las mismas cuatro herramientas de solo lectura que este sitio expone a un agente del navegador también se sirven desde un servidor MCP remoto real — Streamable HTTP sin estado. Apunta cualquier cliente MCP al endpoint:',
+      'Las mismas herramientas de solo lectura que este sitio expone a un agente del navegador también se sirven desde un servidor MCP remoto real — Streamable HTTP sin estado. Apunta cualquier cliente MCP al endpoint:',
     mcpEndpointLabel: 'Endpoint',
     mcpClientLabel: 'Añádelo con la CLI de Claude Code',
     mcpConfigLabel: 'O en la configuración JSON de cualquier cliente MCP',

@@ -94,8 +94,11 @@ export interface SearchAnswer {
 
 /** Stop words dropped from index and query alike: short English and Spanish function words. */
 const STOP = new Set([
+  'of', 'to', 'in', 'is', 'on', 'or', 'an', 'as', 'at', 'be', 'by', 'it', 'do', 'if', 'we', 'my', 'me', 'so', 'no', 'does',
+  'when', 'where', 'why',
   'the', 'and', 'for', 'are', 'was', 'were', 'not', 'but', 'you', 'your', 'with', 'this', 'that',
   'from', 'what', 'which', 'who', 'how', 'its', 'our', 'has', 'have', 'had', 'can', 'will',
+  'su', 'mi', 'tu', 'te', 'si', 'le', 'ya', 'cual', 'porque',
   'el', 'la', 'de', 'en', 'un', 'al', 'lo', 'se', 'es', 'los', 'las', 'del', 'por', 'para', 'con', 'una', 'uno', 'unos', 'unas', 'que', 'como',
   'pero', 'sus', 'este', 'esta', 'esto', 'ese', 'esa', 'son', 'fue', 'ser', 'hay', 'muy', 'mas',
   'sin', 'sobre', 'entre', 'cuando', 'donde', 'quien',

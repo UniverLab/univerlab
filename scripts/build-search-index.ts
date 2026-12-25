@@ -33,6 +33,7 @@ export function sitemapLocs(xml: string): string[] {
 /** Markdown to the plain text the index holds: links keep their label, markup goes. */
 export function plainText(md: string): string {
   return md
+    .replace(/\\(?=[^\w\s])/g, '') // Markdown escapes: `3\.` reads `3.`
     .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/<[^>]+>/g, ' ')

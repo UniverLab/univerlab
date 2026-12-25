@@ -128,6 +128,17 @@ describe('QUERY', () => {
     }
   });
 
+  it('does not read a body far larger than any query', async () => {
+    const res = await call(
+      get('/.well-known/search', {
+        method: 'QUERY',
+        headers: { 'Content-Type': 'text/plain', 'Content-Length': '5000' },
+        body: 'latex '.repeat(1000),
+      }),
+    );
+    expect(res.status).toBe(400);
+  });
+
   it('answers 400 when the JSON q is not a string', async () => {
     const res = await call(
       get('/.well-known/search', {

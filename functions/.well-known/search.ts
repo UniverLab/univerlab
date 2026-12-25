@@ -23,9 +23,14 @@ const HEADERS: Record<string, string> = {
   'Accept-Query': '"text/plain", "application/json"',
 };
 
+/** A query is at most 200 characters: a larger body is not read. */
+const MAX_BODY = 4096;
+
 /** The query and language of a QUERY request body; anything unreadable is an empty query. */
 async function queryBody(request: Request): Promise<{ q: unknown; lang: unknown }> {
-  const text = await request.text();
+  const length = Number(request.headers.get('Content-Length') ?? '0');
+  if (!(length <= MAX_BODY)) return { q: '', lang: undefined };
+  const text = (await request.text()).slice(0, MAX_BODY);
   if (/application\/json/i.test(request.headers.get('Content-Type') ?? '')) {
     try {
       const body = JSON.parse(text) as { q?: unknown; lang?: unknown } | null;

@@ -3,7 +3,8 @@
 import type { SearchCopy } from './en-search.ts';
 
 export const esSearchCopy: SearchCopy = {
-  title: 'Resultados de búsqueda',
+  // The convention asks for this exact heading, whatever the language.
+  title: 'Search results',
   howToAsk:
     'Pregunta con `?q=` y las palabras a buscar, por ejemplo `/.well-known/search?q=hoja+de+ruta`. ' +
     'Opcional: `lang=en` o `lang=es` mantiene un solo idioma. La misma consulta sirve como petición ' +
