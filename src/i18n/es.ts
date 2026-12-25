@@ -1,5 +1,4 @@
 import type { Dict } from './en';
-
 /** Copy en español. Misma forma que `en`. La documentación que se extrae de
  *  los repositorios permanece solo en inglés. */
 import { experiments } from './es-experiments.ts';
@@ -197,6 +196,7 @@ export const es: Dict = {
         demostage: 'el cursor es la manivela del galope',
         quorum: 'el cursor revela la lámina del dibujante',
         facetmedia: 'deja quieto el cursor y el brazo talla una gema',
+        basalt: 'la linterna ilumina una fractura de la piedra',
       },
     },
     lineage: {

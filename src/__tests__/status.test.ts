@@ -41,8 +41,13 @@ describe('status data file', () => {
     expect(typeof row.deployedAt).toBe('string');
   });
 
+  // Experiments with no published version yet have no row: a row would invent
+  // a version on the public page. Basalt ships after its 0.1 release.
+  const UNPUBLISHED = new Set(['basalt']);
+
   it('lists every live experiment, no more and no less', () => {
-    expect(entries.map((e) => e.id).sort()).toEqual(liveExperiments.map((e) => e.id).sort());
+    const published = liveExperiments.filter((e) => !UNPUBLISHED.has(e.id));
+    expect(entries.map((e) => e.id).sort()).toEqual(published.map((e) => e.id).sort());
   });
 
   it.each(raw.map((r) => [String(r.id), r]))('row %s has a semver-ish version', (_id, row) => {

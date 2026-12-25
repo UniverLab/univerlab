@@ -306,10 +306,11 @@ describe('homepage encyclopedia plates in the browser', () => {
           expect(result.sepBorders).toEqual(['0px', '0px', '0px']);
           expect(result.sepTexts).toEqual(['⁂', '⁂', '⁂']);
           expect(result.entryBorders.every((w) => w === '0px')).toBe(true);
-          // Eight live experiments, each a full entry, in tier order.
-          expect(result.entryCount).toBe(8);
+          // Nine live experiments, each a full entry, in tier order.
+          expect(result.entryCount).toBe(9);
           expect(result.entryTiers).toEqual([
             'flagship',
+            'system',
             'system',
             'system',
             'system',
@@ -322,7 +323,7 @@ describe('homepage encyclopedia plates in the browser', () => {
             expect(field.complete).toBe(true);
             expect(field.linkCount).toBe(2);
             expect(field.hasInstall).toBe(
-              field.id !== 'astro-denoise' && field.id !== 'quorum',
+              field.id !== 'astro-denoise' && field.id !== 'quorum' && field.id !== 'basalt',
             );
           }
           // Hierarchy by actual rendered scale: Part I > Parts II–III > Part IV.
@@ -335,7 +336,7 @@ describe('homepage encyclopedia plates in the browser', () => {
           }
           // At phone width the parts stack in order, fig above text.
           if (viewport.width < 500) {
-            expect(result.stacked.length).toBe(8);
+            expect(result.stacked.length).toBe(9);
             for (const row of result.stacked) {
               expect(row.singleColumn).toBe(true);
               expect(row.figAboveText).toBe(true);

@@ -295,7 +295,7 @@ describe('facetmedia EXP-009', () => {
   });
 
   it('the palette knows facetmedia', () => {
-    expect(BASE.match(/'quorum', 'facetmedia'\]/g)).toHaveLength(2);
+    expect(BASE.match(/'quorum', 'facetmedia', 'basalt'\]/g)).toHaveLength(2);
     expect(BASE).toContain('facetmedia: \'https://github.com/UniverLab/facetmedia\'');
   });
 

@@ -1,0 +1,312 @@
+---
+import ExperimentLayout from '../../layouts/ExperimentLayout.astro';
+import { getLang, useTranslations } from '../../i18n';
+import { byId } from '../../lib/experiments';
+
+const lang = getLang(Astro.url);
+const t = useTranslations(lang);
+const e = t.experiments['basalt'];
+const exp = byId('basalt');
+const faq = e.faq.items;
+
+// The two states of one basalt.toml. Lines of the production state that come
+// from [env.prod.source] and [env.prod.store] are marked; nothing else changes.
+const shared = [
+  '[project]',
+  'name = "handbook"',
+  '',
+  '[chunk]',
+  'strategy = "markdown"',
+  'size = 512',
+  '',
+  '[embed]',
+  'provider = "onnx"',
+  '',
+  '[retrieve]',
+  'mode = "hybrid"',
+  'top_k = 8',
+  '',
+  '[eval]',
+  'metrics = ["recall@5", "mrr", "ndcg@10"]',
+];
+const local = ['[source]', 'kind = "folder"', 'path = "./docs"', '', '[store]', 'kind = "sqlite"', 'path = "./basalt.db"'];
+const prod = ['[env.prod.source]', 'kind = "r2"', 'bucket = "handbook"', '', '[env.prod.store]', 'kind = "pgvector"', 'url = "env:DATABASE_URL"'];
+
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const head = shared.slice(0, 3);
+const body = shared.slice(3);
+const laptopHtml = [...head, ...local, '', ...body].map(esc).join('\n');
+const prodHtml = [
+  ...head,
+  ...local,
+  '',
+  ...body,
+  '',
+  ...prod.map((l) => (l === '' ? '' : `<span class="bs-mark">${esc(l)}</span>`)),
+].join('\n');
+---
+
+<ExperimentLayout id="basalt" hideGithub licenseText faqItems={faq}>
+  <p slot="hero-mark" class="ascii-motif" aria-hidden="true">{exp.motif}</p>
+
+  <p slot="before-genesis" class="bs-notice">{e.notice}</p>
+
+  <section class="wrap section bs-encyclopedia" aria-labelledby="bs-enc-title">
+    <span class="label">{exp.number} · {exp.ipa}</span>
+    <h2 id="bs-enc-title" translate="no">{exp.name}</h2>
+    <p class="bs-etymology" set:html={e.etymology} />
+    <ol class="bs-senses">
+      {e.encyclopedia.map((s) => <li set:html={s} />)}
+    </ol>
+  </section>
+
+  <section class="wrap section bs-pipeline" aria-labelledby="bs-pipe-title">
+    <span class="label">{e.pipeline.kicker}</span>
+    <h2 id="bs-pipe-title">{e.pipeline.title}</h2>
+    <ol class="bs-stages">
+      {e.pipeline.items.map(([name, accepts], i) => (
+        <li class="bs-stage">
+          <span class="bs-no">{String(i + 1).padStart(2, '0')}</span>
+          <code class="bs-name" translate="no">{name}</code>
+          <p class="bs-accepts"><span class="label">{e.pipeline.accepts}</span> {accepts}</p>
+        </li>
+      ))}
+    </ol>
+    <h3 class="bs-added-title">{e.pipeline.added.title}</h3>
+    <ul class="bs-added">
+      {e.pipeline.added.items.map((item) => <li set:html={item} />)}
+    </ul>
+    <p class="bs-closing">{e.pipeline.closing}</p>
+  </section>
+
+  <section class="wrap section bs-config" aria-labelledby="bs-config-title">
+    <span class="label">{e.config.kicker}</span>
+    <h2 id="bs-config-title">{e.config.title}</h2>
+    <p class="bs-config-body" set:html={e.config.body} />
+    <div class="bs-states">
+      <figure class="bs-state">
+        <figcaption class="label">{e.config.laptop}</figcaption>
+        <pre class="bs-toml" tabindex="0" aria-label={`basalt.toml — ${e.config.laptop}`} translate="no"><code set:html={laptopHtml} /></pre>
+      </figure>
+      <figure class="bs-state">
+        <figcaption class="label">{e.config.production} <span class="bs-legend">{e.config.changed}</span></figcaption>
+        <pre class="bs-toml" tabindex="0" aria-label={`basalt.toml — ${e.config.production}`} translate="no"><code set:html={prodHtml} /></pre>
+      </figure>
+    </div>
+  </section>
+
+  <section class="wrap section bs-statements">
+    <ul class="bs-statement-list">
+      {e.statements.map((s) => <li set:html={s} />)}
+    </ul>
+  </section>
+
+  <section class="wrap section bs-faq">
+    <h2>{e.faq.title}</h2>
+    <dl class="bs-faq-list">
+      {faq.map(([q, a]) => (
+        <div class="bs-faq-item">
+          <dt>{q}</dt>
+          <dd set:html={a} />
+        </div>
+      ))}
+    </dl>
+  </section>
+</ExperimentLayout>
+
+<style>
+  .bs-notice {
+    margin: 1.25rem auto 0;
+    max-width: 70ch;
+    padding: 0.6rem 0.9rem;
+    border: 1px solid var(--surface-line-strong);
+    border-radius: 3px;
+    font-family: var(--font-mono);
+    font-size: 0.9rem;
+    color: var(--surface-ink-dim);
+    background: var(--surface-bg-raise);
+  }
+  .bs-encyclopedia,
+  .bs-pipeline,
+  .bs-config,
+  .bs-statements,
+  .bs-faq {
+    padding-block: 2.5rem 0;
+    color: var(--surface-ink);
+  }
+  .bs-encyclopedia h2,
+  .bs-pipeline h2,
+  .bs-config h2,
+  .bs-faq h2 {
+    margin-block: 0.5rem 1rem;
+    text-wrap: balance;
+  }
+  .bs-etymology,
+  .bs-config-body,
+  .bs-closing {
+    color: var(--surface-ink-dim);
+    max-width: 70ch;
+  }
+  .bs-senses {
+    margin: 1rem 0 0;
+    padding-left: 1.5rem;
+    color: var(--surface-ink);
+    max-width: 70ch;
+  }
+  .bs-senses li + li,
+  .bs-statement-list li + li {
+    margin-top: 0.6rem;
+  }
+  .bs-stages {
+    list-style: none;
+    margin: 1.5rem 0 0;
+    padding: 0;
+    display: grid;
+    gap: 0.75rem;
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  }
+  .bs-stage {
+    display: grid;
+    gap: 0.4rem;
+    padding: 1rem;
+    background: var(--surface-bg-raise);
+    border: 1px solid var(--surface-line);
+    border-radius: 3px;
+    min-width: 0;
+  }
+  .bs-no {
+    font-family: var(--font-mono);
+    color: var(--surface-ink-faint);
+  }
+  .bs-name {
+    font-family: var(--font-mono);
+    font-size: 1.15rem;
+    color: var(--surface-ink);
+    overflow-wrap: anywhere;
+  }
+  .bs-accepts {
+    margin: 0;
+    color: var(--surface-ink-dim);
+    overflow-wrap: anywhere;
+  }
+  .bs-accepts .label {
+    display: block;
+    color: var(--surface-ink-faint);
+  }
+  .bs-added-title {
+    margin: 2rem 0 0.5rem;
+    font-family: var(--font-mono);
+    font-size: 0.95rem;
+    color: var(--surface-ink-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+  .bs-added {
+    margin: 0;
+    padding-left: 1.25rem;
+    color: var(--surface-ink-dim);
+    max-width: 70ch;
+  }
+  .bs-closing {
+    margin-top: 1rem;
+    font-style: italic;
+  }
+  .bs-states {
+    display: grid;
+    gap: 1rem;
+    margin-top: 1.5rem;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bs-state {
+    margin: 0;
+    min-width: 0;
+  }
+  .bs-state figcaption {
+    margin-bottom: 0.4rem;
+    color: var(--surface-ink-dim);
+  }
+  .bs-legend {
+    margin-left: 0.5rem;
+    color: var(--surface-ink-faint);
+    text-transform: none;
+    letter-spacing: 0;
+  }
+  .bs-toml {
+    margin: 0;
+    padding: 1rem 1.1rem;
+    background: var(--surface-bg-code);
+    border: 1px solid var(--surface-line);
+    border-radius: 3px;
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+    line-height: 1.55;
+    color: var(--surface-ink-dim);
+    overflow-x: auto;
+    max-width: 100%;
+  }
+  .bs-toml:focus-visible {
+    outline: 2px solid var(--essence);
+    outline-offset: 2px;
+  }
+  .bs-toml code {
+    font-family: inherit;
+    white-space: pre;
+  }
+  .bs-mark {
+    display: inline-block;
+    width: 100%;
+    color: var(--surface-ink);
+    background: color-mix(in srgb, var(--essence) 22%, transparent);
+    box-shadow: inset 3px 0 0 var(--essence);
+  }
+  .bs-statement-list {
+    list-style: none;
+    margin: 0;
+    padding: 1rem 1.25rem;
+    border-left: 3px solid var(--essence);
+    background: var(--surface-bg-raise);
+    color: var(--surface-ink);
+    max-width: 70ch;
+  }
+  .bs-faq-list {
+    margin: 1.5rem 0 0;
+  }
+  .bs-faq-item {
+    padding: 0.9rem 0;
+    border-bottom: 1px solid var(--surface-line);
+  }
+  .bs-faq-item dt {
+    font-family: var(--font-mono);
+    color: var(--surface-ink);
+  }
+  .bs-faq-item dd {
+    margin: 0.4rem 0 0;
+    color: var(--surface-ink-dim);
+    max-width: 70ch;
+  }
+  .bs-faq-item code,
+  .bs-senses code,
+  .bs-added code,
+  .bs-config-body code,
+  .bs-statement-list code {
+    font-family: var(--font-mono);
+    background: var(--surface-bg-subtle);
+    padding: 0 0.3em;
+  }
+  @media (min-width: 48rem) {
+    .bs-states {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: start;
+    }
+  }
+  @media (max-width: 47.99rem) {
+    .bs-toml {
+      font-size: 0.78rem;
+      padding: 0.85rem;
+    }
+    .bs-senses,
+    .bs-added {
+      padding-left: 1.1rem;
+    }
+  }
+</style>

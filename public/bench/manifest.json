@@ -4378,6 +4378,126 @@
       "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/laminas-v2/facet-web/ensayo-noche.png",
       "alt": "Isometric engraving of an assayer's desk: a brass assay instrument under a glass case, a row of brass weights, an open ruled ledger with a loupe and a seal with a garnet handle.",
       "notes": "Workbench service plate generated with facet comfy.still (ensayo-dia.toml, flux2-klein-4b) and comfy.edit for night on 2026-11-14; chosen by the owner. Keyed with tools/lamina_web.py. Night plate exported at webp 72 / avif 50 to fit the size budget. The 900 webp re-encoded with method 6 and alpha quality 60."
+    },
+    {
+      "name": "machine-basalt-day-450-webp",
+      "file": "machines/basalt-day-450.webp",
+      "kind": "machine",
+      "experiment": "basalt",
+      "variant": "day",
+      "width": 450,
+      "height": 450,
+      "source": "relevo/basalt/basalt-rag-package/assets/basalt-sonda-sacatestigos.png",
+      "alt": "An engraved core drill on a wooden tripod, its brass winch lowering a hollow tube into a block of layered basalt",
+      "notes": "Placeholder plate cut from the Basalt sonda PNG (relevo basalt-sonda-sacatestigos.png), square 450/900. The final plates replace these files under the same names. Night is a copy of day for now."
+    },
+    {
+      "name": "machine-basalt-day-450-avif",
+      "file": "machines/basalt-day-450.avif",
+      "kind": "machine",
+      "experiment": "basalt",
+      "variant": "day",
+      "width": 450,
+      "height": 450,
+      "source": "relevo/basalt/basalt-rag-package/assets/basalt-sonda-sacatestigos.png",
+      "alt": "An engraved core drill on a wooden tripod, its brass winch lowering a hollow tube into a block of layered basalt",
+      "notes": "Placeholder plate cut from the Basalt sonda PNG (relevo basalt-sonda-sacatestigos.png), square 450/900. The final plates replace these files under the same names. Night is a copy of day for now."
+    },
+    {
+      "name": "machine-basalt-day-900-webp",
+      "file": "machines/basalt-day-900.webp",
+      "kind": "machine",
+      "experiment": "basalt",
+      "variant": "day",
+      "width": 900,
+      "height": 900,
+      "source": "relevo/basalt/basalt-rag-package/assets/basalt-sonda-sacatestigos.png",
+      "alt": "An engraved core drill on a wooden tripod, its brass winch lowering a hollow tube into a block of layered basalt",
+      "notes": "Placeholder plate cut from the Basalt sonda PNG (relevo basalt-sonda-sacatestigos.png), square 450/900. The final plates replace these files under the same names. Night is a copy of day for now."
+    },
+    {
+      "name": "machine-basalt-day-900-avif",
+      "file": "machines/basalt-day-900.avif",
+      "kind": "machine",
+      "experiment": "basalt",
+      "variant": "day",
+      "width": 900,
+      "height": 900,
+      "source": "relevo/basalt/basalt-rag-package/assets/basalt-sonda-sacatestigos.png",
+      "alt": "An engraved core drill on a wooden tripod, its brass winch lowering a hollow tube into a block of layered basalt",
+      "notes": "Placeholder plate cut from the Basalt sonda PNG (relevo basalt-sonda-sacatestigos.png), square 450/900. The final plates replace these files under the same names. Night is a copy of day for now."
+    },
+    {
+      "name": "machine-mask-basalt-day-mask-450-webp",
+      "file": "machines/basalt-day-mask-450.webp",
+      "kind": "machine-mask",
+      "experiment": "basalt",
+      "variant": "day",
+      "width": 450,
+      "height": 450,
+      "source": "machines/basalt-day-450.webp",
+      "alt": "",
+      "notes": "Filled silhouette (alpha only, white) of the placeholder plate, built from the 450 px alpha: threshold, close 9 px. The hero paints the page ground through it."
+    },
+    {
+      "name": "machine-basalt-night-450-webp",
+      "file": "machines/basalt-night-450.webp",
+      "kind": "machine",
+      "experiment": "basalt",
+      "variant": "night",
+      "width": 450,
+      "height": 450,
+      "source": "relevo/basalt/basalt-rag-package/assets/basalt-sonda-sacatestigos.png",
+      "alt": "An engraved core drill on a wooden tripod, its brass winch lowering a hollow tube into a block of layered basalt",
+      "notes": "Placeholder plate cut from the Basalt sonda PNG (relevo basalt-sonda-sacatestigos.png), square 450/900. The final plates replace these files under the same names. Night is a copy of day for now."
+    },
+    {
+      "name": "machine-basalt-night-450-avif",
+      "file": "machines/basalt-night-450.avif",
+      "kind": "machine",
+      "experiment": "basalt",
+      "variant": "night",
+      "width": 450,
+      "height": 450,
+      "source": "relevo/basalt/basalt-rag-package/assets/basalt-sonda-sacatestigos.png",
+      "alt": "An engraved core drill on a wooden tripod, its brass winch lowering a hollow tube into a block of layered basalt",
+      "notes": "Placeholder plate cut from the Basalt sonda PNG (relevo basalt-sonda-sacatestigos.png), square 450/900. The final plates replace these files under the same names. Night is a copy of day for now."
+    },
+    {
+      "name": "machine-basalt-night-900-webp",
+      "file": "machines/basalt-night-900.webp",
+      "kind": "machine",
+      "experiment": "basalt",
+      "variant": "night",
+      "width": 900,
+      "height": 900,
+      "source": "relevo/basalt/basalt-rag-package/assets/basalt-sonda-sacatestigos.png",
+      "alt": "An engraved core drill on a wooden tripod, its brass winch lowering a hollow tube into a block of layered basalt",
+      "notes": "Placeholder plate cut from the Basalt sonda PNG (relevo basalt-sonda-sacatestigos.png), square 450/900. The final plates replace these files under the same names. Night is a copy of day for now."
+    },
+    {
+      "name": "machine-basalt-night-900-avif",
+      "file": "machines/basalt-night-900.avif",
+      "kind": "machine",
+      "experiment": "basalt",
+      "variant": "night",
+      "width": 900,
+      "height": 900,
+      "source": "relevo/basalt/basalt-rag-package/assets/basalt-sonda-sacatestigos.png",
+      "alt": "An engraved core drill on a wooden tripod, its brass winch lowering a hollow tube into a block of layered basalt",
+      "notes": "Placeholder plate cut from the Basalt sonda PNG (relevo basalt-sonda-sacatestigos.png), square 450/900. The final plates replace these files under the same names. Night is a copy of day for now."
+    },
+    {
+      "name": "machine-mask-basalt-night-mask-450-webp",
+      "file": "machines/basalt-night-mask-450.webp",
+      "kind": "machine-mask",
+      "experiment": "basalt",
+      "variant": "night",
+      "width": 450,
+      "height": 450,
+      "source": "machines/basalt-night-450.webp",
+      "alt": "",
+      "notes": "Filled silhouette (alpha only, white) of the placeholder plate, built from the 450 px alpha: threshold, close 9 px. The hero paints the page ground through it."
     }
   ]
 }

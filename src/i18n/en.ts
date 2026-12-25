@@ -190,6 +190,7 @@ export const en = {
         demostage: 'the cursor is the gallop crank',
         quorum: 'the cursor reveals the draughtsman’s plate',
         facetmedia: 'rest the cursor and the arm cuts a gem',
+        basalt: 'the cursor lights a fracture in the stone',
       },
     },
     lineage: {

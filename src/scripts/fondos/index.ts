@@ -12,4 +12,5 @@ export const fondoLoaders: Record<string, () => Promise<unknown>> = {
   'astro-denoise': () => import('./astro-denoise'),
   quorum: () => import('./quorum'),
   facetmedia: () => import('./facetmedia'),
+  basalt: () => import('./basalt'),
 };
