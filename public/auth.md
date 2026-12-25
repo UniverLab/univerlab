@@ -26,7 +26,7 @@ Every public resource is anonymous and read-only:
 - the announcements API at `https://announcements.univerlab.org` — every unauthenticated `GET`
   route listed in `https://univerlab.org/.well-known/api-catalog`;
 - the WebMCP tools every page of this site exposes to a browser agent;
-- the UniverLab MCP server at `https://univerlab.org/mcp` — four read-only tools (roadmap, Mission
+- the UniverLab MCP server at `https://univerlab.org/mcp` — read-only tools (site search, roadmap, Mission
   Log, about, mission-date translator) over stateless Streamable HTTP, no session and no credential;
   its Server Card is at `https://univerlab.org/.well-known/mcp/server-card.json`.
 

@@ -23,7 +23,7 @@ describe('get_starter_prompt registration', () => {
   it('is the fifth tool, read-only, with a closed schema', () => {
     const names = buildTools({ about: '' }).map((t) => t.name);
     expect(names).toContain('get_starter_prompt');
-    expect(names).toHaveLength(5);
+    expect(names).toHaveLength(6);
 
     const schema = tool().inputSchema as {
       type?: string;

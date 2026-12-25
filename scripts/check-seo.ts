@@ -68,7 +68,11 @@ const SITE_URL = /https:\/\/univerlab\.org(\/[^)\s]*)?/g;
 
 /** Real resources served at an extensionless path by Pages Functions (not
  *  pages): llms.txt may name them, and no dist/ file backs them. */
-export const ENDPOINTS = new Set(['/mcp']);
+export const ENDPOINTS = new Set([
+  '/mcp',
+  // The site search (functions/.well-known/search.ts), named with its literal {query} template.
+  '/.well-known/search?q={query}',
+]);
 
 /** A generated documentation line: `- [<title>](<canonical>index.md): <desc>`.
  *  Core/optional lines link trailing-slash routes, so the `index.md` tail

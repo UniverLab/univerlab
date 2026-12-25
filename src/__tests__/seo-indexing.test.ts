@@ -299,6 +299,13 @@ describe('checked-in public/_redirects', () => {
     expect(rules.indexOf('/es/today /es/newspaper/ 301')).toBeLessThan(rules.indexOf('/es/:id/docs/* /:id/docs/:splat 301'));
   });
 
+  it('keeps the rules Pages counts as dynamic under its limit of 100', () => {
+    // Everything from the first `*` or `:name` source down counts; the rest is dropped in silence.
+    const first = rules.findIndex((r) => /[*:]/.test(r.split(/\s+/)[0]));
+    expect(first).toBeGreaterThan(-1);
+    expect(rules.length - first).toBeLessThanOrEqual(100);
+  });
+
   it('has the canopy loops rename after generation', () => {
     expect(rules).toContain('/canopy/docs/loops/ /canopy/docs/graphs/ 301');
     expect(rules).toContain('/canopy/docs/workflows/ /canopy/docs/graphs/ 301');

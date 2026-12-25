@@ -8,6 +8,7 @@ import WhatsBubble from '../components/WhatsBubble.astro';
 import type { ExperimentId } from '../lib/experiments';
 import { buildSiteAbout } from '../lib/site-about';
 import { WEBMCP_ORIGIN_TRIAL_TOKEN } from '../lib/origin-trial';
+import { AGENT_SEARCH } from '../lib/search-agent';
 import { getLang, hasCounterpart, localizePath, useTranslations } from '../i18n';
 import { organizationNode } from '../lib/structured-data';
 import '../styles/global.css';
@@ -153,6 +154,14 @@ const serialize = (v: unknown) => JSON.stringify(v).replace(/</g, '\\u003c');
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0f1115" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="canonical" href={canonical} />
+    {!noindex && (
+      <>
+        <meta name="agent:instructions" content={AGENT_SEARCH.instructions} />
+        <meta name="agent:endpoint" content={AGENT_SEARCH.endpoint} />
+        <meta name="agent:method" content={AGENT_SEARCH.method} />
+        <meta name="agent:documentation" content={AGENT_SEARCH.documentation} />
+      </>
+    )}
     {markdownTwin && (!noindex || liveTwin) && (
       <link rel="alternate" type="text/markdown" href={`${canonical}index.md`} />
     )}

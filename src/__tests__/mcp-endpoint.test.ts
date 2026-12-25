@@ -18,6 +18,7 @@ import { onRequest as cardOnRequest } from '../../functions/mcp/server-card';
 import { buildServerCard, SUPPORTED_PROTOCOL_VERSIONS } from '../../src/lib/mcp-server-card';
 import { buildTools } from '../../src/lib/webmcp';
 import { ENTRIES_URL, ROADMAP_URL, type Entry, type RoadmapItem } from '../../src/lib/lab-feed';
+import { buildIndex, serializeIndex } from '../../src/lib/search-index';
 
 const ROOT = resolve(__dirname, '../..');
 const pkg = JSON.parse(readFileSync(resolve(ROOT, 'package.json'), 'utf8')) as { version: string };
@@ -51,10 +52,28 @@ const ENTRIES_FIXTURE: Entry[] = [
   entry({ id: 'b', title: 'Newest launch', date: '2026-09-05T10:00:00Z' }),
 ];
 
-/** A `fetch` answering both API endpoints from the fixtures. */
+/** A one-page search index, served under `/search-index/` the way the build writes it. */
+const SEARCH_ORIGIN = 'https://univerlab.org/search-index/';
+const SEARCH_FILES = serializeIndex(
+  buildIndex([
+    {
+      u: 'https://univerlab.org/roadmap/',
+      t: 'Roadmap',
+      l: 'en',
+      sections: [{ h: 'Roadmap', a: '', x: 'What the lab plans next, lane by lane.' }],
+    },
+  ]),
+);
+
+/** A `fetch` answering both API endpoints and the search index from the fixtures. */
 const fakeFetch = (() =>
   (async (input: RequestInfo | URL) => {
     const url = String(input);
+    if (url.startsWith(SEARCH_ORIGIN)) {
+      const body = SEARCH_FILES.get(url.slice(SEARCH_ORIGIN.length));
+      if (body === undefined) return { ok: false, status: 404 } as Response;
+      return { ok: true, status: 200, json: async () => JSON.parse(body) } as Response;
+    }
     if (url.startsWith(ROADMAP_URL)) return { ok: true, status: 200, json: async () => ({ items: ROADMAP_FIXTURE }) } as Response;
     if (url.startsWith(ENTRIES_URL)) return { ok: true, status: 200, json: async () => ({ entries: ENTRIES_FIXTURE }) } as Response;
     throw new Error(`unexpected fetch: ${url}`);
@@ -149,13 +168,14 @@ describe('tools/list', () => {
       'get_roadmap',
       'get_starter_prompt',
       'list_announcements',
+      'search_site',
       'translate_mission_date',
     ]);
   });
 
   it('annotates every tool with the read-only MCP triple', async () => {
     const { tools } = await resultOf('tools/list');
-    expect(tools.length).toBe(5);
+    expect(tools.length).toBe(6);
     for (const tool of tools) {
       expect(tool.annotations).toEqual({
         readOnlyHint: true,
@@ -175,7 +195,7 @@ describe('tools/list', () => {
 // --------------------------------------------------------------- tools/call
 
 describe('tools/call', () => {
-  it('succeeds for each of the five tools', async () => {
+  it('succeeds for each of the six tools', async () => {
     globalThis.fetch = fakeFetch;
     for (const [name, args] of [
       ['get_roadmap', undefined],
@@ -183,6 +203,7 @@ describe('tools/call', () => {
       ['about_univerlab', undefined],
       ['translate_mission_date', { input: '2026-10-09' }],
       ['get_starter_prompt', { tool: 'canopy' }],
+      ['search_site', { query: 'lane' }],
     ] as [string, Record<string, unknown> | undefined][]) {
       const { result } = await (await toolCall(name, args)).json();
       expect(result.isError).toBe(false);
