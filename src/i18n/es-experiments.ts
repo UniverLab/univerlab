@@ -667,7 +667,7 @@ export const experiments: Dict['experiments'] = {
           ['eval', 'Recall@k, MRR, nDCG@k'],
         ] as [string, string][],
         added: {
-          title: 'Añadido después de la primera versión',
+          title: 'También en la canalización',
           items: [
             'corte por sintaxis para código (<code>ast</code>)',
             'ajustes de padre y de contexto para cada fragmento',
@@ -734,7 +734,7 @@ export const experiments: Dict['experiments'] = {
         items: [
           ['¿Qué es Basalt?', 'Un motor RAG declarativo escrito en Rust. Describes la canalización en un solo <code>basalt.toml</code>: origen, lectura, fragmentación, embeddings, almacén, recuperación y evaluación. Un binario la ejecuta, sin Python ni Docker.'],
           ['¿En qué se diferencia de una base de datos vectorial?', 'Una base de datos vectorial guarda y busca vectores; leer, cortar, calcular embeddings y medir quedan en tus manos. Basalt ejecuta la canalización completa, puede usar una base vectorial (SQLite, pgvector o Qdrant) como una de sus etapas y mide el resultado con <code>eval</code>.'],
-          ['¿En qué se diferencia de un framework de RAG?', 'Un framework es una biblioteca con la que escribes código, así que la canalización vive en tu programa. Basalt es una herramienta que configuras: la canalización es un archivo, cada etapa se cambia sin tocar código y <code>eval --compare</code> te dice qué combinación gana.'],
+          ['¿En qué se diferencia de un framework de RAG?', 'Un framework es una biblioteca con la que escribes código, así que la canalización vive en tu programa. Basalt es una herramienta que configuras: la canalización es un archivo, cada etapa se cambia sin tocar código y <code>eval --matrix</code> te dice qué combinación gana.'],
           ['¿Mis documentos salen de mi máquina?', 'No, si usas etapas locales: carpeta de origen, embeddings ONNX locales y SQLite. Los orígenes y modelos remotos son opcionales en <code>basalt.toml</code>, y un modelo remoto muestra los tokens que enviaría antes de enviarlos.'],
           ['¿Cómo lo usa un agente por MCP?', 'Basalt está pensado para que los agentes lo usen por MCP: el agente hace una pregunta y recibe los pasajes que coinciden, con su origen. Canopy será el primero en usarlo así.'],
         ] as [string, string][],

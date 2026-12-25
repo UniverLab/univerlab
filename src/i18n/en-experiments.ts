@@ -668,7 +668,7 @@ export const experiments = {
           ['eval', 'Recall@k, MRR, nDCG@k'],
         ] as [string, string][],
         added: {
-          title: 'Added after the first version',
+          title: 'Also part of the pipeline',
           items: [
             'cut by syntax for code (<code>ast</code>)',
             'parent and context settings for each chunk',
@@ -735,7 +735,7 @@ export const experiments = {
         items: [
           ['What is Basalt?', 'A declarative RAG engine written in Rust. You describe the pipeline in one <code>basalt.toml</code>: source, parse, chunk, embed, store, retrieve and eval. One binary runs it, without Python or Docker.'],
           ['How is it different from a vector database?', 'A vector database stores and searches vectors; reading, cutting, embedding and measuring stay in your hands. Basalt runs the whole pipeline, can use a vector store (SQLite, pgvector or Qdrant) as one of its stages, and measures the result with <code>eval</code>.'],
-          ['How is it different from a RAG framework?', 'A framework is a library you write code against, so the pipeline lives in your program. Basalt is a tool you configure: the pipeline is a file, each stage can be swapped without changing code, and <code>eval --compare</code> tells you which combination wins.'],
+          ['How is it different from a RAG framework?', 'A framework is a library you write code against, so the pipeline lives in your program. Basalt is a tool you configure: the pipeline is a file, each stage can be swapped without changing code, and <code>eval --matrix</code> tells you which combination wins.'],
           ['Do my documents leave my machine?', 'Not with local stages: a folder source, local ONNX embeddings and SQLite. Remote sources and models are opt-in in <code>basalt.toml</code>, and a remote model shows the tokens it would send before sending them.'],
           ['How does an agent use it over MCP?', 'Basalt is built so that agents can use it over MCP: the agent asks a question and receives the matching passages with their source. Canopy will be the first to use it this way.'],
         ] as [string, string][],

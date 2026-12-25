@@ -133,6 +133,13 @@ describe('basalt EXP-010', () => {
     expect(VIEW.match(/<script>/g)).toHaveLength(1);
   });
 
+  it('styles the elements the script and set:html create, which Astro does not scope', () => {
+    for (const rule of ['.bs-toml :global(.bs-mark)', '.bs-pieces :global(.bs-chip)', '.bs-bars :global(.bs-bar)', '.bs-hits :global(.bs-score)']) {
+      expect(VIEW).toContain(rule);
+    }
+    expect(VIEW).not.toMatch(/^\s+\.bs-(mark|chip|bar|score)\b/m);
+  });
+
   it('the console sits before the pipeline and ranks the page sections it links to', () => {
     expect(VIEW.indexOf('id="bs-console"')).toBeGreaterThan(VIEW.indexOf('id="bs-encyclopedia"'));
     expect(VIEW.indexOf('id="bs-console"')).toBeLessThan(VIEW.indexOf('class="wrap section bs-pipeline"'));

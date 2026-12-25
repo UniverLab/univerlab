@@ -32,35 +32,27 @@ const corpus = [
 // The two states of one basalt.toml. Lines of the production state that come
 // from [env.prod.source] and [env.prod.store] are marked; nothing else changes.
 const shared = [
-  '[project]',
-  'name = "handbook"',
-  '',
   '[chunk]',
   'strategy = "markdown"',
-  'size = 512',
+  'max_passage_chars = 1600',
   '',
   '[embed]',
   'provider = "onnx"',
   '',
   '[retrieve]',
   'mode = "hybrid"',
+  'alpha = 0.5',
   'top_k = 8',
-  '',
-  '[eval]',
-  'metrics = ["recall@5", "mrr", "ndcg@10"]',
 ];
-const local = ['[source]', 'kind = "folder"', 'path = "./docs"', '', '[store]', 'kind = "sqlite"', 'path = "./basalt.db"'];
-const prod = ['[env.prod.source]', 'kind = "r2"', 'bucket = "handbook"', '', '[env.prod.store]', 'kind = "pgvector"', 'url = "env:DATABASE_URL"'];
+const local = ['[source]', 'type = "local"', '', '[store]', 'type = "sqlite"'];
+const prod = ['[env.prod.source]', 'type = "s3"', 'bucket = "handbook"', '', '[env.prod.store]', 'type = "pgvector"', 'url_env = "DATABASE_URL"'];
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-const head = shared.slice(0, 3);
-const body = shared.slice(3);
-const laptopHtml = [...head, ...local, '', ...body].map(esc).join('\n');
+const laptopHtml = [...local, '', ...shared].map(esc).join('\n');
 const prodHtml = [
-  ...head,
   ...local,
   '',
-  ...body,
+  ...shared,
   '',
   ...prod.map((l) => (l === '' ? '' : `<span class="bs-mark">${esc(l)}</span>`)),
 ].join('\n');
@@ -357,7 +349,7 @@ const prodHtml = [
     font-family: inherit;
     white-space: pre;
   }
-  .bs-mark {
+  .bs-toml :global(.bs-mark) {
     display: inline-block;
     width: 100%;
     color: var(--surface-ink);
@@ -389,11 +381,11 @@ const prodHtml = [
     color: var(--surface-ink-dim);
     max-width: 70ch;
   }
-  .bs-faq-item code,
-  .bs-senses code,
-  .bs-added code,
-  .bs-config-body code,
-  .bs-statement-list code {
+  .bs-faq-item :global(code),
+  .bs-senses :global(code),
+  .bs-added :global(code),
+  .bs-config-body :global(code),
+  .bs-statement-list :global(code) {
     font-family: var(--font-mono);
     background: var(--surface-bg-subtle);
     padding: 0 0.3em;
@@ -479,7 +471,7 @@ const prodHtml = [
     min-height: 2.4rem;
     margin-top: 1.25rem;
   }
-  .bs-chip {
+  .bs-pieces :global(.bs-chip) {
     display: inline-flex;
     align-items: baseline;
     gap: 0.35rem;
@@ -492,7 +484,7 @@ const prodHtml = [
     border-radius: 3px;
     overflow-wrap: anywhere;
   }
-  .bs-chip small {
+  .bs-pieces :global(.bs-chip small) {
     font-size: 0.7rem;
     color: var(--surface-ink-faint);
   }
@@ -508,17 +500,17 @@ const prodHtml = [
     border: 1px solid var(--surface-line);
     border-radius: 3px;
   }
-  .bs-bar {
+  .bs-bars :global(.bs-bar) {
     flex: 1 1 0;
     min-width: 0;
     height: 0;
     background: var(--surface-line-strong);
     transition: height 180ms ease;
   }
-  .bs-bar.bs-pos {
+  .bs-bars :global(.bs-bar.bs-pos) {
     background: var(--essence);
   }
-  .bs-bar.bs-neg {
+  .bs-bars :global(.bs-bar.bs-neg) {
     background: var(--surface-ink-faint);
   }
   .bs-bars-legend {
@@ -544,13 +536,13 @@ const prodHtml = [
     padding-left: 1.5rem;
     max-width: 70ch;
   }
-  .bs-hits li + li {
+  .bs-hits :global(li + li) {
     margin-top: 0.5rem;
   }
-  .bs-hits a {
+  .bs-hits :global(a) {
     color: var(--surface-ink);
   }
-  .bs-score {
+  .bs-hits :global(.bs-score) {
     font-family: var(--font-mono);
     font-size: 0.85rem;
     color: var(--surface-ink-faint);
@@ -656,7 +648,7 @@ const prodHtml = [
     box-shadow: inset 3px 0 0 var(--essence);
   }
   @media (prefers-reduced-motion: reduce) {
-    .bs-bar {
+    .bs-bars :global(.bs-bar) {
       transition: none;
     }
   }
