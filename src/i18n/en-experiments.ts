@@ -646,8 +646,8 @@ export const experiments = {
       lede: 'Basalt is a declarative RAG engine written in Rust, a <strong>dbt for RAG</strong>: the whole pipeline in one <code>basalt.toml</code> and one binary, without Python or Docker. Try combinations on your own machine, measure them with your own questions, and take the winner to production changing only the source and the store.',
       genesis: {
         kicker: 'Genesis',
-        title: 'Born inside Canopy, as its search over documents.',
-        body: 'Basalt began inside Canopy as the search that reads its documents. The first storage was LanceDB; I changed it to one SQLite file, kept the local model, and opened the pipeline so that each stage can be replaced and measured. That made it a tool of its own, and Canopy will use it through MCP. Canopy already watched files and cut them by meaning; what Basalt adds is search by words, hybrid search, reranking and measuring.',
+        title: 'It came from a search that already worked inside Canopy.',
+        body: 'Canopy already had its own RAG, simple and functional, and it met its goal: the screening for astro-denoise. Over time I began to see that same kind of RAG everywhere: business applications, document management, customer support. In each place it is built with the tools of the moment, and there it stays: iterating on it is expensive, because everything has to be indexed again, and comparing it with another architecture is almost impossible, because it was made for a single case. That is why I am building Basalt: an agnostic tool, useful in different contexts, to evolve a RAG architecture, evaluate it and iterate on it faster and better informed. When it is ready, it will replace the RAG in Canopy.',
       },
       notice: 'In development, not published yet. Basalt 0.1 has no release and no install command yet.',
       encyclopedia: [
