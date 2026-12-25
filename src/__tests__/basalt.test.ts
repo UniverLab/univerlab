@@ -130,7 +130,7 @@ describe('basalt EXP-010', () => {
     // Both states are static HTML, and the code is focusable for keyboard users.
     expect(VIEW).toContain('tabindex="0"');
     // The only script block starts the console and the matrix sorter; the configuration stays static.
-    expect(VIEW.match(/<script>/g)).toHaveLength(1);
+    expect(VIEW.split('<script')).toHaveLength(2);
   });
 
   it('styles the elements the script and set:html create, which Astro does not scope', () => {
