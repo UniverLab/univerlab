@@ -184,7 +184,7 @@ describe('basalt EXP-010', () => {
     expect(enB.pipeline.items[0][1]).toBe('local folder, S3, R2, Azure Blob, Google Drive');
     expect(enB.pipeline.items[6][1]).toBe('Recall@k, MRR, nDCG@k');
     const added = enB.pipeline.added.items.join(' ');
-    expect(added).toContain('<code>ast</code>');
+    expect(added).not.toContain('<code>ast</code>');
     expect(added).toContain('<code>basalt-rag watch</code>');
     expect(enB.pipeline.closing).toBe('Each project uses the search it needs, not a black box.');
     expect(esB.pipeline.items[0][1]).toBe('carpeta local, S3, R2, Azure Blob, Google Drive');

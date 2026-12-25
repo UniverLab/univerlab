@@ -670,7 +670,6 @@ export const experiments = {
         added: {
           title: 'Also part of the pipeline',
           items: [
-            'cut by syntax for code (<code>ast</code>)',
             'parent and context settings for each chunk',
             'filters by metadata',
             'optional reranking with a local model',

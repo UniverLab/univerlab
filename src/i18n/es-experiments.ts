@@ -669,7 +669,6 @@ export const experiments: Dict['experiments'] = {
         added: {
           title: 'También en la canalización',
           items: [
-            'corte por sintaxis para código (<code>ast</code>)',
             'ajustes de padre y de contexto para cada fragmento',
             'filtros por metadatos',
             'reordenado opcional con un modelo local',
