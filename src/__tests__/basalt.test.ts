@@ -129,7 +129,48 @@ describe('basalt EXP-010', () => {
     expect(VIEW).toContain('<span class="bs-mark">${esc(l)}</span>');
     // Both states are static HTML, and the code is focusable for keyboard users.
     expect(VIEW).toContain('tabindex="0"');
-    expect(VIEW).not.toContain('<script');
+    // The only script block starts the console and the matrix sorter; the configuration stays static.
+    expect(VIEW.match(/<script>/g)).toHaveLength(1);
+  });
+
+  it('the console sits before the pipeline and ranks the page sections it links to', () => {
+    expect(VIEW.indexOf('id="bs-console"')).toBeGreaterThan(VIEW.indexOf('id="bs-encyclopedia"'));
+    expect(VIEW.indexOf('id="bs-console"')).toBeLessThan(VIEW.indexOf('class="wrap section bs-pipeline"'));
+    expect(VIEW).toContain('data-corpus={JSON.stringify(corpus)}');
+    expect(VIEW).toContain('maxlength="280"');
+    expect(VIEW).toContain('data-example');
+    for (const anchor of ['id={`bs-stage-${i + 1}`}', 'id={`bs-faq-${i + 1}`}', 'id="bs-config"']) {
+      expect(VIEW).toContain(anchor);
+    }
+  });
+
+  it('the matrix is rendered only from the validated file, in file order, and only when it has rows', () => {
+    expect(VIEW).toContain("validateMatrix(matrixRaw)");
+    expect(VIEW).toContain('matrix.combinations.length > 0 &&');
+    expect(VIEW.indexOf('id="bs-matrix"')).toBeGreaterThan(VIEW.indexOf('class="wrap section bs-pipeline"'));
+    expect(VIEW.indexOf('id="bs-matrix"')).toBeLessThan(VIEW.indexOf('id="bs-config"'));
+    expect(VIEW).toContain('aria-sort="none"');
+    expect(VIEW).toContain('bs-badge-winner');
+  });
+
+  it('the console and the matrix make no network request and log nothing', () => {
+    const console_ = readFileSync(resolve(__dirname, '../scripts/basalt/console.ts'), 'utf8');
+    const matrixScript = readFileSync(resolve(__dirname, '../scripts/basalt/matrix.ts'), 'utf8');
+    const lib = readFileSync(resolve(__dirname, '../lib/basalt-embed.ts'), 'utf8');
+    for (const src of [console_, matrixScript, lib]) {
+      expect(src).not.toMatch(/fetch\(|XMLHttpRequest|sendBeacon|WebSocket/);
+      expect(src).not.toMatch(/console\.(log|debug)/);
+    }
+  });
+
+  it('the console and the matrix copy carry the same keys in both languages', () => {
+    for (const key of ['embed', 'matrix'] as const) {
+      expect(Object.keys(enB[key]).sort()).toEqual(Object.keys(esB[key]).sort());
+    }
+    expect(enB.embed.note).toMatch(/not the model Basalt uses/);
+    expect(esB.embed.note).toMatch(/No es el modelo que usa Basalt/);
+    expect(enB.embed.examplesItems).toHaveLength(3);
+    expect(esB.embed.examplesItems).toHaveLength(3);
   });
 
   it('the pipeline lists the seven stages with what each accepts, and the later additions', () => {

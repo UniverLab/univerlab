@@ -2,12 +2,32 @@
 import ExperimentLayout from '../../layouts/ExperimentLayout.astro';
 import { getLang, useTranslations } from '../../i18n';
 import { byId } from '../../lib/experiments';
+import { validateMatrix, type SortKey } from '../../lib/basalt-matrix';
+import matrixRaw from '../../data/basalt-matrix.json';
 
 const lang = getLang(Astro.url);
 const t = useTranslations(lang);
 const e = t.experiments['basalt'];
 const exp = byId('basalt');
 const faq = e.faq.items;
+
+// The measured matrix. validateMatrix throws here on a bad shape, so the build fails.
+const matrix = validateMatrix(matrixRaw);
+const sortable: [SortKey, string][] = [
+  ['ndcg', e.matrix.ndcg],
+  ['recall', e.matrix.recall],
+  ['mrr', e.matrix.mrr],
+  ['p95_ms', e.matrix.p95],
+];
+
+// The sections the console ranks: the closest four are listed, linked to their anchors.
+const plain = (s: string) => s.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+const corpus = [
+  { id: 'bs-encyclopedia', title: exp.name, text: plain(e.encyclopedia.join(' ')) },
+  ...e.pipeline.items.map(([name, accepts], i) => ({ id: `bs-stage-${i + 1}`, title: name, text: plain(`${name} ${accepts}`) })),
+  { id: 'bs-config', title: e.config.title, text: plain(e.config.body) },
+  ...faq.map(([q, a], i) => ({ id: `bs-faq-${i + 1}`, title: plain(q), text: plain(`${q} ${a}`) })),
+];
 
 // The two states of one basalt.toml. Lines of the production state that come
 // from [env.prod.source] and [env.prod.store] are marked; nothing else changes.
@@ -51,7 +71,7 @@ const prodHtml = [
 
   <p slot="before-genesis" class="bs-notice">{e.notice}</p>
 
-  <section class="wrap section bs-encyclopedia" aria-labelledby="bs-enc-title">
+  <section class="wrap section bs-encyclopedia" id="bs-encyclopedia" aria-labelledby="bs-enc-title">
     <span class="label">{exp.number} · {exp.ipa}</span>
     <h2 id="bs-enc-title" translate="no">{exp.name}</h2>
     <p class="bs-etymology" set:html={e.etymology} />
@@ -60,12 +80,37 @@ const prodHtml = [
     </ol>
   </section>
 
+  <section class="wrap section bs-console" id="bs-console" aria-labelledby="bs-console-title" data-corpus={JSON.stringify(corpus)}>
+    <span class="label">{e.embed.kicker}</span>
+    <h2 id="bs-console-title">{e.embed.title}</h2>
+    <p class="bs-console-body">{e.embed.body}</p>
+    <p class="bs-console-note">{e.embed.note}</p>
+    <div class="bs-console-field">
+      <label class="label" for="bs-console-input">{e.embed.label}</label>
+      <textarea id="bs-console-input" class="bs-input" data-input rows="2" maxlength="280" spellcheck="false" autocomplete="off"></textarea>
+      <p class="bs-count"><span data-count>0/280</span></p>
+    </div>
+    <div class="bs-examples">
+      <span class="label">{e.embed.examples}</span>
+      {e.embed.examplesItems.map((text) => <button type="button" class="bs-example" data-example>{text}</button>)}
+    </div>
+    <div class="bs-pieces" data-pieces aria-label={e.embed.pieces}></div>
+    <div class="bs-bars" data-bars aria-hidden="true"></div>
+    <p class="bs-bars-legend">{e.embed.bars}</p>
+    <p class="bs-norm">{e.embed.norm}: <span data-norm>—</span></p>
+    <div class="bs-results">
+      <p class="bs-hint" data-hint>{e.embed.hint}</p>
+      <h3 class="bs-added-title">{e.embed.closest}</h3>
+      <ol class="bs-hits" data-hits hidden></ol>
+    </div>
+  </section>
+
   <section class="wrap section bs-pipeline" aria-labelledby="bs-pipe-title">
     <span class="label">{e.pipeline.kicker}</span>
     <h2 id="bs-pipe-title">{e.pipeline.title}</h2>
     <ol class="bs-stages">
       {e.pipeline.items.map(([name, accepts], i) => (
-        <li class="bs-stage">
+        <li class="bs-stage" id={`bs-stage-${i + 1}`}>
           <span class="bs-no">{String(i + 1).padStart(2, '0')}</span>
           <code class="bs-name" translate="no">{name}</code>
           <p class="bs-accepts"><span class="label">{e.pipeline.accepts}</span> {accepts}</p>
@@ -79,7 +124,57 @@ const prodHtml = [
     <p class="bs-closing">{e.pipeline.closing}</p>
   </section>
 
-  <section class="wrap section bs-config" aria-labelledby="bs-config-title">
+  {matrix.combinations.length > 0 && (
+    <section class="wrap section bs-matrix" id="bs-matrix" aria-labelledby="bs-matrix-title" data-rows={JSON.stringify(matrix.combinations)}>
+      <span class="label">{e.matrix.kicker}</span>
+      <h2 id="bs-matrix-title">{e.matrix.title}</h2>
+      <p class="bs-matrix-body">{e.matrix.body}</p>
+      <dl class="bs-matrix-meta">
+        <div><dt>{e.matrix.questions}</dt><dd>{matrix.questions}</dd></div>
+        <div><dt>{e.matrix.weak}</dt><dd>{matrix.weak}</dd></div>
+        <div><dt>{e.matrix.invalid}</dt><dd>{matrix.invalid}</dd></div>
+        <div><dt>{e.matrix.k}</dt><dd>{matrix.k}</dd></div>
+      </dl>
+      <div class="bs-matrix-scroll" role="region" tabindex="0" aria-labelledby="bs-matrix-title">
+        <table class="bs-matrix-table">
+          <thead>
+            <tr>
+              <th scope="col">{e.matrix.settings}</th>
+              {sortable.map(([key, label]) => (
+                <th scope="col" aria-sort="none"><button type="button" class="bs-sort" data-sort={key}>{label}</button></th>
+              ))}
+              <th scope="col">{e.matrix.p50}</th>
+              <th scope="col">{e.matrix.passages}</th>
+              <th scope="col">{e.matrix.indexBytes}</th>
+              <th scope="col">{e.matrix.interval}</th>
+              <th scope="col">{e.matrix.mark}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {matrix.combinations.map((r) => (
+              <tr class:list={[r.winner && 'bs-winner']}>
+                <td class="bs-settings" translate="no">{Object.entries(r.settings).map(([k, v]) => `${k}=${v}`).join(' · ')}</td>
+                <td class="mono">{r.ndcg.toFixed(3)}</td>
+                <td class="mono">{r.recall.toFixed(3)}</td>
+                <td class="mono">{r.mrr.toFixed(3)}</td>
+                <td class="mono">{r.p95_ms.toFixed(1)}</td>
+                <td class="mono">{r.p50_ms.toFixed(1)}</td>
+                <td class="mono">{r.passages}</td>
+                <td class="mono">{r.index_bytes}</td>
+                <td class="mono">{r.interval[0].toFixed(3)}–{r.interval[1].toFixed(3)}</td>
+                <td>
+                  {r.winner && <span class="bs-badge bs-badge-winner">{e.matrix.winner}</span>}
+                  {r.tied && <span class="bs-badge">{e.matrix.tied}</span>}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  )}
+
+  <section class="wrap section bs-config" id="bs-config" aria-labelledby="bs-config-title">
     <span class="label">{e.config.kicker}</span>
     <h2 id="bs-config-title">{e.config.title}</h2>
     <p class="bs-config-body" set:html={e.config.body} />
@@ -104,8 +199,8 @@ const prodHtml = [
   <section class="wrap section bs-faq">
     <h2>{e.faq.title}</h2>
     <dl class="bs-faq-list">
-      {faq.map(([q, a]) => (
-        <div class="bs-faq-item">
+      {faq.map(([q, a], i) => (
+        <div class="bs-faq-item" id={`bs-faq-${i + 1}`}>
           <dt>{q}</dt>
           <dd set:html={a} />
         </div>
@@ -113,6 +208,16 @@ const prodHtml = [
     </dl>
   </section>
 </ExperimentLayout>
+
+<script>
+  import { startBasaltConsole } from '../../scripts/basalt/console';
+  import { startBasaltMatrix } from '../../scripts/basalt/matrix';
+
+  const consoleRoot = document.getElementById('bs-console');
+  if (consoleRoot) startBasaltConsole(consoleRoot);
+  const matrixRoot = document.getElementById('bs-matrix');
+  if (matrixRoot) startBasaltMatrix(matrixRoot);
+</script>
 
 <style>
   .bs-notice {
@@ -292,6 +397,268 @@ const prodHtml = [
     font-family: var(--font-mono);
     background: var(--surface-bg-subtle);
     padding: 0 0.3em;
+  }
+  .bs-console,
+  .bs-matrix {
+    padding-block: 2.5rem 0;
+    color: var(--surface-ink);
+  }
+  .bs-console h2,
+  .bs-matrix h2 {
+    margin-block: 0.5rem 1rem;
+    text-wrap: balance;
+  }
+  .bs-console-body,
+  .bs-console-note,
+  .bs-bars-legend,
+  .bs-matrix-body {
+    color: var(--surface-ink-dim);
+    max-width: 70ch;
+  }
+  .bs-console-note {
+    font-family: var(--font-mono);
+    font-size: 0.9rem;
+  }
+  .bs-console-field {
+    margin-top: 1.5rem;
+    display: grid;
+    gap: 0.4rem;
+  }
+  .bs-input {
+    width: 100%;
+    max-width: 70ch;
+    box-sizing: border-box;
+    min-height: 3.5rem;
+    padding: 0.7rem 0.9rem;
+    font: inherit;
+    color: var(--surface-ink);
+    background: var(--surface-bg-code);
+    border: 1px solid var(--surface-line-strong);
+    border-radius: 3px;
+    resize: vertical;
+  }
+  .bs-input:focus-visible {
+    outline: 2px solid var(--essence);
+    outline-offset: 2px;
+  }
+  .bs-count {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+    color: var(--surface-ink-faint);
+  }
+  .bs-examples {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+    max-width: 70ch;
+  }
+  .bs-example {
+    min-height: 2.75rem;
+    padding: 0.4rem 0.8rem;
+    font: inherit;
+    font-size: 0.9rem;
+    color: var(--surface-ink);
+    background: var(--surface-bg-raise);
+    border: 1px solid var(--surface-line);
+    border-radius: 3px;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .bs-example:hover,
+  .bs-example:focus-visible {
+    border-color: var(--essence);
+    outline: none;
+  }
+  .bs-pieces {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    min-height: 2.4rem;
+    margin-top: 1.25rem;
+  }
+  .bs-chip {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.35rem;
+    padding: 0.2rem 0.5rem;
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+    color: var(--surface-ink);
+    background: var(--surface-bg-subtle);
+    border: 1px solid var(--surface-line);
+    border-radius: 3px;
+    overflow-wrap: anywhere;
+  }
+  .bs-chip small {
+    font-size: 0.7rem;
+    color: var(--surface-ink-faint);
+  }
+  /* The bars have a fixed height so the page does not move while typing. */
+  .bs-bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 7rem;
+    margin-top: 1rem;
+    padding: 0.5rem;
+    background: var(--surface-bg-code);
+    border: 1px solid var(--surface-line);
+    border-radius: 3px;
+  }
+  .bs-bar {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 0;
+    background: var(--surface-line-strong);
+    transition: height 180ms ease;
+  }
+  .bs-bar.bs-pos {
+    background: var(--essence);
+  }
+  .bs-bar.bs-neg {
+    background: var(--surface-ink-faint);
+  }
+  .bs-bars-legend {
+    margin: 0.5rem 0 0;
+    font-size: 0.9rem;
+  }
+  .bs-norm {
+    margin: 0.4rem 0 0;
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+    color: var(--surface-ink-faint);
+  }
+  .bs-results {
+    min-height: 13rem;
+    margin-top: 1rem;
+  }
+  .bs-hint {
+    margin: 0;
+    color: var(--surface-ink-dim);
+  }
+  .bs-hits {
+    margin: 0;
+    padding-left: 1.5rem;
+    max-width: 70ch;
+  }
+  .bs-hits li + li {
+    margin-top: 0.5rem;
+  }
+  .bs-hits a {
+    color: var(--surface-ink);
+  }
+  .bs-score {
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+    color: var(--surface-ink-faint);
+  }
+  .bs-matrix-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem 1.5rem;
+    margin: 1rem 0 0;
+    font-family: var(--font-mono);
+    font-size: 0.9rem;
+  }
+  .bs-matrix-meta div {
+    display: flex;
+    gap: 0.4rem;
+  }
+  .bs-matrix-meta dt {
+    color: var(--surface-ink-faint);
+  }
+  .bs-matrix-meta dd {
+    margin: 0;
+    color: var(--surface-ink);
+  }
+  .bs-matrix-scroll {
+    margin-top: 1.25rem;
+    min-height: 12rem;
+    overflow-x: auto;
+    border: 1px solid var(--surface-line);
+    border-radius: 3px;
+  }
+  .bs-matrix-scroll:focus-visible {
+    outline: 2px solid var(--essence);
+    outline-offset: 2px;
+  }
+  .bs-matrix-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.85rem;
+    color: var(--surface-ink-dim);
+  }
+  .bs-matrix-table th,
+  .bs-matrix-table td {
+    padding: 0.55rem 0.7rem;
+    text-align: left;
+    vertical-align: top;
+    border-bottom: 1px solid var(--surface-line);
+    white-space: nowrap;
+  }
+  .bs-matrix-table th {
+    font-family: var(--font-mono);
+    font-weight: 400;
+    color: var(--surface-ink);
+    background: var(--surface-bg-raise);
+  }
+  .bs-matrix-table .bs-settings {
+    white-space: normal;
+    min-width: 12rem;
+    overflow-wrap: anywhere;
+  }
+  .bs-sort {
+    min-height: 2.75rem;
+    padding: 0.2rem 0.4rem;
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: 0;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .bs-sort:focus-visible {
+    outline: 2px solid var(--essence);
+    outline-offset: 2px;
+  }
+  .bs-sort::after {
+    content: ' ↕';
+    color: var(--surface-ink-faint);
+  }
+  th[aria-sort='ascending'] .bs-sort::after {
+    content: ' ↑';
+    color: var(--essence);
+  }
+  th[aria-sort='descending'] .bs-sort::after {
+    content: ' ↓';
+    color: var(--essence);
+  }
+  .bs-winner td {
+    background: color-mix(in srgb, var(--essence) 14%, transparent);
+    color: var(--surface-ink);
+  }
+  .bs-badge {
+    display: inline-block;
+    margin-right: 0.35rem;
+    padding: 0.1rem 0.45rem;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    color: var(--surface-ink-dim);
+    border: 1px solid var(--surface-line-strong);
+    border-radius: 3px;
+  }
+  .bs-badge-winner {
+    color: var(--surface-ink);
+    border-color: var(--essence);
+    box-shadow: inset 3px 0 0 var(--essence);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .bs-bar {
+      transition: none;
+    }
   }
   @media (min-width: 48rem) {
     .bs-states {
