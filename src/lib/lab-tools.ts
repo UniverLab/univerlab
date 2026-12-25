@@ -7,8 +7,9 @@
  * plumbing — finding `document.modelContext`, deferred scheduling, swallowing
  * a failed registration so the page never breaks.
  *
- * The five tools are read-only and make no mutations. `get_roadmap` and
- * `list_announcements` fetch the public announcements API; `about_univerlab`,
+ * The six tools are read-only and make no mutations. `get_roadmap` and
+ * `list_announcements` fetch the public announcements API; `search_site` reads
+ * the build-time search index under `/search-index/`; `about_univerlab`,
  * `translate_mission_date` and `get_starter_prompt` are pure and make no
  * network calls.
  */
@@ -27,6 +28,7 @@ import {
   type Lane,
 } from './lab-feed';
 import { translateMissionDate } from './mission-time';
+import { answerSearch, createReader } from './search-index';
 import { starterPromptCopy as enStarterPrompts } from '../i18n/en-starter-prompts';
 import { starterPromptCopy as esStarterPrompts } from '../i18n/es-starter-prompts';
 import type { StarterPromptId } from '../i18n/en-starter-prompts';
@@ -53,6 +55,8 @@ export interface ToolDeps {
 
 /** Read-only, and the payload is data from another origin — both hints the draft defines. */
 const READ_ONLY = { readOnlyHint: true, untrustedContentHint: true } as const;
+
+const SITE_ORIGIN = 'https://univerlab.org';
 
 const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 
@@ -81,7 +85,7 @@ function clampLimit(raw: unknown): number {
   return Math.min(ENTRIES_MAX_LIMIT, Math.max(1, Math.trunc(n)));
 }
 
-/** The five tools. Pure construction — nothing is fetched until an `execute` runs. */
+/** The six tools. Pure construction — nothing is fetched until an `execute` runs. */
 export function buildTools(deps: ToolDeps): McpTool[] {
   const roadmap: McpTool = {
     name: 'get_roadmap',
@@ -254,5 +258,36 @@ export function buildTools(deps: ToolDeps): McpTool[] {
     },
   };
 
-  return [roadmap, announcements, about, translateMissionDateTool, starterPrompt];
+  const searchSite: McpTool = {
+    name: 'search_site',
+    title: 'Search the UniverLab site',
+    description:
+      'Finds what the lab says about something in one request: searches every public page and ' +
+      'heading of univerlab.org by word, and returns up to 10 results best first, each with its ' +
+      'title, heading, absolute link, language and an excerpt. Markdown text. Optional lang "en" or "es".',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        query: {
+          type: 'string',
+          description: 'The words to search for. Accents and case do not matter.',
+        },
+        lang: {
+          type: 'string',
+          description: 'Only this language: "en" or "es". Any other value is ignored.',
+        },
+      },
+      required: ['query'],
+      additionalProperties: false,
+    },
+    annotations: READ_ONLY,
+    execute: async (input = {}) => {
+      const fetchImpl = fetcher(deps);
+      const reader = createReader((path) => fetchImpl(new URL(path, SITE_ORIGIN).href));
+      const answer = await answerSearch({ q: input.query, lang: input.lang }, reader);
+      return answer.body;
+    },
+  };
+
+  return [roadmap, announcements, about, translateMissionDateTool, starterPrompt, searchSite];
 }

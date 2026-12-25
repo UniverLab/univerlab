@@ -49,6 +49,7 @@ Each installable tool page carries a copyable starter prompt under its `#starter
 - Roadmap: https://univerlab.org/roadmap/index.md — every roadmap item by lane (now, next, later, ideas, recently shipped), rendered live from the announcements API on every request.
 - Atom feed: https://announcements.univerlab.org/feed.atom — the same logbook entries, in your reader.
 - Agent catalog: https://univerlab.org/.well-known/ai-catalog.json — what an agent can use here: the API catalog, the Agent Skills index and this file.
+- Site search: https://univerlab.org/.well-known/search?q={query} — one GET request searches every page and heading, best first, answered in Markdown (optional `lang=en` or `lang=es`).
 - MCP server: https://univerlab.org/mcp — four read-only tools for agents (roadmap, logbook, about, mission dates). Server Card: https://univerlab.org/.well-known/mcp/server-card.json
 
 ## Legal

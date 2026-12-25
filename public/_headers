@@ -108,3 +108,10 @@
 
 /og.png
   Cache-Control: public, max-age=604800
+
+# The site search index (scripts/build-search-index.ts) is read by the search
+# function, never crawled: it is not in the sitemap, and it says so.
+/search-index/*
+  X-Robots-Tag: noindex
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=300
