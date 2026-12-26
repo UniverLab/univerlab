@@ -8,7 +8,7 @@ export const experiments: Dict['experiments'] = {
       tagline:
         'Un motor de grafos para agentes de IA — todos los harness, un solo flujo.',
       etymology: '(Del ingl. <em>canopy</em>, ‘dosel del bosque’.)',
-      machineAlt: 'Torre colmena de madera grabada, con panales y abejas, movida por una manivela en su base',
+      machineAlt: 'Colmena de observación grabada, de vidrio con marco de madera, con abejas sobre su panal verde azulado',
       figure: 'Colmena de madera donde muchos agentes trabajan bajo un mismo techo, cada uno en su celda y todos en un solo flujo. Como el dosel del bosque, no hace crecer los árboles: los cubre y los ordena para que la luz llegue a todos.',
       thread: {
         problem: 'agentes de IA',
@@ -288,7 +288,7 @@ export const experiments: Dict['experiments'] = {
       tagline:
         'Un asistente interactivo que arma y hace cumplir convenciones en repositorios de GitHub.',
       etymology: '(De <em>GitHub</em> y el ingl. <em>scaffold</em>, ‘andamio’.)',
-      machineAlt: 'Torre de andamio de madera grabada, con cuerdas, polea y escalera',
+      machineAlt: 'Torre de andamio de madera grabada, con polea, malacate y escalera, y una caja colgada de cuerdas azules',
       figure: 'Andamio que se levanta antes que la obra: protege las ramas, alza los chequeos y deja cada repositorio en pie desde el primer día, para que lo que se construya encima no haya que apuntalarlo después.',
       thread: {
         problem: 'repositorios de GitHub',

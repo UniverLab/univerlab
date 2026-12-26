@@ -6,7 +6,7 @@ export const experiments = {
       tagline:
         'A graph engine for AI coding agents — every harness, one workflow.',
       etymology: '(From <em>canopy</em>, the forest’s crown.)',
-      machineAlt: 'An engraved wooden hive tower with honeycomb panels and bees, worked by a crank at its base',
+      machineAlt: 'An engraved glass observation hive in a wooden frame, bees at work on its teal honeycomb',
       figure: 'A wooden hive where many agents work under one roof, each in its own cell and all in one flow. Like the forest canopy, it does not grow the trees: it covers and orders them so the light reaches every one.',
       thread: {
         problem: 'AI agents',
@@ -286,7 +286,7 @@ export const experiments = {
       tagline:
         'An interactive wizard that scaffolds and enforces conventions on GitHub repositories.',
       etymology: '(From <em>GitHub</em> and <em>scaffold</em>.)',
-      machineAlt: 'An engraved wooden scaffold tower with ropes, a pulley and a ladder',
+      machineAlt: 'An engraved timber scaffold tower with a pulley, a winch and a ladder, a crate hanging from blue ropes',
       figure: 'Scaffolding raised before the building: it guards the branches, lifts the checks and leaves every repository standing from day one, so whatever is built on top never needs propping up later.',
       thread: {
         problem: 'GitHub repositories',

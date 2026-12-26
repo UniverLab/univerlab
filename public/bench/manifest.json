@@ -6,11 +6,11 @@
       "kind": "machine",
       "experiment": "canopy",
       "variant": "day",
-      "width": 306,
+      "width": 294,
       "height": 450,
-      "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/laminas-v2/canopy.png",
-      "alt": "Isometric engraving of a glass observation beehive with teal honeycomb inside, on a square wooden pedestal.",
-      "notes": "Plates v2 (Intelligence 6d07dd49). Transparent background (ink keyed from the cream parchment); every plate shares the same height so a row lines up. Regenerate with laminas.toml / laminas-noche.toml and tools/lamina_web.py."
+      "source": "facet byok-google.generate, machines v3 (day)",
+      "alt": "An engraved glass observation hive in a wooden frame, bees at work on its teal honeycomb",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-canopy-day-450-webp",
@@ -18,11 +18,11 @@
       "kind": "machine",
       "experiment": "canopy",
       "variant": "day",
-      "width": 306,
+      "width": 294,
       "height": 450,
-      "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/laminas-v2/canopy.png",
-      "alt": "Isometric engraving of a glass observation beehive with teal honeycomb inside, on a square wooden pedestal.",
-      "notes": "Plates v2 (Intelligence 6d07dd49). Transparent background (ink keyed from the cream parchment); every plate shares the same height so a row lines up. Regenerate with laminas.toml / laminas-noche.toml and tools/lamina_web.py."
+      "source": "facet byok-google.generate, machines v3 (day)",
+      "alt": "An engraved glass observation hive in a wooden frame, bees at work on its teal honeycomb",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-canopy-day-900-avif",
@@ -30,11 +30,11 @@
       "kind": "machine",
       "experiment": "canopy",
       "variant": "day",
-      "width": 611,
+      "width": 588,
       "height": 900,
-      "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/laminas-v2/canopy.png",
-      "alt": "Isometric engraving of a glass observation beehive with teal honeycomb inside, on a square wooden pedestal.",
-      "notes": "Plates v2 (Intelligence 6d07dd49). Transparent background (ink keyed from the cream parchment); every plate shares the same height so a row lines up. Regenerate with laminas.toml / laminas-noche.toml and tools/lamina_web.py."
+      "source": "facet byok-google.generate, machines v3 (day)",
+      "alt": "An engraved glass observation hive in a wooden frame, bees at work on its teal honeycomb",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-canopy-day-900-webp",
@@ -42,11 +42,11 @@
       "kind": "machine",
       "experiment": "canopy",
       "variant": "day",
-      "width": 611,
+      "width": 588,
       "height": 900,
-      "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/laminas-v2/canopy.png",
-      "alt": "Isometric engraving of a glass observation beehive with teal honeycomb inside, on a square wooden pedestal.",
-      "notes": "Plates v2 (Intelligence 6d07dd49). Transparent background (ink keyed from the cream parchment); every plate shares the same height so a row lines up. Regenerate with laminas.toml / laminas-noche.toml and tools/lamina_web.py."
+      "source": "facet byok-google.generate, machines v3 (day)",
+      "alt": "An engraved glass observation hive in a wooden frame, bees at work on its teal honeycomb",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-canopy-night-450-avif",
@@ -54,11 +54,11 @@
       "kind": "machine",
       "experiment": "canopy",
       "variant": "night",
-      "width": 306,
+      "width": 294,
       "height": 450,
-      "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/laminas-v2/canopy-noche.png",
-      "alt": "Isometric engraving of a glass observation beehive with teal honeycomb inside, on a square wooden pedestal.",
-      "notes": "Plates v2 (Intelligence 6d07dd49). Transparent background (ink keyed from the dark warm-black paper); every plate shares the same height so a row lines up. Regenerate with laminas.toml / laminas-noche.toml and tools/lamina_web.py."
+      "source": "facet byok-google.generate, machines v3 (night)",
+      "alt": "An engraved glass observation hive in a wooden frame, bees at work on its teal honeycomb",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-canopy-night-450-webp",
@@ -66,11 +66,11 @@
       "kind": "machine",
       "experiment": "canopy",
       "variant": "night",
-      "width": 306,
+      "width": 294,
       "height": 450,
-      "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/laminas-v2/canopy-noche.png",
-      "alt": "Isometric engraving of a glass observation beehive with teal honeycomb inside, on a square wooden pedestal.",
-      "notes": "Plates v2 (Intelligence 6d07dd49). Transparent background (ink keyed from the dark warm-black paper); every plate shares the same height so a row lines up. Regenerate with laminas.toml / laminas-noche.toml and tools/lamina_web.py."
+      "source": "facet byok-google.generate, machines v3 (night)",
+      "alt": "An engraved glass observation hive in a wooden frame, bees at work on its teal honeycomb",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-canopy-night-900-avif",
@@ -78,11 +78,11 @@
       "kind": "machine",
       "experiment": "canopy",
       "variant": "night",
-      "width": 611,
+      "width": 588,
       "height": 900,
-      "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/laminas-v2/canopy-noche.png",
-      "alt": "Isometric engraving of a glass observation beehive with teal honeycomb inside, on a square wooden pedestal.",
-      "notes": "Plates v2 (Intelligence 6d07dd49). Transparent background (ink keyed from the dark warm-black paper); every plate shares the same height so a row lines up. Regenerate with laminas.toml / laminas-noche.toml and tools/lamina_web.py."
+      "source": "facet byok-google.generate, machines v3 (night)",
+      "alt": "An engraved glass observation hive in a wooden frame, bees at work on its teal honeycomb",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-canopy-night-900-webp",
@@ -90,11 +90,11 @@
       "kind": "machine",
       "experiment": "canopy",
       "variant": "night",
-      "width": 611,
+      "width": 588,
       "height": 900,
-      "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/laminas-v2/canopy-noche.png",
-      "alt": "Isometric engraving of a glass observation beehive with teal honeycomb inside, on a square wooden pedestal.",
-      "notes": "Plates v2 (Intelligence 6d07dd49). Transparent background (ink keyed from the dark warm-black paper); every plate shares the same height so a row lines up. Regenerate with laminas.toml / laminas-noche.toml and tools/lamina_web.py."
+      "source": "facet byok-google.generate, machines v3 (night)",
+      "alt": "An engraved glass observation hive in a wooden frame, bees at work on its teal honeycomb",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-ghscaff-day-450-avif",
@@ -102,11 +102,11 @@
       "kind": "machine",
       "experiment": "ghscaff",
       "variant": "day",
-      "width": 353,
+      "width": 272,
       "height": 450,
-      "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/laminas-v2/ghscaff.png",
-      "alt": "Isometric engraving of a timber model scaffold tower with sky-blue rope lashings and a pulley, on a square wooden pedestal.",
-      "notes": "Plates v2 (Intelligence 6d07dd49). Transparent background (ink keyed from the cream parchment); every plate shares the same height so a row lines up. Regenerate with laminas.toml / laminas-noche.toml and tools/lamina_web.py."
+      "source": "facet byok-google.generate, machines v3 (day)",
+      "alt": "An engraved timber scaffold tower with a pulley, a winch and a ladder, a crate hanging from blue ropes",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-ghscaff-day-450-webp",
@@ -114,11 +114,11 @@
       "kind": "machine",
       "experiment": "ghscaff",
       "variant": "day",
-      "width": 353,
+      "width": 272,
       "height": 450,
-      "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/laminas-v2/ghscaff.png",
-      "alt": "Isometric engraving of a timber model scaffold tower with sky-blue rope lashings and a pulley, on a square wooden pedestal.",
-      "notes": "Plates v2 (Intelligence 6d07dd49). Transparent background (ink keyed from the cream parchment); every plate shares the same height so a row lines up. Regenerate with laminas.toml / laminas-noche.toml and tools/lamina_web.py."
+      "source": "facet byok-google.generate, machines v3 (day)",
+      "alt": "An engraved timber scaffold tower with a pulley, a winch and a ladder, a crate hanging from blue ropes",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-ghscaff-day-900-avif",
@@ -126,11 +126,11 @@
       "kind": "machine",
       "experiment": "ghscaff",
       "variant": "day",
-      "width": 706,
+      "width": 544,
       "height": 900,
-      "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/laminas-v2/ghscaff.png",
-      "alt": "Isometric engraving of a timber model scaffold tower with sky-blue rope lashings and a pulley, on a square wooden pedestal.",
-      "notes": "Plates v2 (Intelligence 6d07dd49). Transparent background (ink keyed from the cream parchment); every plate shares the same height so a row lines up. Regenerate with laminas.toml / laminas-noche.toml and tools/lamina_web.py."
+      "source": "facet byok-google.generate, machines v3 (day)",
+      "alt": "An engraved timber scaffold tower with a pulley, a winch and a ladder, a crate hanging from blue ropes",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-ghscaff-day-900-webp",
@@ -138,11 +138,11 @@
       "kind": "machine",
       "experiment": "ghscaff",
       "variant": "day",
-      "width": 706,
+      "width": 544,
       "height": 900,
-      "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/laminas-v2/ghscaff.png",
-      "alt": "Isometric engraving of a timber model scaffold tower with sky-blue rope lashings and a pulley, on a square wooden pedestal.",
-      "notes": "Plates v2 (Intelligence 6d07dd49). Transparent background (ink keyed from the cream parchment); every plate shares the same height so a row lines up. Regenerate with laminas.toml / laminas-noche.toml and tools/lamina_web.py."
+      "source": "facet byok-google.generate, machines v3 (day)",
+      "alt": "An engraved timber scaffold tower with a pulley, a winch and a ladder, a crate hanging from blue ropes",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-ghscaff-night-450-avif",
@@ -150,11 +150,11 @@
       "kind": "machine",
       "experiment": "ghscaff",
       "variant": "night",
-      "width": 352,
+      "width": 272,
       "height": 450,
-      "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/laminas-v2/ghscaff-noche.png",
-      "alt": "Isometric engraving of a timber model scaffold tower with sky-blue rope lashings and a pulley, on a square wooden pedestal.",
-      "notes": "Plates v2 (Intelligence 6d07dd49). Transparent background (ink keyed from the dark warm-black paper); every plate shares the same height so a row lines up. Regenerate with laminas.toml / laminas-noche.toml and tools/lamina_web.py."
+      "source": "facet byok-google.generate, machines v3 (night)",
+      "alt": "An engraved timber scaffold tower with a pulley, a winch and a ladder, a crate hanging from blue ropes",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-ghscaff-night-450-webp",
@@ -162,11 +162,11 @@
       "kind": "machine",
       "experiment": "ghscaff",
       "variant": "night",
-      "width": 352,
+      "width": 272,
       "height": 450,
-      "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/laminas-v2/ghscaff-noche.png",
-      "alt": "Isometric engraving of a timber model scaffold tower with sky-blue rope lashings and a pulley, on a square wooden pedestal.",
-      "notes": "Plates v2 (Intelligence 6d07dd49). Transparent background (ink keyed from the dark warm-black paper); every plate shares the same height so a row lines up. Regenerate with laminas.toml / laminas-noche.toml and tools/lamina_web.py."
+      "source": "facet byok-google.generate, machines v3 (night)",
+      "alt": "An engraved timber scaffold tower with a pulley, a winch and a ladder, a crate hanging from blue ropes",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-ghscaff-night-900-avif",
@@ -174,11 +174,11 @@
       "kind": "machine",
       "experiment": "ghscaff",
       "variant": "night",
-      "width": 705,
+      "width": 544,
       "height": 900,
-      "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/laminas-v2/ghscaff-noche.png",
-      "alt": "Isometric engraving of a timber model scaffold tower with sky-blue rope lashings and a pulley, on a square wooden pedestal.",
-      "notes": "Plates v2 (Intelligence 6d07dd49). Transparent background (ink keyed from the dark warm-black paper); every plate shares the same height so a row lines up. Regenerate with laminas.toml / laminas-noche.toml and tools/lamina_web.py."
+      "source": "facet byok-google.generate, machines v3 (night)",
+      "alt": "An engraved timber scaffold tower with a pulley, a winch and a ladder, a crate hanging from blue ropes",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-ghscaff-night-900-webp",
@@ -186,11 +186,11 @@
       "kind": "machine",
       "experiment": "ghscaff",
       "variant": "night",
-      "width": 705,
+      "width": 544,
       "height": 900,
-      "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/laminas-v2/ghscaff-noche.png",
-      "alt": "Isometric engraving of a timber model scaffold tower with sky-blue rope lashings and a pulley, on a square wooden pedestal.",
-      "notes": "Plates v2 (Intelligence 6d07dd49). Transparent background (ink keyed from the dark warm-black paper); every plate shares the same height so a row lines up. Regenerate with laminas.toml / laminas-noche.toml and tools/lamina_web.py."
+      "source": "facet byok-google.generate, machines v3 (night)",
+      "alt": "An engraved timber scaffold tower with a pulley, a winch and a ladder, a crate hanging from blue ropes",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "postcard-api-day-1600-avif",
@@ -2757,7 +2757,7 @@
       "kind": "machine-mask",
       "experiment": "canopy",
       "variant": "day",
-      "width": 306,
+      "width": 294,
       "height": 450,
       "source": "machines/canopy-day-900.webp",
       "alt": "",
@@ -2769,7 +2769,7 @@
       "kind": "machine-mask",
       "experiment": "canopy",
       "variant": "night",
-      "width": 306,
+      "width": 294,
       "height": 450,
       "source": "machines/canopy-night-900.webp",
       "alt": "",
@@ -2829,7 +2829,7 @@
       "kind": "machine-mask",
       "experiment": "ghscaff",
       "variant": "day",
-      "width": 353,
+      "width": 272,
       "height": 450,
       "source": "machines/ghscaff-day-900.webp",
       "alt": "",
@@ -2841,7 +2841,7 @@
       "kind": "machine-mask",
       "experiment": "ghscaff",
       "variant": "night",
-      "width": 352,
+      "width": 272,
       "height": 450,
       "source": "machines/ghscaff-night-900.webp",
       "alt": "",
