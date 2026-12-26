@@ -8,7 +8,7 @@ export const experiments: Dict['experiments'] = {
       tagline:
         'Un motor de grafos para agentes de IA — todos los harness, un solo flujo.',
       etymology: '(Del ingl. <em>canopy</em>, ‘dosel del bosque’.)',
-      machineAlt: 'Colmena de observación grabada, de vidrio con marco de madera, con abejas sobre su panal verde azulado',
+      machineAlt: 'Colmena de observación grabada, de vidrio y madera: cuatro bastidores colgados lado a lado y abejas sobre el panal verde azulado del más cercano',
       figure: 'Colmena de madera donde muchos agentes trabajan bajo un mismo techo, cada uno en su celda y todos en un solo flujo. Como el dosel del bosque, no hace crecer los árboles: los cubre y los ordena para que la luz llegue a todos.',
       thread: {
         problem: 'agentes de IA',

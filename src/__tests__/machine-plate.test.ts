@@ -15,16 +15,16 @@ const LAYOUT = readFileSync(resolve(__dirname, '../layouts/ExperimentLayout.astr
 describe('machine plates: manifest helpers', () => {
   it('offers the 450 and 900 variants with manifest widths as w descriptors', () => {
     const canopyNight = srcsetFor('canopy', 'night', 'avif');
-    expect(canopyNight).toContain('294w');
-    expect(canopyNight).toContain('588w');
-    expect(canopyNight).toMatch(/plates-v3\/canopy-night-450\.avif 294w/);
-    expect(canopyNight).toMatch(/plates-v3\/canopy-night-900\.avif 588w/);
+    expect(canopyNight).toContain('295w');
+    expect(canopyNight).toContain('589w');
+    expect(canopyNight).toMatch(/plates-v4\/canopy-night-450\.avif 295w/);
+    expect(canopyNight).toMatch(/plates-v4\/canopy-night-900\.avif 589w/);
     expect(srcsetFor('gitkit', 'night', 'webp')).toContain('889w');
   });
 
   it('reserves the image box from the 450 px WebP entry', () => {
     expect(plate('quorum', 'day')).toEqual({ w: 390, h: 450 });
-    expect(plate('canopy', 'night')).toEqual({ w: 294, h: 450 });
+    expect(plate('canopy', 'night')).toEqual({ w: 295, h: 450 });
   });
 
   it('derives sizes from the plate aspect ratio at 240 and 150 px tall', () => {
