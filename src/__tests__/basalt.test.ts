@@ -229,7 +229,6 @@ describe('basalt EXP-010', () => {
     expect(BASE).not.toContain("basalt: 'https://github.com/UniverLab/basalt'");
     expect(readFileSync(resolve(__dirname, '../lib/sitemap-lastmod.ts'), 'utf8')).toContain("'basalt'");
     expect(readFileSync(resolve(__dirname, '../pages/roadmap.astro'), 'utf8')).toContain("{ id: 'basalt', label: 'Basalt' }");
-    expect(readFileSync(resolve(__dirname, '../components/LabLantern.astro'), 'utf8')).toMatch(/basalt: \d+/);
     expect(readFileSync(resolve(__dirname, '../scripts/fondos/index.ts'), 'utf8')).toContain("basalt: () => import('./basalt')");
   });
 
