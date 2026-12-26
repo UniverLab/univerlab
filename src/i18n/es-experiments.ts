@@ -632,7 +632,7 @@ export const experiments: Dict['experiments'] = {
       need: 'Elegir una canalización RAG es adivinar: qué fragmentador, qué embedder y qué almacén. Basamento te deja medir cada suposición con tus propios documentos antes de confiar en una.',
       tagline: 'dbt para RAG: toda la canalización en un basamento.toml y un binario, medida antes de llegar a producción.',
       etymology: '(En geología, la roca que queda debajo de todas las demás. La base de todo.)',
-      machineAlt: 'Una sonda sacatestigos grabada sobre un trípode de madera, con su malacate de latón bajando un tubo hueco hacia un bloque de basalto estratificado',
+      machineAlt: 'Sonda sacatestigos grabada sobre un trípode de madera, con el tubo atravesando las capas de roca hasta el fondo',
       figure: 'Una sonda sacatestigos perfora cada estrato y saca el cilindro completo sin romper su procedencia. Basamento hace lo mismo: mide cada estrato de la canalización antes de excavar a escala.',
       thread: {
         problem: 'canalizaciones RAG elegidas a ojo',

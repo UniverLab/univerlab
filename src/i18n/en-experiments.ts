@@ -633,7 +633,7 @@ export const experiments = {
       need: 'Choosing a RAG pipeline is a guess about the chunker, the embedder and the store. Basamento lets you measure each guess on your own documents before you trust one.',
       tagline: 'dbt for RAG: the whole pipeline in one basamento.toml and one binary, measured before it reaches production.',
       etymology: '(In geology, the basement: the rock that lies beneath all the others. The base of everything.)',
-      machineAlt: 'An engraved core drill on a wooden tripod, its brass winch lowering a hollow tube into a block of layered basalt',
+      machineAlt: 'An engraved core drill on a wooden tripod, its tube cutting through layers of rock down to the bedrock',
       figure: 'A core drill bores through each layer and brings up the whole cylinder with its provenance intact. Basamento works the same way: it measures every stratum of the pipeline before anything is dug at scale.',
       thread: {
         problem: 'RAG pipelines chosen by guess',

@@ -3897,11 +3897,11 @@
       "kind": "machine",
       "experiment": "basamento",
       "variant": "day",
-      "width": 450,
+      "width": 305,
       "height": 450,
-      "source": "relevo/basalt/basalt-rag-package/assets/basalt-sonda-sacatestigos.png",
-      "alt": "An engraved core drill on a wooden tripod, its brass winch lowering a hollow tube into a block of layered basalt",
-      "notes": "Placeholder plate cut from the Basamento sonda PNG (relevo basamento-sonda-sacatestigos.png), square 450/900. The final plates replace these files under the same names. Night is a copy of day for now."
+      "source": "facet byok-google.generate, machines v3 (day)",
+      "alt": "An engraved core drill on a wooden tripod, its tube cutting through layers of rock down to the bedrock",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-basamento-day-450-avif",
@@ -3909,11 +3909,11 @@
       "kind": "machine",
       "experiment": "basamento",
       "variant": "day",
-      "width": 450,
+      "width": 305,
       "height": 450,
-      "source": "relevo/basalt/basalt-rag-package/assets/basalt-sonda-sacatestigos.png",
-      "alt": "An engraved core drill on a wooden tripod, its brass winch lowering a hollow tube into a block of layered basalt",
-      "notes": "Placeholder plate cut from the Basamento sonda PNG (relevo basamento-sonda-sacatestigos.png), square 450/900. The final plates replace these files under the same names. Night is a copy of day for now."
+      "source": "facet byok-google.generate, machines v3 (day)",
+      "alt": "An engraved core drill on a wooden tripod, its tube cutting through layers of rock down to the bedrock",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-basamento-day-900-webp",
@@ -3921,11 +3921,11 @@
       "kind": "machine",
       "experiment": "basamento",
       "variant": "day",
-      "width": 900,
+      "width": 610,
       "height": 900,
-      "source": "relevo/basalt/basalt-rag-package/assets/basalt-sonda-sacatestigos.png",
-      "alt": "An engraved core drill on a wooden tripod, its brass winch lowering a hollow tube into a block of layered basalt",
-      "notes": "Placeholder plate cut from the Basamento sonda PNG (relevo basamento-sonda-sacatestigos.png), square 450/900. The final plates replace these files under the same names. Night is a copy of day for now."
+      "source": "facet byok-google.generate, machines v3 (day)",
+      "alt": "An engraved core drill on a wooden tripod, its tube cutting through layers of rock down to the bedrock",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-basamento-day-900-avif",
@@ -3933,11 +3933,11 @@
       "kind": "machine",
       "experiment": "basamento",
       "variant": "day",
-      "width": 900,
+      "width": 610,
       "height": 900,
-      "source": "relevo/basalt/basalt-rag-package/assets/basalt-sonda-sacatestigos.png",
-      "alt": "An engraved core drill on a wooden tripod, its brass winch lowering a hollow tube into a block of layered basalt",
-      "notes": "Placeholder plate cut from the Basamento sonda PNG (relevo basamento-sonda-sacatestigos.png), square 450/900. The final plates replace these files under the same names. Night is a copy of day for now."
+      "source": "facet byok-google.generate, machines v3 (day)",
+      "alt": "An engraved core drill on a wooden tripod, its tube cutting through layers of rock down to the bedrock",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-mask-basamento-day-mask-450-webp",
@@ -3945,7 +3945,7 @@
       "kind": "machine-mask",
       "experiment": "basamento",
       "variant": "day",
-      "width": 450,
+      "width": 305,
       "height": 450,
       "source": "machines/basamento-day-450.webp",
       "alt": "",
@@ -3957,11 +3957,11 @@
       "kind": "machine",
       "experiment": "basamento",
       "variant": "night",
-      "width": 450,
+      "width": 305,
       "height": 450,
-      "source": "relevo/basalt/basalt-rag-package/assets/basalt-sonda-sacatestigos.png",
-      "alt": "An engraved core drill on a wooden tripod, its brass winch lowering a hollow tube into a block of layered basalt",
-      "notes": "Placeholder plate cut from the Basamento sonda PNG (relevo basamento-sonda-sacatestigos.png), square 450/900. The final plates replace these files under the same names. Night is a copy of day for now."
+      "source": "facet byok-google.generate, machines v3 (night)",
+      "alt": "An engraved core drill on a wooden tripod, its tube cutting through layers of rock down to the bedrock",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-basamento-night-450-avif",
@@ -3969,11 +3969,11 @@
       "kind": "machine",
       "experiment": "basamento",
       "variant": "night",
-      "width": 450,
+      "width": 305,
       "height": 450,
-      "source": "relevo/basalt/basalt-rag-package/assets/basalt-sonda-sacatestigos.png",
-      "alt": "An engraved core drill on a wooden tripod, its brass winch lowering a hollow tube into a block of layered basalt",
-      "notes": "Placeholder plate cut from the Basamento sonda PNG (relevo basamento-sonda-sacatestigos.png), square 450/900. The final plates replace these files under the same names. Night is a copy of day for now."
+      "source": "facet byok-google.generate, machines v3 (night)",
+      "alt": "An engraved core drill on a wooden tripod, its tube cutting through layers of rock down to the bedrock",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-basamento-night-900-webp",
@@ -3981,11 +3981,11 @@
       "kind": "machine",
       "experiment": "basamento",
       "variant": "night",
-      "width": 900,
+      "width": 610,
       "height": 900,
-      "source": "relevo/basalt/basalt-rag-package/assets/basalt-sonda-sacatestigos.png",
-      "alt": "An engraved core drill on a wooden tripod, its brass winch lowering a hollow tube into a block of layered basalt",
-      "notes": "Placeholder plate cut from the Basamento sonda PNG (relevo basamento-sonda-sacatestigos.png), square 450/900. The final plates replace these files under the same names. Night is a copy of day for now."
+      "source": "facet byok-google.generate, machines v3 (night)",
+      "alt": "An engraved core drill on a wooden tripod, its tube cutting through layers of rock down to the bedrock",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-basamento-night-900-avif",
@@ -3993,11 +3993,11 @@
       "kind": "machine",
       "experiment": "basamento",
       "variant": "night",
-      "width": 900,
+      "width": 610,
       "height": 900,
-      "source": "relevo/basalt/basalt-rag-package/assets/basalt-sonda-sacatestigos.png",
-      "alt": "An engraved core drill on a wooden tripod, its brass winch lowering a hollow tube into a block of layered basalt",
-      "notes": "Placeholder plate cut from the Basamento sonda PNG (relevo basamento-sonda-sacatestigos.png), square 450/900. The final plates replace these files under the same names. Night is a copy of day for now."
+      "source": "facet byok-google.generate, machines v3 (night)",
+      "alt": "An engraved core drill on a wooden tripod, its tube cutting through layers of rock down to the bedrock",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-mask-basamento-night-mask-450-webp",
@@ -4005,7 +4005,7 @@
       "kind": "machine-mask",
       "experiment": "basamento",
       "variant": "night",
-      "width": 450,
+      "width": 305,
       "height": 450,
       "source": "machines/basamento-night-450.webp",
       "alt": "",

@@ -132,7 +132,7 @@ const PLATE_WIDTHS: Record<string, number> = {
   quorum: 785,
   demostage: 953,
   facetmedia: 743,
-  basamento: 900,
+  basamento: 610,
   'astro-denoise': 688,
   cadspec: 929,
 };
