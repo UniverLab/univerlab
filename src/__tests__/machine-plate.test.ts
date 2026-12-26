@@ -17,8 +17,8 @@ describe('machine plates: manifest helpers', () => {
     const canopyNight = srcsetFor('canopy', 'night', 'avif');
     expect(canopyNight).toContain('294w');
     expect(canopyNight).toContain('588w');
-    expect(canopyNight).toMatch(/machines\/canopy-night-450\.avif 294w/);
-    expect(canopyNight).toMatch(/machines\/canopy-night-900\.avif 588w/);
+    expect(canopyNight).toMatch(/plates-v3\/canopy-night-450\.avif 294w/);
+    expect(canopyNight).toMatch(/plates-v3\/canopy-night-900\.avif 588w/);
     expect(srcsetFor('gitkit', 'night', 'webp')).toContain('889w');
   });
 

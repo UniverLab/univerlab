@@ -118,7 +118,7 @@ function slotAttrs(e: Entry): string {
  *  Whole or cropped by the frame's CSS; nothing generated. */
 export function displayArt(topic: unknown): string {
   const id = normalizeTopic(topic);
-  if (id && PLATE_IDS.has(id)) return `/bench/machines/${id}-day-900.webp`;
+  if (id && PLATE_IDS.has(id)) return `/bench/plates-v3/${id}-day-900.webp`;
   return '/bench/postcards/status-day-800.webp';
 }
 
