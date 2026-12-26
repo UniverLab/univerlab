@@ -3,9 +3,9 @@
  * components of the port of the mockup script; if they move, the console
  * explains a different idea than the one the page describes.
  */
-import { DIM, cosine, embedText, l2Norm, normalizeText, rankClosest, tokenize, type Section } from '../lib/basalt-embed';
+import { DIM, cosine, embedText, l2Norm, normalizeText, rankClosest, tokenize, type Section } from '../lib/basamento-embed';
 
-describe('basalt embed: the projection', () => {
+describe('basamento embed: the projection', () => {
   it('projects any text onto a unit vector of 64 values', () => {
     for (const text of ['search by meaning', 'basalt', 'Configuración, búsqueda']) {
       const v = embedText(text);
@@ -46,7 +46,7 @@ describe('basalt embed: the projection', () => {
   });
 });
 
-describe('basalt embed: pieces', () => {
+describe('basamento embed: pieces', () => {
   it('keeps short words whole and cuts long words in two, the second marked ##', () => {
     // "configuration" has 13 letters: ceil(13 * 0.62) = 9 characters in the first piece.
     expect(tokenize('configuration').map((p) => p.piece)).toEqual(['configura', '##tion']);
@@ -62,7 +62,7 @@ describe('basalt embed: pieces', () => {
   });
 });
 
-describe('basalt embed: ranking the closest sections', () => {
+describe('basamento embed: ranking the closest sections', () => {
   const sections: Section[] = [
     { id: 'bs-a', title: 'Chunks', text: 'a chunk is a cut of a document' },
     { id: 'bs-b', title: 'Store', text: 'the store keeps the vectors on disk' },

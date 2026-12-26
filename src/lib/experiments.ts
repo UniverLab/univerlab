@@ -149,7 +149,7 @@ export const experiments: Experiment[] = [
     },
   },
   { id: 'facetmedia', name: 'facetMedia', ipa: '/ˈfæs.ɪt ˈmiː.di.ə/', number: 'EXP-009', status: 'beta', homeTier: 'system', essenceHex: '#e8c547', github: 'https://github.com/UniverLab/facetmedia', license: 'Apache-2.0', motif: '◇ ── ◆ ── ◇ · 24/24 ✓', surface: 'facet', startDate: '2026-10-22', install: { unix: 'uv tool install facetmedia' }, hasDocs: true, fondo: true, thread: '@i18n', builtWith: ['canopy'], platforms: { en: 'Linux x86_64 and WSL2 (Windows 10/11); macOS is not supported yet', es: 'Linux x86_64 y WSL2 (Windows 10/11); macOS todavía no es compatible' } },
-  { id: 'basalt', name: 'Basalt', ipa: '/ˈbæs.ɔːlt/', number: 'EXP-010', status: 'beta', homeTier: 'system', essenceHex: '#b8825a', github: 'https://github.com/UniverLab/basalt', license: 'MIT OR Apache-2.0', motif: '║▓▒░ ──▶ basalt.toml · one binary', surface: 'basalt', startDate: '2026-12-24', hasDocs: false, fondo: true, thread: '@i18n', builtWith: [] },
+  { id: 'basamento', name: 'Basamento', ipa: '/ba.saˈmen.to/', number: 'EXP-010', status: 'beta', homeTier: 'system', essenceHex: '#b8825a', github: 'https://github.com/UniverLab/basamento', license: 'MIT OR Apache-2.0', motif: '║▓▒░ ──▶ basamento.toml · one binary', surface: 'basamento', startDate: '2026-12-24', hasDocs: false, fondo: true, thread: '@i18n', builtWith: [] },
 ];
 
 /** License file URL for an experiment's own repository. Dual-licensed repos

@@ -1,7 +1,7 @@
-/* basalt — graphite basalt in a fixed dark ground (design spec section 2).
+/* basamento — graphite basalt in a fixed dark ground (design spec section 2).
    The ground stays dark by day and by night; the essence #b8825a paints only
    what is measured or lit, and text on the raised cards uses the dim ink. */
-html[data-surface='basalt'] {
+html[data-surface='basamento'] {
   --surface-bg: #22201d;
   --surface-bg-raise: #2b2824;
   --surface-bg-subtle: #332f2a;

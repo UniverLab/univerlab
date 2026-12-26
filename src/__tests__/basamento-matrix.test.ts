@@ -2,7 +2,7 @@
  * The matrix table, tested on its own fixture. The published file is never
  * used here: it ships empty, and the build validates it on import.
  */
-import { defaultDir, nextSort, sortMatrix, validateMatrix, type MatrixRow } from '../lib/basalt-matrix';
+import { defaultDir, nextSort, sortMatrix, validateMatrix, type MatrixRow } from '../lib/basamento-matrix';
 
 function row(over: Partial<MatrixRow> & { name: string }): MatrixRow & { name: string } {
   const { name, ...rest } = over;
@@ -35,7 +35,7 @@ function file(combinations: unknown[]) {
   return { json_version: 1, k: 5, questions: 40, weak: 2, invalid: 1, combinations };
 }
 
-describe('basalt matrix: sorting', () => {
+describe('basamento matrix: sorting', () => {
   it('keeps the order of the file when nothing is sorted', () => {
     expect(names(fixture)).toEqual(['a', 'b', 'c', 'd']);
   });
@@ -72,7 +72,7 @@ describe('basalt matrix: sorting', () => {
   });
 });
 
-describe('basalt matrix: the shape of the file', () => {
+describe('basamento matrix: the shape of the file', () => {
   it('accepts an empty list', () => {
     const parsed = validateMatrix(file([]));
     expect(parsed.combinations).toEqual([]);

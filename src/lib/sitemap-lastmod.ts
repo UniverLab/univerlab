@@ -26,7 +26,7 @@ const EXPERIMENT_PAGES = new Set([
   'demostage',
   'ghscaff',
   'facetmedia',
-  'basalt',
+  'basamento',
   'astro-denoise',
 ]);
 

@@ -3,7 +3,7 @@
  *  Deterministic and browser-only: every word and every character trigram seeds
  *  a mulberry32 stream through FNV-1a, the streams are summed with weights and the
  *  sum is L2-normalised. It explains the idea of search by meaning; it is not the
- *  model Basalt uses. The functions are ported unchanged from the mockup script,
+ *  model Basamento uses. The functions are ported unchanged from the mockup script,
  *  so the vector of a given text never changes between builds.
  */
 

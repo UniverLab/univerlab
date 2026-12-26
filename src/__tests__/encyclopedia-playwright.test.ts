@@ -323,7 +323,7 @@ describe('homepage encyclopedia plates in the browser', () => {
             expect(field.complete).toBe(true);
             expect(field.linkCount).toBe(2);
             expect(field.hasInstall).toBe(
-              field.id !== 'astro-denoise' && field.id !== 'quorum' && field.id !== 'basalt',
+              field.id !== 'astro-denoise' && field.id !== 'quorum' && field.id !== 'basamento',
             );
           }
           // Hierarchy by actual rendered scale: Part I > Parts II–III > Part IV.

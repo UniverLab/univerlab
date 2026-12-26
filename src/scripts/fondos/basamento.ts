@@ -1,4 +1,4 @@
-/** Basalt background: fractures cut into graphite stone.
+/** Basamento background: fractures cut into graphite stone.
  *
  *  At rest, a fixed network of hairline fractures sits in limestone ink at a
  *  low alpha. The cursor is a lantern: inside its radius the fractures turn to

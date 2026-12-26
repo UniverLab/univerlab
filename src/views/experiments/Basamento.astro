@@ -2,13 +2,13 @@
 import ExperimentLayout from '../../layouts/ExperimentLayout.astro';
 import { getLang, useTranslations } from '../../i18n';
 import { byId } from '../../lib/experiments';
-import { validateMatrix, type SortKey } from '../../lib/basalt-matrix';
-import matrixRaw from '../../data/basalt-matrix.json';
+import { validateMatrix, type SortKey } from '../../lib/basamento-matrix';
+import matrixRaw from '../../data/basamento-matrix.json';
 
 const lang = getLang(Astro.url);
 const t = useTranslations(lang);
-const e = t.experiments['basalt'];
-const exp = byId('basalt');
+const e = t.experiments['basamento'];
+const exp = byId('basamento');
 const faq = e.faq.items;
 
 // The measured matrix. validateMatrix throws here on a bad shape, so the build fails.
@@ -29,7 +29,7 @@ const corpus = [
   ...faq.map(([q, a], i) => ({ id: `bs-faq-${i + 1}`, title: plain(q), text: plain(`${q} ${a}`) })),
 ];
 
-// The two states of one basalt.toml. Lines of the production state that come
+// The two states of one basamento.toml. Lines of the production state that come
 // from [env.prod.source] and [env.prod.store] are marked; nothing else changes.
 const shared = [
   '[chunk]',
@@ -58,7 +58,7 @@ const prodHtml = [
 ].join('\n');
 ---
 
-<ExperimentLayout id="basalt" hideGithub licenseText faqItems={faq}>
+<ExperimentLayout id="basamento" hideGithub licenseText faqItems={faq}>
   <p slot="hero-mark" class="ascii-motif" aria-hidden="true">{exp.motif}</p>
 
   <p slot="before-genesis" class="bs-notice">{e.notice}</p>
@@ -173,11 +173,11 @@ const prodHtml = [
     <div class="bs-states">
       <figure class="bs-state">
         <figcaption class="label">{e.config.laptop}</figcaption>
-        <pre class="bs-toml" tabindex="0" aria-label={`basalt.toml — ${e.config.laptop}`} translate="no"><code set:html={laptopHtml} /></pre>
+        <pre class="bs-toml" tabindex="0" aria-label={`basamento.toml — ${e.config.laptop}`} translate="no"><code set:html={laptopHtml} /></pre>
       </figure>
       <figure class="bs-state">
         <figcaption class="label">{e.config.production} <span class="bs-legend">{e.config.changed}</span></figcaption>
-        <pre class="bs-toml" tabindex="0" aria-label={`basalt.toml — ${e.config.production}`} translate="no"><code set:html={prodHtml} /></pre>
+        <pre class="bs-toml" tabindex="0" aria-label={`basamento.toml — ${e.config.production}`} translate="no"><code set:html={prodHtml} /></pre>
       </figure>
     </div>
   </section>
@@ -202,13 +202,13 @@ const prodHtml = [
 </ExperimentLayout>
 
 <script>
-  import { startBasaltConsole } from '../../scripts/basalt/console';
-  import { startBasaltMatrix } from '../../scripts/basalt/matrix';
+  import { startBasamentoConsole } from '../../scripts/basamento/console';
+  import { startBasamentoMatrix } from '../../scripts/basamento/matrix';
 
   const consoleRoot = document.getElementById('bs-console');
-  if (consoleRoot) startBasaltConsole(consoleRoot);
+  if (consoleRoot) startBasamentoConsole(consoleRoot);
   const matrixRoot = document.getElementById('bs-matrix');
-  if (matrixRoot) startBasaltMatrix(matrixRoot);
+  if (matrixRoot) startBasamentoMatrix(matrixRoot);
 </script>
 
 <style>

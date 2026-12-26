@@ -1,7 +1,7 @@
-/** The search-by-meaning console of the Basalt page. Browser glue only: the
- *  projection and the ranking live in src/lib/basalt-embed.ts. Nothing typed
+/** The search-by-meaning console of the Basamento page. Browser glue only: the
+ *  projection and the ranking live in src/lib/basamento-embed.ts. Nothing typed
  *  leaves the page; the script makes no network request. */
-import { DIM, embedText, l2Norm, normalizeText, rankClosest, tokenize, type Section } from '../../lib/basalt-embed';
+import { DIM, embedText, l2Norm, normalizeText, rankClosest, tokenize, type Section } from '../../lib/basamento-embed';
 
 const MAX = 280;
 
@@ -9,7 +9,7 @@ function idLabel(id: number): string {
   return `t:${String(id).padStart(5, '0')}`;
 }
 
-export function startBasaltConsole(root: HTMLElement): void {
+export function startBasamentoConsole(root: HTMLElement): void {
   const input = root.querySelector<HTMLTextAreaElement>('[data-input]');
   const bars = root.querySelector<HTMLElement>('[data-bars]');
   const pieces = root.querySelector<HTMLElement>('[data-pieces]');

@@ -1,5 +1,5 @@
 /**
- * Basalt is EXP-010: registry entry, bilingual copy, page, plates and the
+ * Basamento is EXP-010: registry entry, bilingual copy, page, plates and the
  * lists it appears in. Opposite of the facetmedia test: no install, no repo
  * link, and no figure published as a result.
  */
@@ -8,17 +8,17 @@ import { resolve } from 'node:path';
 import { byId, experiments, liveExperiments } from '../lib/experiments';
 import { en } from '../i18n/en';
 import { es } from '../i18n/es';
-import { fractures, FRACTURES } from '../scripts/fondos/basalt';
+import { fractures, FRACTURES } from '../scripts/fondos/basamento';
 
-const VIEW = readFileSync(resolve(__dirname, '../views/experiments/Basalt.astro'), 'utf8');
+const VIEW = readFileSync(resolve(__dirname, '../views/experiments/Basamento.astro'), 'utf8');
 const BASE = readFileSync(resolve(__dirname, '../layouts/BaseLayout.astro'), 'utf8');
-const CSS = readFileSync(resolve(__dirname, '../styles/surfaces-basalt.css'), 'utf8');
+const CSS = readFileSync(resolve(__dirname, '../styles/surfaces-basamento.css'), 'utf8');
 const MANIFEST = JSON.parse(readFileSync(resolve(__dirname, '../../public/bench/manifest.json'), 'utf8')) as {
   assets: { file: string; kind: string; experiment: string | null; width: number; height: number }[];
 };
 
-const enB = en.experiments.basalt;
-const esB = es.experiments.basalt;
+const enB = en.experiments.basamento;
+const esB = es.experiments.basamento;
 
 function luminance(color: string): number {
   const hex = color.replace('#', '');
@@ -32,16 +32,16 @@ function contrast(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-describe('basalt EXP-010', () => {
+describe('basamento EXP-010', () => {
   it('is registered as EXP-010, beta, system tier, with no install block', () => {
-    const exp = byId('basalt');
+    const exp = byId('basamento');
     expect(exp.number).toBe('EXP-010');
     expect(exp.status).toBe('beta');
     expect(exp.homeTier).toBe('system');
     expect(exp.essenceHex).toBe('#b8825a');
-    expect(exp.surface).toBe('basalt');
+    expect(exp.surface).toBe('basamento');
     expect(exp.fondo).toBe(true);
-    expect(exp.github).toBe('https://github.com/UniverLab/basalt');
+    expect(exp.github).toBe('https://github.com/UniverLab/basamento');
     expect(exp.license).toBe('MIT OR Apache-2.0');
     expect(exp.startDate).toBe('2026-12-24');
     expect(exp.hasDocs).toBe(false);
@@ -54,14 +54,14 @@ describe('basalt EXP-010', () => {
 
   it('sits after facetMedia so the previous and next links reach it', () => {
     const ids = experiments.map((e) => e.id);
-    expect(ids[ids.length - 1]).toBe('basalt');
+    expect(ids[ids.length - 1]).toBe('basamento');
     const live = liveExperiments.map((e) => e.id);
-    const at = live.indexOf('basalt');
+    const at = live.indexOf('basamento');
     expect(live[(at - 1 + live.length) % live.length]).toBe('facetmedia');
     expect(live[(at + 1) % live.length]).toBe('canopy');
   });
 
-  it('both dictionaries carry the same basalt keys and counts', () => {
+  it('both dictionaries carry the same basamento keys and counts', () => {
     expect(Object.keys(enB).sort()).toEqual(Object.keys(esB).sort());
     for (const dict of [enB, esB]) {
       expect(dict.pipeline.items).toHaveLength(7);
@@ -81,7 +81,7 @@ describe('basalt EXP-010', () => {
     }
   });
 
-  it('speaks in the first person singular or about Basalt, never "we"', () => {
+  it('speaks in the first person singular or about Basamento, never "we"', () => {
     const copy = JSON.stringify([enB, esB]);
     expect(copy).not.toMatch(/\bwe\b|\bour\b|\bus\b/i);
     expect(copy).not.toMatch(/\bnosotros\b|\bnuestr[oa]s?\b/i);
@@ -90,7 +90,7 @@ describe('basalt EXP-010', () => {
   it('states the lede, the two explicit statements and the dbt line in both languages', () => {
     expect(enB.lede).toContain('declarative RAG engine written in Rust');
     expect(enB.lede).toContain('<strong>dbt for RAG</strong>');
-    expect(enB.lede).toContain('basalt.toml');
+    expect(enB.lede).toContain('basamento.toml');
     expect(enB.lede).toContain('without Python or Docker');
     expect(enB.statements[0]).toContain('Local models cost nothing');
     expect(enB.statements[1]).toContain('<code>eval --compare</code>');
@@ -106,7 +106,7 @@ describe('basalt EXP-010', () => {
     expect(VIEW).toContain('hideGithub');
     expect(VIEW).not.toContain('install.univerlab.org');
     expect(VIEW).not.toContain('curl ');
-    expect(VIEW).not.toContain('https://github.com/UniverLab/basalt');
+    expect(VIEW).not.toContain('https://github.com/UniverLab/basamento');
     // The licence seal shows the licence as text: the repository is private.
     expect(VIEW).toContain('licenseText');
     const LAYOUT = readFileSync(resolve(__dirname, '../layouts/ExperimentLayout.astro'), 'utf8');
@@ -161,9 +161,9 @@ describe('basalt EXP-010', () => {
   });
 
   it('the console and the matrix make no network request and log nothing', () => {
-    const console_ = readFileSync(resolve(__dirname, '../scripts/basalt/console.ts'), 'utf8');
-    const matrixScript = readFileSync(resolve(__dirname, '../scripts/basalt/matrix.ts'), 'utf8');
-    const lib = readFileSync(resolve(__dirname, '../lib/basalt-embed.ts'), 'utf8');
+    const console_ = readFileSync(resolve(__dirname, '../scripts/basamento/console.ts'), 'utf8');
+    const matrixScript = readFileSync(resolve(__dirname, '../scripts/basamento/matrix.ts'), 'utf8');
+    const lib = readFileSync(resolve(__dirname, '../lib/basamento-embed.ts'), 'utf8');
     for (const src of [console_, matrixScript, lib]) {
       expect(src).not.toMatch(/fetch\(|XMLHttpRequest|sendBeacon|WebSocket/);
       expect(src).not.toMatch(/console\.(log|debug)/);
@@ -174,8 +174,8 @@ describe('basalt EXP-010', () => {
     for (const key of ['embed', 'matrix'] as const) {
       expect(Object.keys(enB[key]).sort()).toEqual(Object.keys(esB[key]).sort());
     }
-    expect(enB.embed.note).toMatch(/not the model Basalt uses/);
-    expect(esB.embed.note).toMatch(/No es el modelo que usa Basalt/);
+    expect(enB.embed.note).toMatch(/not the model Basamento uses/);
+    expect(esB.embed.note).toMatch(/No es el modelo que usa Basamento/);
     expect(enB.embed.examplesItems).toHaveLength(3);
     expect(esB.embed.examplesItems).toHaveLength(3);
   });
@@ -185,14 +185,14 @@ describe('basalt EXP-010', () => {
     expect(enB.pipeline.items[6][1]).toBe('Recall@k, MRR, nDCG@k');
     const added = enB.pipeline.added.items.join(' ');
     expect(added).not.toContain('<code>ast</code>');
-    expect(added).toContain('<code>basalt-rag watch</code>');
+    expect(added).toContain('<code>basamento watch</code>');
     expect(enB.pipeline.closing).toBe('Each project uses the search it needs, not a black box.');
     expect(esB.pipeline.items[0][1]).toBe('carpeta local, S3, R2, Azure Blob, Google Drive');
   });
 
   it('asks the five agreed questions in order, in both languages', () => {
     expect(enB.faq.items.map(([q]) => q)).toEqual([
-      'What is Basalt?',
+      'What is Basamento?',
       'How is it different from a vector database?',
       'How is it different from a RAG framework?',
       'Do my documents leave my machine?',
@@ -202,7 +202,7 @@ describe('basalt EXP-010', () => {
   });
 
   it('the page reuses the shared layout and renders its own FAQ from the copy', () => {
-    expect(VIEW).toContain('<ExperimentLayout id="basalt"');
+    expect(VIEW).toContain('<ExperimentLayout id="basamento"');
     expect(VIEW).toContain('faqItems={faq}');
     expect(VIEW).toContain('{e.faq.title}');
     expect(VIEW).toContain('e.pipeline.items.map(');
@@ -210,11 +210,11 @@ describe('basalt EXP-010', () => {
   });
 
   it('colours come from the section 2 tokens of the design spec', () => {
-    expect(CSS).toContain("html[data-surface='basalt']");
+    expect(CSS).toContain("html[data-surface='basamento']");
     expect(CSS).toContain('--surface-bg: #22201d;');
     expect(CSS).toContain('--surface-bg-raise: #2b2824;');
     expect(CSS).toContain('--surface-ink: #f1ede4;');
-    expect(BASE).toContain("import '../styles/surfaces-basalt.css';");
+    expect(BASE).toContain("import '../styles/surfaces-basamento.css';");
     // Contrast of the text inks on the page ground and the raised cards.
     const ink = '#f1ede4';
     for (const bg of ['#22201d', '#2b2824']) {
@@ -225,33 +225,33 @@ describe('basalt EXP-010', () => {
   });
 
   it('is listed wherever the other experiments are: the nav lists and the sitemap', () => {
-    expect(BASE.match(/'facetmedia', 'basalt'\]/g)).toHaveLength(2);
-    expect(BASE).not.toContain("basalt: 'https://github.com/UniverLab/basalt'");
-    expect(readFileSync(resolve(__dirname, '../lib/sitemap-lastmod.ts'), 'utf8')).toContain("'basalt'");
-    expect(readFileSync(resolve(__dirname, '../pages/roadmap.astro'), 'utf8')).toContain("{ id: 'basalt', label: 'Basalt' }");
-    expect(readFileSync(resolve(__dirname, '../scripts/fondos/index.ts'), 'utf8')).toContain("basalt: () => import('./basalt')");
+    expect(BASE.match(/'facetmedia', 'basamento'\]/g)).toHaveLength(2);
+    expect(BASE).not.toContain("basamento: 'https://github.com/UniverLab/basamento'");
+    expect(readFileSync(resolve(__dirname, '../lib/sitemap-lastmod.ts'), 'utf8')).toContain("'basamento'");
+    expect(readFileSync(resolve(__dirname, '../pages/roadmap.astro'), 'utf8')).toContain("{ id: 'basamento', label: 'Basamento' }");
+    expect(readFileSync(resolve(__dirname, '../scripts/fondos/index.ts'), 'utf8')).toContain("basamento: () => import('./basamento')");
   });
 
   it('has the two routes, English and Spanish, that render the view', () => {
-    const en = readFileSync(resolve(__dirname, '../pages/basalt.astro'), 'utf8');
-    const es = readFileSync(resolve(__dirname, '../pages/es/basalt.astro'), 'utf8');
-    expect(en).toContain('Basalt');
-    expect(es).toContain('../../views/experiments/Basalt.astro');
+    const en = readFileSync(resolve(__dirname, '../pages/basamento.astro'), 'utf8');
+    const es = readFileSync(resolve(__dirname, '../pages/es/basamento.astro'), 'utf8');
+    expect(en).toContain('Basamento');
+    expect(es).toContain('../../views/experiments/Basamento.astro');
   });
 
   it('plates exist at both heights for day and night, with masks and avif twins', () => {
     for (const ink of ['day', 'night']) {
       for (const px of [450, 900]) {
         for (const ext of ['webp', 'avif']) {
-          const file = `machines/basalt-${ink}-${px}.${ext}`;
+          const file = `machines/basamento-${ink}-${px}.${ext}`;
           const asset = MANIFEST.assets.find((a) => a.file === file);
           expect(asset).toBeDefined();
           expect(asset?.kind).toBe('machine');
-          expect(asset?.experiment).toBe('basalt');
+          expect(asset?.experiment).toBe('basamento');
           expect(asset?.height).toBe(px);
         }
       }
-      expect(MANIFEST.assets.find((a) => a.file === `machines/basalt-${ink}-mask-450.webp`)?.kind).toBe('machine-mask');
+      expect(MANIFEST.assets.find((a) => a.file === `machines/basamento-${ink}-mask-450.webp`)?.kind).toBe('machine-mask');
     }
   });
 

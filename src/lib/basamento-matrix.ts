@@ -1,8 +1,8 @@
-/** The measured matrix of Basalt combinations: the shape of `eval --matrix --json`.
+/** The measured matrix of Basamento combinations: the shape of `eval --matrix --json`.
  *
  *  The page computes neither the winner nor the ties: both come from the file
  *  (`winner: true`, `tied: true`). `validateMatrix` throws on any other shape, so a
- *  bad `src/data/basalt-matrix.json` fails the build instead of shipping a table.
+ *  bad `src/data/basamento-matrix.json` fails the build instead of shipping a table.
  */
 
 export type SortKey = 'ndcg' | 'recall' | 'mrr' | 'p95_ms';
@@ -35,7 +35,7 @@ export interface MatrixFile {
 export const SORT_KEYS: readonly SortKey[] = ['ndcg', 'recall', 'mrr', 'p95_ms'];
 
 function fail(path: string, expected: string): never {
-  throw new Error(`basalt-matrix.json: ${path} must be ${expected}`);
+  throw new Error(`basamento-matrix.json: ${path} must be ${expected}`);
 }
 
 function isObject(v: unknown): v is Record<string, unknown> {

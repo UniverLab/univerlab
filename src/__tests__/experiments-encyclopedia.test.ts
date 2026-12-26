@@ -16,7 +16,7 @@ const entries = entryModels((path) => path);
 /** The pronunciation every entry shows right after its headword, slashes included. */
 const IPA: Record<string, string> = {
   canopy: '/ˈkæn.ə.pi/',
-  basalt: '/ˈbæs.ɔːlt/',
+  basamento: '/ba.saˈmen.to/',
   letria: '/leˈtɾi.a/',
   gitkit: '/ˈɡɪt.kɪt/',
   ghscaff: '/ˌdʒiː.eɪtʃ ˈskæf/',

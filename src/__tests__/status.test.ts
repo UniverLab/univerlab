@@ -42,8 +42,8 @@ describe('status data file', () => {
   });
 
   // Experiments with no published version yet have no row: a row would invent
-  // a version on the public page. Basalt ships after its 0.1 release.
-  const UNPUBLISHED = new Set(['basalt']);
+  // a version on the public page. Basamento ships after its 0.1 release.
+  const UNPUBLISHED = new Set(['basamento']);
 
   it('lists every live experiment, no more and no less', () => {
     const published = liveExperiments.filter((e) => !UNPUBLISHED.has(e.id));

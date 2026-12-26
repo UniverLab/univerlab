@@ -1,9 +1,9 @@
-/** Sorting of the measured matrix on the Basalt page. The rows are rendered in
+/** Sorting of the measured matrix on the Basamento page. The rows are rendered in
  *  the order of the file; this script only reorders them, and the order rules
- *  live in src/lib/basalt-matrix.ts. The winner and tie marks come from the file. */
-import { nextSort, sortMatrix, type MatrixRow, type SortDir, type SortKey } from '../../lib/basalt-matrix';
+ *  live in src/lib/basamento-matrix.ts. The winner and tie marks come from the file. */
+import { nextSort, sortMatrix, type MatrixRow, type SortDir, type SortKey } from '../../lib/basamento-matrix';
 
-export function startBasaltMatrix(root: HTMLElement): void {
+export function startBasamentoMatrix(root: HTMLElement): void {
   const rows = JSON.parse(root.dataset.rows || '[]') as MatrixRow[];
   const tbody = root.querySelector('tbody');
   if (!tbody) return;
