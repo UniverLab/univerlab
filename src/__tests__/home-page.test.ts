@@ -14,6 +14,8 @@ import { es } from '../i18n/es';
 const SRC = resolve(__dirname, '..');
 const HOME = readFileSync(resolve(SRC, 'views', 'Home.astro'), 'utf8');
 const HOME_CHROME = readFileSync(resolve(SRC, 'scripts', 'home-chrome.ts'), 'utf8');
+const FONDOS_INDEX = readFileSync(resolve(SRC, 'scripts', 'fondos', 'index.ts'), 'utf8');
+const LIVE_BG = readFileSync(resolve(SRC, 'components', 'LiveBackground.astro'), 'utf8');
 const GLOBAL = readFileSync(resolve(SRC, 'styles', 'global.css'), 'utf8');
 
 describe('Home — the old card grid is gone', () => {
@@ -104,5 +106,53 @@ describe('Dictionaries — the projection room is out of both languages', () => 
   it('names the 404 link to the encyclopedia in both languages', () => {
     expect(en.notFound.encyclopedia).toBe('The encyclopedia →');
     expect(es.notFound.encyclopedia).toBe('La enciclopedia →');
+  });
+});
+
+describe('Home — separators', () => {
+  it('draws the horizon once, after the about section', () => {
+    expect((HOME.match(/sep horizon/g) ?? []).length).toBe(1);
+    expect(HOME.indexOf('class="wrap sep horizon"')).toBeGreaterThan(
+      HOME.indexOf('class="wrap section two-col about"'),
+    );
+    expect(HOME).toContain('SCI · CLI · BIO');
+    expect(HOME).toContain('id="horizon-mask"');
+    expect(HOME_CHROME).toMatch(/box\.width \+ 52/);
+  });
+
+  it('uses the asterism dinkus between the lower sections', () => {
+    expect((HOME.match(/sep dinkus/g) ?? []).length).toBeGreaterThanOrEqual(3);
+    expect(HOME).toContain('<span>⁂</span>');
+    expect(HOME).toMatch(/\.dinkus::before/);
+  });
+
+  it('does not repeat the hour ruler in the page', () => {
+    expect(HOME).not.toContain('ruler');
+  });
+});
+
+describe('Home — about the lab', () => {
+  it('keeps the former h1 as the About the lab heading', () => {
+    expect(HOME).toMatch(/class="wrap section two-col about"[\s\S]*?<h2>\{t\.home\.hero\.title\}<\/h2>/);
+    expect(en.home.hero.title).toContain('Open source for the AI era');
+  });
+});
+
+describe('Tool pages — live background', () => {
+  it('loads each background lazily from one shared map', () => {
+    for (const id of ['letria', 'canopy', 'gitkit', 'ghscaff', 'demostage', 'astro-denoise', 'quorum']) {
+      expect(FONDOS_INDEX).toMatch(new RegExp(`['"]?${id}['"]?:\\s*\\(\\)\\s*=>\\s*import\\(`));
+    }
+    expect(LIVE_BG).toContain("from '../scripts/fondos/index'");
+    expect(LIVE_BG).not.toMatch(/=>\s*import\(['"]\.\.\/scripts\/fondos\//);
+  });
+
+  it('starts the experiment background after first paint, never before', () => {
+    // The fondo's script work and its data/images stay off the critical path:
+    // the run waits for load and then an idle slot (or 5 s).
+    expect(LIVE_BG).toContain('requestIdleCallback(run, { timeout: 5000 })');
+    expect(LIVE_BG).toContain('setTimeout(run, 5000)');
+    expect(LIVE_BG).toContain("window.addEventListener('load', later, { once: true })");
+    expect(LIVE_BG).not.toMatch(/readyState.*run\(\)/);
   });
 });

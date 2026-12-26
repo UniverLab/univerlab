@@ -29,7 +29,7 @@ export const TOOL_KNOWLEDGE: ToolKnowledgeEntry[] = [
     { slug: "graphs-templates", title: "Template Variables", url: "https://univerlab.org/canopy/docs/graphs-templates/" },
     { slug: "index", title: "Canopy", url: "https://univerlab.org/canopy/docs/" },
     { slug: "installation", title: "Installation", url: "https://univerlab.org/canopy/docs/installation/" },
-    { slug: "intelligence", title: "Intelligence", url: "https://univerlab.org/canopy/docs/intelligence/" },
+    { slug: "intelligence-and-sync", title: "Intelligence & Sync", url: "https://univerlab.org/canopy/docs/intelligence-and-sync/" },
     { slug: "mcp-tools", title: "MCP Tools", url: "https://univerlab.org/canopy/docs/mcp-tools/" },
     { slug: "network-and-privacy", title: "Network and Privacy", url: "https://univerlab.org/canopy/docs/network-and-privacy/" },
     { slug: "quickstart", title: "Quick Start", url: "https://univerlab.org/canopy/docs/quickstart/" },

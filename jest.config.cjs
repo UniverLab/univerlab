@@ -29,7 +29,7 @@ module.exports = {
     // (the per-experiment fondos, the CRT transition, the mail fold, the
     // observatory crosshair, the mailbox wiring). Their pure logic lives in
     // src/lib/* and IS measured here; these modules are held by source-pinning
-    // tests (home-lantern.test.ts et al.).
+    // tests (home-page.test.ts et al.).
     '!src/scripts/crt.ts',
     '!src/scripts/crt-restore.ts',
     '!src/scripts/mail.ts',
