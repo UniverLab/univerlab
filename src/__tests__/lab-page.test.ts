@@ -267,13 +267,13 @@ describe('lab page (newspaper pages 2 and 3)', () => {
     expect(displayArt('canopy')).toBe('/bench/machines/canopy-day-900.webp');
     expect(displayArt('general')).toBe('/bench/postcards/status-day-800.webp');
     expect(displayArt('unknown-thing')).toBe('/bench/postcards/status-day-800.webp');
-    expect(displayArtSize('canopy')).toEqual({ width: 611, height: 900 });
-    expect(displayArtSize('letria')).toEqual({ width: 842, height: 900 });
+    expect(displayArtSize('canopy')).toEqual({ width: 588, height: 900 });
+    expect(displayArtSize('letria')).toEqual({ width: 859, height: 900 });
     expect(displayArtSize('general')).toEqual({ width: 800, height: 450 });
     const html = labPageHtml(entries, 'en');
     // The newest release belongs to canopy: its display notice carries the plate,
     // lazy with its dimensions reserved like the cuts.
-    expect(html).toContain('<figure class="photo notice-art"><div class="print"><img src="/bench/machines/canopy-day-900.webp" alt="" width="611" height="900" loading="lazy" decoding="async">');
+    expect(html).toContain('<figure class="photo notice-art"><div class="print"><img src="/bench/machines/canopy-day-900.webp" alt="" width="588" height="900" loading="lazy" decoding="async">');
     expect(html).toContain('loading="lazy"');
   });
 

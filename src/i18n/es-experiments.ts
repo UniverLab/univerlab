@@ -8,7 +8,7 @@ export const experiments: Dict['experiments'] = {
       tagline:
         'Un motor de grafos para agentes de IA — todos los harness, un solo flujo.',
       etymology: '(Del ingl. <em>canopy</em>, ‘dosel del bosque’.)',
-      machineAlt: 'Torre colmena de madera grabada, con panales y abejas, movida por una manivela en su base',
+      machineAlt: 'Colmena de observación grabada, de vidrio con marco de madera, con abejas sobre su panal verde azulado',
       figure: 'Colmena de madera donde muchos agentes trabajan bajo un mismo techo, cada uno en su celda y todos en un solo flujo. Como el dosel del bosque, no hace crecer los árboles: los cubre y los ordena para que la luz llegue a todos.',
       thread: {
         problem: 'agentes de IA',
@@ -137,7 +137,7 @@ export const experiments: Dict['experiments'] = {
       tagline:
         'Un espacio de trabajo LaTeX unificado — escritura, diagramas y PDFs en una sola herramienta autocontenida.',
       etymology: '(Del esp. <em>letra</em>, ‘carácter de imprenta’.)',
-      machineAlt: 'Prensa de imprenta de madera grabada, con volante, rodillo de tinta y palanca',
+      machineAlt: 'Prensa de platina de hierro grabada, con volante y tinta granate en su disco entintador',
       figure: 'Prensa de tipos para la época de las máquinas: entra el manuscrito, sale el pliego. Con ella LaTeX deja de ser un oficio de instaladores y vuelve a ser lo que siempre fue, el arte de componer bien una página.',
       thread: {
         problem: 'LaTeX',
@@ -222,7 +222,7 @@ export const experiments: Dict['experiments'] = {
       tagline:
         'Configuración guiada de repositorios git — hooks, ignores, attributes y config en un solo flujo.',
       etymology: '(De <em>git</em> y el ingl. <em>kit</em>, ‘estuche de herramientas’.)',
-      machineAlt: 'Torno de madera grabado con manivela, enrollando hilo rosa en un cuenco',
+      machineAlt: 'Trapiche grabado, con una caña entre dos rodillos de madera que mueve una rueda grande y el jugo magenta cayendo en una olla',
       figure: 'Trapiche que exprime la caña hasta la última gota: así le saca GitKit a git todo el jugo, con los ganchos que nadie configura y las reglas que todos olvidan puestos igual en cada repositorio.',
       thread: {
         problem: 'configuración de repos',
@@ -288,7 +288,7 @@ export const experiments: Dict['experiments'] = {
       tagline:
         'Un asistente interactivo que arma y hace cumplir convenciones en repositorios de GitHub.',
       etymology: '(De <em>GitHub</em> y el ingl. <em>scaffold</em>, ‘andamio’.)',
-      machineAlt: 'Torre de andamio de madera grabada, con cuerdas, polea y escalera',
+      machineAlt: 'Torre de andamio de madera grabada, con polea, malacate y escalera, y una caja colgada de cuerdas azules',
       figure: 'Andamio que se levanta antes que la obra: protege las ramas, alza los chequeos y deja cada repositorio en pie desde el primer día, para que lo que se construya encima no haya que apuntalarlo después.',
       thread: {
         problem: 'repositorios de GitHub',
@@ -461,7 +461,7 @@ export const experiments: Dict['experiments'] = {
       need: 'El planning poker casi siempre implica un servidor en medio — una cuenta que crear, una sala que hospedar, una herramienta más entre tú y un número.',
       tagline: 'Planning poker sin servidor — comparte un enlace, estima juntos, sin registro.',
       etymology: '(Del lat. <em>quorum</em>, ‘de los cuales’.)',
-      machineAlt: 'Aparato de sifón de latón grabado, con un matraz de líquido oscuro, tubos y volante',
+      machineAlt: 'Cafetera de balanza grabada: una copa de vidrio con café ámbar, una caldera de metal y un mechero de alcohol',
       figure: 'Cafetera de balanza: el agua sube, se junta con el café y, cuando el peso se equilibra, la llama se apaga sola; nadie tiene que servirla. Así estima Quorum: cada quien pone su número a la vez y el acuerdo sale solo, sin un servidor en medio.',
       thread: {
         problem: 'estimación',
@@ -510,7 +510,7 @@ export const experiments: Dict['experiments'] = {
       need: 'Un agente puede pedir una voz, un modelo o una imagen, pero no puede oír, ver ni medir lo que recibió. La herramienta tiene que decirle si el resultado pasó.',
       tagline: 'Herramientas de creación para agentes, cada una en su propio entorno fijado y con cada resultado verificado.',
       etymology: '(Del fr. <em>facette</em>, ‘cara pequeña de una piedra tallada’, y el lat. <em>media</em>.)',
-      machineAlt: 'Máquina de tallar gemas grabada con una piedra amarilla, con calibre de ángulos y manivela',
+      machineAlt: 'Máquina de tallar gemas grabada, con una piedra amarilla sobre el plato, calibre de ángulos y manivela',
       figure: 'Una faceteadora de gemas: la piedra en bruto entra y sale tallada cara por cara, y cada cara se mide antes de pulir la siguiente.',
       thread: {
         problem: 'agentes que crean a ciegas',

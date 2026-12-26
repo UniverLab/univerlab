@@ -125,13 +125,13 @@ export function displayArt(topic: unknown): string {
 /** Intrinsic widths of the experiment plates (all 900 tall); the postcard
  *  crop is 800x450. The lead's engraving reserves these, like the cuts. */
 const PLATE_WIDTHS: Record<string, number> = {
-  canopy: 611,
-  letria: 842,
-  gitkit: 906,
-  ghscaff: 706,
-  quorum: 785,
+  canopy: 588,
+  letria: 859,
+  gitkit: 889,
+  ghscaff: 544,
+  quorum: 779,
   demostage: 953,
-  facetmedia: 743,
+  facetmedia: 730,
   'astro-denoise': 688,
   cadspec: 929,
 };
