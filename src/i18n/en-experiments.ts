@@ -632,7 +632,7 @@ export const experiments = {
     'basalt': {
       need: 'Choosing a RAG pipeline is a guess about the chunker, the embedder and the store. Basalt lets you measure each guess on your own documents before you trust one.',
       tagline: 'dbt for RAG: the whole pipeline in one basalt.toml and one binary, measured before it reaches production.',
-      etymology: '(From Latin <em>basaltes</em>, the dark volcanic rock that forms the bedrock of the crust.)',
+      etymology: '(From Latin <em>basaltes</em>, the dark volcanic rock, the most common in the crust: the base everything else rests on.)',
       machineAlt: 'An engraved core drill on a wooden tripod, its brass winch lowering a hollow tube into a block of layered basalt',
       figure: 'A core drill bores through each layer and brings up the whole cylinder with its provenance intact. Basalt works the same way: it measures every stratum of the pipeline before anything is dug at scale.',
       thread: {
@@ -640,10 +640,10 @@ export const experiments = {
         method: 'one basalt.toml, every combination measured',
         artifact: 'the winner, taken to production',
       },
-      title: 'Basalt — a declarative RAG engine in Rust, a dbt for RAG',
-      description: 'Basalt is a declarative RAG engine in Rust: one basalt.toml, one binary, no Python or Docker. Measure every combination with your own questions.',
+      title: 'Basalt RAG — a declarative engine in Rust, a dbt for RAG',
+      description: 'Basalt RAG is a declarative engine in Rust: one basalt.toml, one binary, no Python or Docker. Measure every combination with your own questions.',
       koan: '// the pipeline is one file; the winner is measured',
-      lede: 'Basalt is a declarative RAG engine written in Rust, a <strong>dbt for RAG</strong>: the whole pipeline in one <code>basalt.toml</code> and one binary, without Python or Docker. Try combinations on your own machine, measure them with your own questions, and take the winner to production changing only the source and the store.',
+      lede: 'Basalt RAG is a declarative RAG engine written in Rust, a <strong>dbt for RAG</strong>: the whole pipeline in one <code>basalt.toml</code> and one binary, without Python or Docker. Try combinations on your own machine, measure them with your own questions, and take the winner to production changing only the source and the store.',
       genesis: {
         kicker: 'Genesis',
         title: 'It came from a search that already worked inside Canopy.',

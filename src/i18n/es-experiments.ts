@@ -631,7 +631,7 @@ export const experiments: Dict['experiments'] = {
     'basalt': {
       need: 'Elegir una canalización RAG es adivinar: qué fragmentador, qué embedder y qué almacén. Basalt te deja medir cada suposición con tus propios documentos antes de confiar en una.',
       tagline: 'dbt para RAG: toda la canalización en un basalt.toml y un binario, medida antes de llegar a producción.',
-      etymology: '(Del lat. <em>basaltes</em>, la roca volcánica oscura que forma el basamento de la corteza.)',
+      etymology: '(Del lat. <em>basaltes</em>, la roca volcánica oscura, la más común de la corteza: la base sobre la que se apoya todo.)',
       machineAlt: 'Una sonda sacatestigos grabada sobre un trípode de madera, con su malacate de latón bajando un tubo hueco hacia un bloque de basalto estratificado',
       figure: 'Una sonda sacatestigos perfora cada estrato y saca el cilindro completo sin romper su procedencia. Basalt hace lo mismo: mide cada estrato de la canalización antes de excavar a escala.',
       thread: {
@@ -639,10 +639,10 @@ export const experiments: Dict['experiments'] = {
         method: 'un basalt.toml, cada combinación medida',
         artifact: 'el ganador, llevado a producción',
       },
-      title: 'Basalt — un motor RAG declarativo en Rust, un dbt para RAG',
-      description: 'Basalt es un motor RAG declarativo en Rust: toda la canalización en un basalt.toml y un binario, sin Python ni Docker. Mide cada combinación con tus preguntas.',
+      title: 'Basalt RAG — un motor declarativo en Rust, un dbt para RAG',
+      description: 'Basalt RAG es un motor declarativo en Rust: toda la canalización en un basalt.toml y un binario, sin Python ni Docker. Mide cada combinación con tus preguntas.',
       koan: '// la canalización es un archivo; el ganador se mide',
-      lede: 'Basalt es un motor RAG declarativo escrito en Rust, un <strong>dbt para RAG</strong>: toda la canalización en un <code>basalt.toml</code> y un solo binario, sin Python ni Docker. Prueba combinaciones en tu propia máquina, mídelas con tus propias preguntas y lleva a producción el ganador cambiando solo el origen y el almacén.',
+      lede: 'Basalt RAG es un motor RAG declarativo escrito en Rust, un <strong>dbt para RAG</strong>: toda la canalización en un <code>basalt.toml</code> y un solo binario, sin Python ni Docker. Prueba combinaciones en tu propia máquina, mídelas con tus propias preguntas y lleva a producción el ganador cambiando solo el origen y el almacén.',
       genesis: {
         kicker: 'Génesis',
         title: 'Nació de una búsqueda que ya funcionaba dentro de Canopy.',
