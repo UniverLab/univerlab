@@ -1638,11 +1638,11 @@
       "kind": "machine",
       "experiment": "letria",
       "variant": "day",
-      "width": 421,
+      "width": 429,
       "height": 450,
-      "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/laminas-v2/texforge.png",
-      "alt": "Isometric engraving of a Gordon platen printing press whose foot treadle drives the flywheel through a connecting rod, garnet ink on its ink disc, on a square wooden pedestal.",
-      "notes": "Machine plate, retaken 2026-10-21 (Intelligence aa2f0a5e). Transparent background; every plate has the same height and the bench shows them all at the SAME size (user). Day = sepia on parchment; night = ivory line engraving (img2img), used on the slate ground. Regenerate the web files with tools/lamina_web.py."
+      "source": "facet byok-google.generate, machines v3 (day)",
+      "alt": "An engraved iron platen press with a flywheel, garnet ink on its round ink disc",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-letria-day-450-webp",
@@ -1650,11 +1650,11 @@
       "kind": "machine",
       "experiment": "letria",
       "variant": "day",
-      "width": 421,
+      "width": 429,
       "height": 450,
-      "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/laminas-v2/texforge.png",
-      "alt": "Isometric engraving of a Gordon platen printing press whose foot treadle drives the flywheel through a connecting rod, garnet ink on its ink disc, on a square wooden pedestal.",
-      "notes": "Machine plate, retaken 2026-10-21 (Intelligence aa2f0a5e). Transparent background; every plate has the same height and the bench shows them all at the SAME size (user). Day = sepia on parchment; night = ivory line engraving (img2img), used on the slate ground. Regenerate the web files with tools/lamina_web.py."
+      "source": "facet byok-google.generate, machines v3 (day)",
+      "alt": "An engraved iron platen press with a flywheel, garnet ink on its round ink disc",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-letria-day-900-avif",
@@ -1662,11 +1662,11 @@
       "kind": "machine",
       "experiment": "letria",
       "variant": "day",
-      "width": 842,
+      "width": 859,
       "height": 900,
-      "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/laminas-v2/texforge.png",
-      "alt": "Isometric engraving of a Gordon platen printing press whose foot treadle drives the flywheel through a connecting rod, garnet ink on its ink disc, on a square wooden pedestal.",
-      "notes": "Machine plate, retaken 2026-10-21 (Intelligence aa2f0a5e). Transparent background; every plate has the same height and the bench shows them all at the SAME size (user). Day = sepia on parchment; night = ivory line engraving (img2img), used on the slate ground. Regenerate the web files with tools/lamina_web.py."
+      "source": "facet byok-google.generate, machines v3 (day)",
+      "alt": "An engraved iron platen press with a flywheel, garnet ink on its round ink disc",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-letria-day-900-webp",
@@ -1674,11 +1674,11 @@
       "kind": "machine",
       "experiment": "letria",
       "variant": "day",
-      "width": 842,
+      "width": 859,
       "height": 900,
-      "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/laminas-v2/texforge.png",
-      "alt": "Isometric engraving of a Gordon platen printing press whose foot treadle drives the flywheel through a connecting rod, garnet ink on its ink disc, on a square wooden pedestal.",
-      "notes": "Machine plate, retaken 2026-10-21 (Intelligence aa2f0a5e). Transparent background; every plate has the same height and the bench shows them all at the SAME size (user). Day = sepia on parchment; night = ivory line engraving (img2img), used on the slate ground. Regenerate the web files with tools/lamina_web.py."
+      "source": "facet byok-google.generate, machines v3 (day)",
+      "alt": "An engraved iron platen press with a flywheel, garnet ink on its round ink disc",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-letria-night-450-avif",
@@ -1686,11 +1686,11 @@
       "kind": "machine",
       "experiment": "letria",
       "variant": "night",
-      "width": 420,
+      "width": 429,
       "height": 450,
-      "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/laminas-v2/texforge-noche.png",
-      "alt": "Isometric engraving of a Gordon platen printing press whose foot treadle drives the flywheel through a connecting rod, garnet ink on its ink disc, on a square wooden pedestal.",
-      "notes": "Machine plate, retaken 2026-10-21 (Intelligence aa2f0a5e). Transparent background; every plate has the same height and the bench shows them all at the SAME size (user). Day = sepia on parchment; night = ivory line engraving (img2img), used on the slate ground. Regenerate the web files with tools/lamina_web.py."
+      "source": "facet byok-google.generate, machines v3 (night)",
+      "alt": "An engraved iron platen press with a flywheel, garnet ink on its round ink disc",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-letria-night-450-webp",
@@ -1698,11 +1698,11 @@
       "kind": "machine",
       "experiment": "letria",
       "variant": "night",
-      "width": 420,
+      "width": 429,
       "height": 450,
-      "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/laminas-v2/texforge-noche.png",
-      "alt": "Isometric engraving of a Gordon platen printing press whose foot treadle drives the flywheel through a connecting rod, garnet ink on its ink disc, on a square wooden pedestal.",
-      "notes": "Machine plate, retaken 2026-10-21 (Intelligence aa2f0a5e). Transparent background; every plate has the same height and the bench shows them all at the SAME size (user). Day = sepia on parchment; night = ivory line engraving (img2img), used on the slate ground. Regenerate the web files with tools/lamina_web.py."
+      "source": "facet byok-google.generate, machines v3 (night)",
+      "alt": "An engraved iron platen press with a flywheel, garnet ink on its round ink disc",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-letria-night-900-avif",
@@ -1710,11 +1710,11 @@
       "kind": "machine",
       "experiment": "letria",
       "variant": "night",
-      "width": 839,
+      "width": 859,
       "height": 900,
-      "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/laminas-v2/texforge-noche.png",
-      "alt": "Isometric engraving of a Gordon platen printing press whose foot treadle drives the flywheel through a connecting rod, garnet ink on its ink disc, on a square wooden pedestal.",
-      "notes": "Machine plate, retaken 2026-10-21 (Intelligence aa2f0a5e). Transparent background; every plate has the same height and the bench shows them all at the SAME size (user). Day = sepia on parchment; night = ivory line engraving (img2img), used on the slate ground. Regenerate the web files with tools/lamina_web.py."
+      "source": "facet byok-google.generate, machines v3 (night)",
+      "alt": "An engraved iron platen press with a flywheel, garnet ink on its round ink disc",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-letria-night-900-webp",
@@ -1722,11 +1722,11 @@
       "kind": "machine",
       "experiment": "letria",
       "variant": "night",
-      "width": 839,
+      "width": 859,
       "height": 900,
-      "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/laminas-v2/texforge-noche.png",
-      "alt": "Isometric engraving of a Gordon platen printing press whose foot treadle drives the flywheel through a connecting rod, garnet ink on its ink disc, on a square wooden pedestal.",
-      "notes": "Machine plate, retaken 2026-10-21 (Intelligence aa2f0a5e). Transparent background; every plate has the same height and the bench shows them all at the SAME size (user). Day = sepia on parchment; night = ivory line engraving (img2img), used on the slate ground. Regenerate the web files with tools/lamina_web.py. Re-encoded (quality 72, scale 1.0) to fit the 400 KB budget."
+      "source": "facet byok-google.generate, machines v3 (night)",
+      "alt": "An engraved iron platen press with a flywheel, garnet ink on its round ink disc",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-gitkit-day-450-avif",
@@ -1734,11 +1734,11 @@
       "kind": "machine",
       "experiment": "gitkit",
       "variant": "day",
-      "width": 453,
+      "width": 445,
       "height": 450,
-      "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/laminas-v2/gitkit.png",
-      "alt": "Isometric engraving of a trapiche, a hand-turned sugarcane mill with a big spoked wheel, magenta cane juice pouring into a clay pot, on a square wooden pedestal.",
-      "notes": "Machine plate, retaken 2026-10-21 (Intelligence aa2f0a5e). Transparent background; every plate has the same height and the bench shows them all at the SAME size (user). Day = sepia on parchment; night = ivory line engraving (img2img), used on the slate ground. Regenerate the web files with tools/lamina_web.py."
+      "source": "facet byok-google.generate, machines v3 (day)",
+      "alt": "An engraved sugar-cane mill, one cane passing between two wooden rollers turned by a big wheel, magenta juice pouring into a pot",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-gitkit-day-450-webp",
@@ -1746,11 +1746,11 @@
       "kind": "machine",
       "experiment": "gitkit",
       "variant": "day",
-      "width": 453,
+      "width": 445,
       "height": 450,
-      "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/laminas-v2/gitkit.png",
-      "alt": "Isometric engraving of a trapiche, a hand-turned sugarcane mill with a big spoked wheel, magenta cane juice pouring into a clay pot, on a square wooden pedestal.",
-      "notes": "Machine plate, retaken 2026-10-21 (Intelligence aa2f0a5e). Transparent background; every plate has the same height and the bench shows them all at the SAME size (user). Day = sepia on parchment; night = ivory line engraving (img2img), used on the slate ground. Regenerate the web files with tools/lamina_web.py."
+      "source": "facet byok-google.generate, machines v3 (day)",
+      "alt": "An engraved sugar-cane mill, one cane passing between two wooden rollers turned by a big wheel, magenta juice pouring into a pot",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-gitkit-day-900-avif",
@@ -1758,11 +1758,11 @@
       "kind": "machine",
       "experiment": "gitkit",
       "variant": "day",
-      "width": 906,
+      "width": 889,
       "height": 900,
-      "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/laminas-v2/gitkit.png",
-      "alt": "Isometric engraving of a trapiche, a hand-turned sugarcane mill with a big spoked wheel, magenta cane juice pouring into a clay pot, on a square wooden pedestal.",
-      "notes": "Machine plate, retaken 2026-10-21 (Intelligence aa2f0a5e). Transparent background; every plate has the same height and the bench shows them all at the SAME size (user). Day = sepia on parchment; night = ivory line engraving (img2img), used on the slate ground. Regenerate the web files with tools/lamina_web.py."
+      "source": "facet byok-google.generate, machines v3 (day)",
+      "alt": "An engraved sugar-cane mill, one cane passing between two wooden rollers turned by a big wheel, magenta juice pouring into a pot",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-gitkit-day-900-webp",
@@ -1770,11 +1770,11 @@
       "kind": "machine",
       "experiment": "gitkit",
       "variant": "day",
-      "width": 906,
+      "width": 889,
       "height": 900,
-      "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/laminas-v2/gitkit.png",
-      "alt": "Isometric engraving of a trapiche, a hand-turned sugarcane mill with a big spoked wheel, magenta cane juice pouring into a clay pot, on a square wooden pedestal.",
-      "notes": "Machine plate, retaken 2026-10-21 (Intelligence aa2f0a5e). Transparent background; every plate has the same height and the bench shows them all at the SAME size (user). Day = sepia on parchment; night = ivory line engraving (img2img), used on the slate ground. Regenerate the web files with tools/lamina_web.py."
+      "source": "facet byok-google.generate, machines v3 (day)",
+      "alt": "An engraved sugar-cane mill, one cane passing between two wooden rollers turned by a big wheel, magenta juice pouring into a pot",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-gitkit-night-450-avif",
@@ -1782,11 +1782,11 @@
       "kind": "machine",
       "experiment": "gitkit",
       "variant": "night",
-      "width": 455,
+      "width": 445,
       "height": 450,
-      "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/laminas-v2/gitkit-noche.png",
-      "alt": "Isometric engraving of a trapiche, a hand-turned sugarcane mill with a big spoked wheel, magenta cane juice pouring into a clay pot, on a square wooden pedestal.",
-      "notes": "Machine plate, retaken 2026-10-21 (Intelligence aa2f0a5e). Transparent background; every plate has the same height and the bench shows them all at the SAME size (user). Day = sepia on parchment; night = ivory line engraving (img2img), used on the slate ground. Regenerate the web files with tools/lamina_web.py."
+      "source": "facet byok-google.generate, machines v3 (night)",
+      "alt": "An engraved sugar-cane mill, one cane passing between two wooden rollers turned by a big wheel, magenta juice pouring into a pot",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-gitkit-night-450-webp",
@@ -1794,11 +1794,11 @@
       "kind": "machine",
       "experiment": "gitkit",
       "variant": "night",
-      "width": 455,
+      "width": 445,
       "height": 450,
-      "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/laminas-v2/gitkit-noche.png",
-      "alt": "Isometric engraving of a trapiche, a hand-turned sugarcane mill with a big spoked wheel, magenta cane juice pouring into a clay pot, on a square wooden pedestal.",
-      "notes": "Machine plate, retaken 2026-10-21 (Intelligence aa2f0a5e). Transparent background; every plate has the same height and the bench shows them all at the SAME size (user). Day = sepia on parchment; night = ivory line engraving (img2img), used on the slate ground. Regenerate the web files with tools/lamina_web.py."
+      "source": "facet byok-google.generate, machines v3 (night)",
+      "alt": "An engraved sugar-cane mill, one cane passing between two wooden rollers turned by a big wheel, magenta juice pouring into a pot",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-gitkit-night-900-avif",
@@ -1806,11 +1806,11 @@
       "kind": "machine",
       "experiment": "gitkit",
       "variant": "night",
-      "width": 819,
-      "height": 810,
-      "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/laminas-v2/gitkit-noche.png",
-      "alt": "Isometric engraving of a trapiche, a hand-turned sugarcane mill with a big spoked wheel, magenta cane juice pouring into a clay pot, on a square wooden pedestal.",
-      "notes": "Machine plate, retaken 2026-10-21 (Intelligence aa2f0a5e). Transparent background; every plate has the same height and the bench shows them all at the SAME size (user). Day = sepia on parchment; night = ivory line engraving (img2img), used on the slate ground. Regenerate the web files with tools/lamina_web.py. Re-encoded (quality 64, scale 0.9) to fit the 300 KB budget."
+      "width": 889,
+      "height": 900,
+      "source": "facet byok-google.generate, machines v3 (night)",
+      "alt": "An engraved sugar-cane mill, one cane passing between two wooden rollers turned by a big wheel, magenta juice pouring into a pot",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-gitkit-night-900-webp",
@@ -1818,11 +1818,11 @@
       "kind": "machine",
       "experiment": "gitkit",
       "variant": "night",
-      "width": 728,
-      "height": 720,
-      "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/laminas-v2/gitkit-noche.png",
-      "alt": "Isometric engraving of a trapiche, a hand-turned sugarcane mill with a big spoked wheel, magenta cane juice pouring into a clay pot, on a square wooden pedestal.",
-      "notes": "Machine plate, retaken 2026-10-21 (Intelligence aa2f0a5e). Transparent background; every plate has the same height and the bench shows them all at the SAME size (user). Day = sepia on parchment; night = ivory line engraving (img2img), used on the slate ground. Regenerate the web files with tools/lamina_web.py. Re-encoded (quality 80, scale 0.8) to fit the 400 KB budget."
+      "width": 889,
+      "height": 900,
+      "source": "facet byok-google.generate, machines v3 (night)",
+      "alt": "An engraved sugar-cane mill, one cane passing between two wooden rollers turned by a big wheel, magenta juice pouring into a pot",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-quorum-day-450-avif",
@@ -1830,11 +1830,11 @@
       "kind": "machine",
       "experiment": "quorum",
       "variant": "day",
-      "width": 392,
+      "width": 390,
       "height": 450,
-      "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/laminas-v2/quorum.png",
-      "alt": "Isometric engraving of a Belgian balancing coffee maker: a tulip glass carafe held by a balance arm with a disc counterweight, a metal boiler and a spirit burner, the coffee tinted gold, on a square wooden pedestal.",
-      "notes": "Machine plate, retaken 2026-10-21 (Intelligence aa2f0a5e). Transparent background; every plate has the same height and the bench shows them all at the SAME size (user). Day = sepia on parchment; night = ivory line engraving (img2img), used on the slate ground. Regenerate the web files with tools/lamina_web.py."
+      "source": "facet byok-google.generate, machines v3 (day)",
+      "alt": "An engraved balance siphon coffee maker: a glass of amber coffee, a metal boiler and a spirit burner",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-quorum-day-450-webp",
@@ -1842,11 +1842,11 @@
       "kind": "machine",
       "experiment": "quorum",
       "variant": "day",
-      "width": 392,
+      "width": 390,
       "height": 450,
-      "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/laminas-v2/quorum.png",
-      "alt": "Isometric engraving of a Belgian balancing coffee maker: a tulip glass carafe held by a balance arm with a disc counterweight, a metal boiler and a spirit burner, the coffee tinted gold, on a square wooden pedestal.",
-      "notes": "Machine plate, retaken 2026-10-21 (Intelligence aa2f0a5e). Transparent background; every plate has the same height and the bench shows them all at the SAME size (user). Day = sepia on parchment; night = ivory line engraving (img2img), used on the slate ground. Regenerate the web files with tools/lamina_web.py."
+      "source": "facet byok-google.generate, machines v3 (day)",
+      "alt": "An engraved balance siphon coffee maker: a glass of amber coffee, a metal boiler and a spirit burner",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-quorum-day-900-avif",
@@ -1854,11 +1854,11 @@
       "kind": "machine",
       "experiment": "quorum",
       "variant": "day",
-      "width": 785,
+      "width": 779,
       "height": 900,
-      "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/laminas-v2/quorum.png",
-      "alt": "Isometric engraving of a Belgian balancing coffee maker: a tulip glass carafe held by a balance arm with a disc counterweight, a metal boiler and a spirit burner, the coffee tinted gold, on a square wooden pedestal.",
-      "notes": "Machine plate, retaken 2026-10-21 (Intelligence aa2f0a5e). Transparent background; every plate has the same height and the bench shows them all at the SAME size (user). Day = sepia on parchment; night = ivory line engraving (img2img), used on the slate ground. Regenerate the web files with tools/lamina_web.py."
+      "source": "facet byok-google.generate, machines v3 (day)",
+      "alt": "An engraved balance siphon coffee maker: a glass of amber coffee, a metal boiler and a spirit burner",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-quorum-day-900-webp",
@@ -1866,11 +1866,11 @@
       "kind": "machine",
       "experiment": "quorum",
       "variant": "day",
-      "width": 785,
+      "width": 779,
       "height": 900,
-      "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/laminas-v2/quorum.png",
-      "alt": "Isometric engraving of a Belgian balancing coffee maker: a tulip glass carafe held by a balance arm with a disc counterweight, a metal boiler and a spirit burner, the coffee tinted gold, on a square wooden pedestal.",
-      "notes": "Machine plate, retaken 2026-10-21 (Intelligence aa2f0a5e). Transparent background; every plate has the same height and the bench shows them all at the SAME size (user). Day = sepia on parchment; night = ivory line engraving (img2img), used on the slate ground. Regenerate the web files with tools/lamina_web.py."
+      "source": "facet byok-google.generate, machines v3 (day)",
+      "alt": "An engraved balance siphon coffee maker: a glass of amber coffee, a metal boiler and a spirit burner",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-quorum-night-450-avif",
@@ -1878,11 +1878,11 @@
       "kind": "machine",
       "experiment": "quorum",
       "variant": "night",
-      "width": 392,
+      "width": 390,
       "height": 450,
-      "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/laminas-v2/quorum-noche.png",
-      "alt": "Isometric engraving of a Belgian balancing coffee maker: a tulip glass carafe held by a balance arm with a disc counterweight, a metal boiler and a spirit burner, the coffee tinted gold, on a square wooden pedestal.",
-      "notes": "Machine plate, retaken 2026-10-21 (Intelligence aa2f0a5e). Transparent background; every plate has the same height and the bench shows them all at the SAME size (user). Day = sepia on parchment; night = ivory line engraving (img2img), used on the slate ground. Regenerate the web files with tools/lamina_web.py."
+      "source": "facet byok-google.generate, machines v3 (night)",
+      "alt": "An engraved balance siphon coffee maker: a glass of amber coffee, a metal boiler and a spirit burner",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-quorum-night-450-webp",
@@ -1890,11 +1890,11 @@
       "kind": "machine",
       "experiment": "quorum",
       "variant": "night",
-      "width": 392,
+      "width": 390,
       "height": 450,
-      "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/laminas-v2/quorum-noche.png",
-      "alt": "Isometric engraving of a Belgian balancing coffee maker: a tulip glass carafe held by a balance arm with a disc counterweight, a metal boiler and a spirit burner, the coffee tinted gold, on a square wooden pedestal.",
-      "notes": "Machine plate, retaken 2026-10-21 (Intelligence aa2f0a5e). Transparent background; every plate has the same height and the bench shows them all at the SAME size (user). Day = sepia on parchment; night = ivory line engraving (img2img), used on the slate ground. Regenerate the web files with tools/lamina_web.py."
+      "source": "facet byok-google.generate, machines v3 (night)",
+      "alt": "An engraved balance siphon coffee maker: a glass of amber coffee, a metal boiler and a spirit burner",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-quorum-night-900-avif",
@@ -1902,11 +1902,11 @@
       "kind": "machine",
       "experiment": "quorum",
       "variant": "night",
-      "width": 783,
+      "width": 779,
       "height": 900,
-      "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/laminas-v2/quorum-noche.png",
-      "alt": "Isometric engraving of a Belgian balancing coffee maker: a tulip glass carafe held by a balance arm with a disc counterweight, a metal boiler and a spirit burner, the coffee tinted gold, on a square wooden pedestal.",
-      "notes": "Machine plate, retaken 2026-10-21 (Intelligence aa2f0a5e). Transparent background; every plate has the same height and the bench shows them all at the SAME size (user). Day = sepia on parchment; night = ivory line engraving (img2img), used on the slate ground. Regenerate the web files with tools/lamina_web.py."
+      "source": "facet byok-google.generate, machines v3 (night)",
+      "alt": "An engraved balance siphon coffee maker: a glass of amber coffee, a metal boiler and a spirit burner",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-quorum-night-900-webp",
@@ -1914,11 +1914,11 @@
       "kind": "machine",
       "experiment": "quorum",
       "variant": "night",
-      "width": 783,
+      "width": 779,
       "height": 900,
-      "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/laminas-v2/quorum-noche.png",
-      "alt": "Isometric engraving of a Belgian balancing coffee maker: a tulip glass carafe held by a balance arm with a disc counterweight, a metal boiler and a spirit burner, the coffee tinted gold, on a square wooden pedestal.",
-      "notes": "Machine plate, retaken 2026-10-21 (Intelligence aa2f0a5e). Transparent background; every plate has the same height and the bench shows them all at the SAME size (user). Day = sepia on parchment; night = ivory line engraving (img2img), used on the slate ground. Regenerate the web files with tools/lamina_web.py."
+      "source": "facet byok-google.generate, machines v3 (night)",
+      "alt": "An engraved balance siphon coffee maker: a glass of amber coffee, a metal boiler and a spirit burner",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-demostage-day-450-avif",
@@ -2565,11 +2565,11 @@
       "kind": "machine",
       "experiment": "facetmedia",
       "variant": "day",
-      "width": 372,
+      "width": 365,
       "height": 450,
-      "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/laminas-v2/facet-web/faceteadora.png",
-      "alt": "Isometric engraving of a lapidary gem faceting machine: a round cutting lap on a cast-iron base, a brass mast with a protractor quadrant, an arm pressing a citrine-yellow gem against the lap and a hand crank, on a square wooden pedestal.",
-      "notes": "Machine plate generated with facet comfy.still / comfy.edit on 2026-11-09/10 (Intelligence df00172f, 483ace96). Transparent background, same height as every plate. Regenerate the web files with tools/lamina_web.py."
+      "source": "facet byok-google.generate, machines v3 (day)",
+      "alt": "An engraved gem-cutting machine holding a yellow stone over its lap, with an angle gauge and a crank",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-facetmedia-day-450-webp",
@@ -2577,11 +2577,11 @@
       "kind": "machine",
       "experiment": "facetmedia",
       "variant": "day",
-      "width": 372,
+      "width": 365,
       "height": 450,
-      "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/laminas-v2/facet-web/faceteadora.png",
-      "alt": "Isometric engraving of a lapidary gem faceting machine: a round cutting lap on a cast-iron base, a brass mast with a protractor quadrant, an arm pressing a citrine-yellow gem against the lap and a hand crank, on a square wooden pedestal.",
-      "notes": "Machine plate generated with facet comfy.still / comfy.edit on 2026-11-09/10 (Intelligence df00172f, 483ace96). Transparent background, same height as every plate. Regenerate the web files with tools/lamina_web.py."
+      "source": "facet byok-google.generate, machines v3 (day)",
+      "alt": "An engraved gem-cutting machine holding a yellow stone over its lap, with an angle gauge and a crank",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-facetmedia-day-900-avif",
@@ -2589,11 +2589,11 @@
       "kind": "machine",
       "experiment": "facetmedia",
       "variant": "day",
-      "width": 743,
+      "width": 730,
       "height": 900,
-      "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/laminas-v2/facet-web/faceteadora.png",
-      "alt": "Isometric engraving of a lapidary gem faceting machine: a round cutting lap on a cast-iron base, a brass mast with a protractor quadrant, an arm pressing a citrine-yellow gem against the lap and a hand crank, on a square wooden pedestal.",
-      "notes": "Machine plate generated with facet comfy.still / comfy.edit on 2026-11-09/10 (Intelligence df00172f, 483ace96). Transparent background, same height as every plate. Regenerate the web files with tools/lamina_web.py."
+      "source": "facet byok-google.generate, machines v3 (day)",
+      "alt": "An engraved gem-cutting machine holding a yellow stone over its lap, with an angle gauge and a crank",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-facetmedia-day-900-webp",
@@ -2601,11 +2601,11 @@
       "kind": "machine",
       "experiment": "facetmedia",
       "variant": "day",
-      "width": 743,
+      "width": 730,
       "height": 900,
-      "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/laminas-v2/facet-web/faceteadora.png",
-      "alt": "Isometric engraving of a lapidary gem faceting machine: a round cutting lap on a cast-iron base, a brass mast with a protractor quadrant, an arm pressing a citrine-yellow gem against the lap and a hand crank, on a square wooden pedestal.",
-      "notes": "Machine plate generated with facet comfy.still / comfy.edit on 2026-11-09/10 (Intelligence df00172f, 483ace96). Transparent background, same height as every plate. Regenerate the web files with tools/lamina_web.py."
+      "source": "facet byok-google.generate, machines v3 (day)",
+      "alt": "An engraved gem-cutting machine holding a yellow stone over its lap, with an angle gauge and a crank",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-facetmedia-night-450-avif",
@@ -2613,11 +2613,11 @@
       "kind": "machine",
       "experiment": "facetmedia",
       "variant": "night",
-      "width": 372,
+      "width": 365,
       "height": 450,
-      "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/laminas-v2/facet-web/build/faceteadora-noche.png",
-      "alt": "Isometric engraving of a lapidary gem faceting machine: a round cutting lap on a cast-iron base, a brass mast with a protractor quadrant, an arm pressing a citrine-yellow gem against the lap and a hand crank, on a square wooden pedestal.",
-      "notes": "Machine plate generated with facet comfy.still / comfy.edit on 2026-11-09/10 (Intelligence df00172f, 483ace96). Transparent background, same height as every plate. Regenerate the web files with tools/lamina_web.py."
+      "source": "facet byok-google.generate, machines v3 (night)",
+      "alt": "An engraved gem-cutting machine holding a yellow stone over its lap, with an angle gauge and a crank",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-facetmedia-night-450-webp",
@@ -2625,11 +2625,11 @@
       "kind": "machine",
       "experiment": "facetmedia",
       "variant": "night",
-      "width": 372,
+      "width": 365,
       "height": 450,
-      "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/laminas-v2/facet-web/build/faceteadora-noche.png",
-      "alt": "Isometric engraving of a lapidary gem faceting machine: a round cutting lap on a cast-iron base, a brass mast with a protractor quadrant, an arm pressing a citrine-yellow gem against the lap and a hand crank, on a square wooden pedestal.",
-      "notes": "Machine plate generated with facet comfy.still / comfy.edit on 2026-11-09/10 (Intelligence df00172f, 483ace96). Transparent background, same height as every plate. Regenerate the web files with tools/lamina_web.py."
+      "source": "facet byok-google.generate, machines v3 (night)",
+      "alt": "An engraved gem-cutting machine holding a yellow stone over its lap, with an angle gauge and a crank",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-facetmedia-night-900-avif",
@@ -2637,11 +2637,11 @@
       "kind": "machine",
       "experiment": "facetmedia",
       "variant": "night",
-      "width": 743,
+      "width": 730,
       "height": 900,
-      "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/laminas-v2/facet-web/build/faceteadora-noche.png",
-      "alt": "Isometric engraving of a lapidary gem faceting machine: a round cutting lap on a cast-iron base, a brass mast with a protractor quadrant, an arm pressing a citrine-yellow gem against the lap and a hand crank, on a square wooden pedestal.",
-      "notes": "Machine plate generated with facet comfy.still / comfy.edit on 2026-11-09/10 (Intelligence df00172f, 483ace96). Transparent background, same height as every plate. Regenerate the web files with tools/lamina_web.py."
+      "source": "facet byok-google.generate, machines v3 (night)",
+      "alt": "An engraved gem-cutting machine holding a yellow stone over its lap, with an angle gauge and a crank",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-facetmedia-night-900-webp",
@@ -2649,11 +2649,11 @@
       "kind": "machine",
       "experiment": "facetmedia",
       "variant": "night",
-      "width": 743,
+      "width": 730,
       "height": 900,
-      "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/laminas-v2/facet-web/build/faceteadora-noche.png",
-      "alt": "Isometric engraving of a lapidary gem faceting machine: a round cutting lap on a cast-iron base, a brass mast with a protractor quadrant, an arm pressing a citrine-yellow gem against the lap and a hand crank, on a square wooden pedestal.",
-      "notes": "Machine plate generated with facet comfy.still / comfy.edit on 2026-11-09/10 (Intelligence df00172f, 483ace96). Transparent background, same height as every plate. Regenerate the web files with tools/lamina_web.py."
+      "source": "facet byok-google.generate, machines v3 (night)",
+      "alt": "An engraved gem-cutting machine holding a yellow stone over its lap, with an angle gauge and a crank",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-workbench-day-450-avif",
@@ -2661,11 +2661,11 @@
       "kind": "machine",
       "experiment": "workbench",
       "variant": "day",
-      "width": 466,
+      "width": 442,
       "height": 450,
-      "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/laminas-v2/facet-web/banco.png",
-      "alt": "Isometric engraving of an instrument maker's oak workbench with a drawer, a brass loupe on a stand, a small microscope, a little bench lathe with a garnet crank knob, chisels laid in a row and a rack of hanging callipers.",
-      "notes": "Machine plate generated with facet comfy.still / comfy.edit on 2026-11-09/10 (Intelligence df00172f, 483ace96). Transparent background, same height as every plate. Regenerate the web files with tools/lamina_web.py."
+      "source": "facet byok-google.generate, machines v3 (day)",
+      "alt": "An engraved oak workbench with a garnet vise, a rack of hand tools and a small screw press",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-workbench-day-450-webp",
@@ -2673,11 +2673,11 @@
       "kind": "machine",
       "experiment": "workbench",
       "variant": "day",
-      "width": 466,
+      "width": 442,
       "height": 450,
-      "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/laminas-v2/facet-web/banco.png",
-      "alt": "Isometric engraving of an instrument maker's oak workbench with a drawer, a brass loupe on a stand, a small microscope, a little bench lathe with a garnet crank knob, chisels laid in a row and a rack of hanging callipers.",
-      "notes": "Machine plate generated with facet comfy.still / comfy.edit on 2026-11-09/10 (Intelligence df00172f, 483ace96). Transparent background, same height as every plate. Regenerate the web files with tools/lamina_web.py."
+      "source": "facet byok-google.generate, machines v3 (day)",
+      "alt": "An engraved oak workbench with a garnet vise, a rack of hand tools and a small screw press",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-workbench-day-900-avif",
@@ -2685,11 +2685,11 @@
       "kind": "machine",
       "experiment": "workbench",
       "variant": "day",
-      "width": 933,
+      "width": 884,
       "height": 900,
-      "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/laminas-v2/facet-web/banco.png",
-      "alt": "Isometric engraving of an instrument maker's oak workbench with a drawer, a brass loupe on a stand, a small microscope, a little bench lathe with a garnet crank knob, chisels laid in a row and a rack of hanging callipers.",
-      "notes": "Machine plate generated with facet comfy.still / comfy.edit on 2026-11-09/10 (Intelligence df00172f, 483ace96). Transparent background, same height as every plate. Regenerate the web files with tools/lamina_web.py."
+      "source": "facet byok-google.generate, machines v3 (day)",
+      "alt": "An engraved oak workbench with a garnet vise, a rack of hand tools and a small screw press",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-workbench-day-900-webp",
@@ -2697,11 +2697,11 @@
       "kind": "machine",
       "experiment": "workbench",
       "variant": "day",
-      "width": 933,
+      "width": 884,
       "height": 900,
-      "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/laminas-v2/facet-web/banco.png",
-      "alt": "Isometric engraving of an instrument maker's oak workbench with a drawer, a brass loupe on a stand, a small microscope, a little bench lathe with a garnet crank knob, chisels laid in a row and a rack of hanging callipers.",
-      "notes": "Machine plate generated with facet comfy.still / comfy.edit on 2026-11-09/10 (Intelligence df00172f, 483ace96). Transparent background, same height as every plate. Regenerate the web files with tools/lamina_web.py."
+      "source": "facet byok-google.generate, machines v3 (day)",
+      "alt": "An engraved oak workbench with a garnet vise, a rack of hand tools and a small screw press",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-workbench-night-450-avif",
@@ -2709,11 +2709,11 @@
       "kind": "machine",
       "experiment": "workbench",
       "variant": "night",
-      "width": 465,
+      "width": 442,
       "height": 450,
-      "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/laminas-v2/facet-web/build/banco-noche.png",
-      "alt": "Isometric engraving of an instrument maker's oak workbench with a drawer, a brass loupe on a stand, a small microscope, a little bench lathe with a garnet crank knob, chisels laid in a row and a rack of hanging callipers.",
-      "notes": "Machine plate generated with facet comfy.still / comfy.edit on 2026-11-09/10 (Intelligence df00172f, 483ace96). Transparent background, same height as every plate. Regenerate the web files with tools/lamina_web.py."
+      "source": "facet byok-google.generate, machines v3 (night)",
+      "alt": "An engraved oak workbench with a garnet vise, a rack of hand tools and a small screw press",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-workbench-night-450-webp",
@@ -2721,11 +2721,11 @@
       "kind": "machine",
       "experiment": "workbench",
       "variant": "night",
-      "width": 465,
+      "width": 442,
       "height": 450,
-      "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/laminas-v2/facet-web/build/banco-noche.png",
-      "alt": "Isometric engraving of an instrument maker's oak workbench with a drawer, a brass loupe on a stand, a small microscope, a little bench lathe with a garnet crank knob, chisels laid in a row and a rack of hanging callipers.",
-      "notes": "Machine plate generated with facet comfy.still / comfy.edit on 2026-11-09/10 (Intelligence df00172f, 483ace96). Transparent background, same height as every plate. Regenerate the web files with tools/lamina_web.py."
+      "source": "facet byok-google.generate, machines v3 (night)",
+      "alt": "An engraved oak workbench with a garnet vise, a rack of hand tools and a small screw press",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-workbench-night-900-avif",
@@ -2733,11 +2733,11 @@
       "kind": "machine",
       "experiment": "workbench",
       "variant": "night",
-      "width": 930,
+      "width": 884,
       "height": 900,
-      "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/laminas-v2/facet-web/build/banco-noche.png",
-      "alt": "Isometric engraving of an instrument maker's oak workbench with a drawer, a brass loupe on a stand, a small microscope, a little bench lathe with a garnet crank knob, chisels laid in a row and a rack of hanging callipers.",
-      "notes": "Machine plate generated with facet comfy.still / comfy.edit on 2026-11-09/10 (Intelligence df00172f, 483ace96). Transparent background, same height as every plate. Regenerate the web files with tools/lamina_web.py."
+      "source": "facet byok-google.generate, machines v3 (night)",
+      "alt": "An engraved oak workbench with a garnet vise, a rack of hand tools and a small screw press",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-workbench-night-900-webp",
@@ -2745,11 +2745,11 @@
       "kind": "machine",
       "experiment": "workbench",
       "variant": "night",
-      "width": 930,
+      "width": 884,
       "height": 900,
-      "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/laminas-v2/facet-web/build/banco-noche.png",
-      "alt": "Isometric engraving of an instrument maker's oak workbench with a drawer, a brass loupe on a stand, a small microscope, a little bench lathe with a garnet crank knob, chisels laid in a row and a rack of hanging callipers.",
-      "notes": "Machine plate generated with facet comfy.still / comfy.edit on 2026-11-09/10 (Intelligence df00172f, 483ace96). Transparent background, same height as every plate. Regenerate the web files with tools/lamina_web.py."
+      "source": "facet byok-google.generate, machines v3 (night)",
+      "alt": "An engraved oak workbench with a garnet vise, a rack of hand tools and a small screw press",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
     },
     {
       "name": "machine-mask-canopy-day-450",
@@ -2805,7 +2805,7 @@
       "kind": "machine-mask",
       "experiment": "facetmedia",
       "variant": "day",
-      "width": 372,
+      "width": 365,
       "height": 450,
       "source": "machines/facetmedia-day-900.webp",
       "alt": "",
@@ -2817,7 +2817,7 @@
       "kind": "machine-mask",
       "experiment": "facetmedia",
       "variant": "night",
-      "width": 372,
+      "width": 365,
       "height": 450,
       "source": "machines/facetmedia-night-900.webp",
       "alt": "",
@@ -2853,7 +2853,7 @@
       "kind": "machine-mask",
       "experiment": "gitkit",
       "variant": "day",
-      "width": 453,
+      "width": 444,
       "height": 450,
       "source": "machines/gitkit-day-900.webp",
       "alt": "",
@@ -2865,7 +2865,7 @@
       "kind": "machine-mask",
       "experiment": "gitkit",
       "variant": "night",
-      "width": 455,
+      "width": 444,
       "height": 450,
       "source": "machines/gitkit-night-900.webp",
       "alt": "",
@@ -2877,7 +2877,7 @@
       "kind": "machine-mask",
       "experiment": "quorum",
       "variant": "day",
-      "width": 392,
+      "width": 390,
       "height": 450,
       "source": "machines/quorum-day-900.webp",
       "alt": "",
@@ -2889,7 +2889,7 @@
       "kind": "machine-mask",
       "experiment": "quorum",
       "variant": "night",
-      "width": 392,
+      "width": 390,
       "height": 450,
       "source": "machines/quorum-night-900.webp",
       "alt": "",
@@ -2901,7 +2901,7 @@
       "kind": "machine-mask",
       "experiment": "letria",
       "variant": "day",
-      "width": 421,
+      "width": 430,
       "height": 450,
       "source": "machines/letria-day-900.webp",
       "alt": "",
@@ -2913,7 +2913,7 @@
       "kind": "machine-mask",
       "experiment": "letria",
       "variant": "night",
-      "width": 420,
+      "width": 430,
       "height": 450,
       "source": "machines/letria-night-900.webp",
       "alt": "",

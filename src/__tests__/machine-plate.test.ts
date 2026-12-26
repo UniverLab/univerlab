@@ -19,11 +19,11 @@ describe('machine plates: manifest helpers', () => {
     expect(canopyNight).toContain('611w');
     expect(canopyNight).toMatch(/machines\/canopy-night-450\.avif 306w/);
     expect(canopyNight).toMatch(/machines\/canopy-night-900\.avif 611w/);
-    expect(srcsetFor('gitkit', 'night', 'webp')).toContain('728w');
+    expect(srcsetFor('gitkit', 'night', 'webp')).toContain('889w');
   });
 
   it('reserves the image box from the 450 px WebP entry', () => {
-    expect(plate('quorum', 'day')).toEqual({ w: 392, h: 450 });
+    expect(plate('quorum', 'day')).toEqual({ w: 390, h: 450 });
     expect(plate('canopy', 'night')).toEqual({ w: 306, h: 450 });
   });
 
