@@ -46,7 +46,7 @@ const pairEager = eager && !single;
     const exposed = single || which === 'day';
     const avif = srcsetFor(id, which, 'avif');
     const webp = srcsetFor(id, which, 'webp');
-    const fallback = `/bench/machines/${id}-${which}-450.webp`;
+    const fallback = `/bench/plates-v3/${id}-${which}-450.webp`;
     return single ? (
       <picture class:list={['machine-pic', `machine-${which}`]}>
         <source srcset={avif} sizes={sizes} type="image/avif" />
