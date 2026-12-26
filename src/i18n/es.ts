@@ -878,7 +878,7 @@ export const es: Dict = {
       technical: ['Equipos técnicos e ingeniería', 'Auditoría de sistemas agénticos, seguridad operativa y evidencia reproducible.'],
     },
     label: 'EL BANCO DE TRABAJO',
-    machineAlt: 'Banco de trabajo grabado con un manómetro, una gradilla de tubos, una prensa pequeña y formones',
+    machineAlt: 'Banco de trabajo de roble grabado, con una prensa granate de sujeción, una fila de herramientas de mano y otra prensa pequeña de tornillo',
     head: 'Tu negocio puede tener sus propias herramientas, sin contratar un equipo de desarrollo.',
     headEm: 'sus propias herramientas',
     intro: 'Antes eso era solo para compañías grandes. Este laboratorio soy yo: te dejo montada y afinada una fábrica de software para pasar de la intención a la funcionalidad. La primera aplicación la construyo contigo, y tu negocio queda con el procedimiento para mejorarla, cambiarla y agregarle cosas. Cada cierto tiempo vuelvo a afinar el criterio para que no se vuelva un problema.',

@@ -243,7 +243,7 @@ describe('basamento EXP-010', () => {
     for (const ink of ['day', 'night']) {
       for (const px of [450, 900]) {
         for (const ext of ['webp', 'avif']) {
-          const file = `machines/basamento-${ink}-${px}.${ext}`;
+          const file = `plates-v3/basamento-${ink}-${px}.${ext}`;
           const asset = MANIFEST.assets.find((a) => a.file === file);
           expect(asset).toBeDefined();
           expect(asset?.kind).toBe('machine');
@@ -251,7 +251,7 @@ describe('basamento EXP-010', () => {
           expect(asset?.height).toBe(px);
         }
       }
-      expect(MANIFEST.assets.find((a) => a.file === `machines/basamento-${ink}-mask-450.webp`)?.kind).toBe('machine-mask');
+      expect(MANIFEST.assets.find((a) => a.file === `plates-v3/basamento-${ink}-mask-450.webp`)?.kind).toBe('machine-mask');
     }
   });
 

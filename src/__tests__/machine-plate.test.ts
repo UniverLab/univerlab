@@ -15,20 +15,20 @@ const LAYOUT = readFileSync(resolve(__dirname, '../layouts/ExperimentLayout.astr
 describe('machine plates: manifest helpers', () => {
   it('offers the 450 and 900 variants with manifest widths as w descriptors', () => {
     const canopyNight = srcsetFor('canopy', 'night', 'avif');
-    expect(canopyNight).toContain('306w');
-    expect(canopyNight).toContain('611w');
-    expect(canopyNight).toMatch(/machines\/canopy-night-450\.avif 306w/);
-    expect(canopyNight).toMatch(/machines\/canopy-night-900\.avif 611w/);
-    expect(srcsetFor('gitkit', 'night', 'webp')).toContain('728w');
+    expect(canopyNight).toContain('294w');
+    expect(canopyNight).toContain('588w');
+    expect(canopyNight).toMatch(/plates-v3\/canopy-night-450\.avif 294w/);
+    expect(canopyNight).toMatch(/plates-v3\/canopy-night-900\.avif 588w/);
+    expect(srcsetFor('gitkit', 'night', 'webp')).toContain('889w');
   });
 
   it('reserves the image box from the 450 px WebP entry', () => {
-    expect(plate('quorum', 'day')).toEqual({ w: 392, h: 450 });
-    expect(plate('canopy', 'night')).toEqual({ w: 306, h: 450 });
+    expect(plate('quorum', 'day')).toEqual({ w: 390, h: 450 });
+    expect(plate('canopy', 'night')).toEqual({ w: 294, h: 450 });
   });
 
   it('derives sizes from the plate aspect ratio at 240 and 150 px tall', () => {
-    expect(plateSizes(plate('canopy', 'night'))).toBe('(min-width: 40rem) 163px, 102px');
+    expect(plateSizes(plate('canopy', 'night'))).toBe('(min-width: 40rem) 157px, 98px');
     expect(plateSizes({ w: 392, h: 450 })).toBe('(min-width: 40rem) 209px, 131px');
   });
 });

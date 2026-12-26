@@ -14,7 +14,7 @@ const PLATE = readFileSync(resolve(__dirname, '../components/HeroPlate.astro'), 
 
 describe('hero plate: mask helper', () => {
   it('plateMask finds the silhouette in the manifest', () => {
-    expect(plateMask('canopy', 'night')).toBe('/bench/machines/canopy-night-mask-450.webp');
+    expect(plateMask('canopy', 'night')).toBe('/bench/plates-v3/canopy-night-mask-450.webp');
     expect(() => plateMask('cadspec', 'day')).toThrow(/Unknown machine mask/);
   });
 

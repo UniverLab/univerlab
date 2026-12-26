@@ -874,7 +874,7 @@ export const en = {
       technical: ['Technical teams and engineering', 'Agentic-system audits, operational security and reproducible evidence.'],
     },
     label: 'THE WORKBENCH',
-    machineAlt: 'An engraved workbench with a gauge, a rack of test tubes, a small press and chisels',
+    machineAlt: 'An engraved oak workbench with a garnet vise, a rack of hand tools and a small screw press',
     head: 'Your business can have its own tools, without hiring a development team.',
     headEm: 'its own tools',
     intro: 'That used to be for big companies only. This lab is me: I leave you a software factory, set up and tuned, to go from intention to working feature. I build the first application with you, and your business keeps the procedure to improve it, change it and add to it. Every so often I come back to tune the judgement so it does not become a problem.',

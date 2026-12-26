@@ -6,7 +6,7 @@ export const experiments = {
       tagline:
         'A graph engine for AI coding agents — every harness, one workflow.',
       etymology: '(From <em>canopy</em>, the forest’s crown.)',
-      machineAlt: 'An engraved wooden hive tower with honeycomb panels and bees, worked by a crank at its base',
+      machineAlt: 'An engraved glass observation hive in a wooden frame, bees at work on its teal honeycomb',
       figure: 'A wooden hive where many agents work under one roof, each in its own cell and all in one flow. Like the forest canopy, it does not grow the trees: it covers and orders them so the light reaches every one.',
       thread: {
         problem: 'AI agents',
@@ -135,7 +135,7 @@ export const experiments = {
       tagline:
         'A unified LaTeX workspace — writing, diagrams, and PDFs in one self-contained tool.',
       etymology: '(From Sp. <em>letra</em>, ‘sort, type’.)',
-      machineAlt: 'An engraved wooden printing press with a hand wheel, an ink roller and a pull lever',
+      machineAlt: 'An engraved iron platen press with a flywheel, garnet ink on its round ink disc',
       figure: 'A type press for the age of machines: the manuscript goes in, the printed sheet comes out. With it LaTeX stops being an installer\'s trade and becomes again what it always was, the art of setting a page well.',
       thread: {
         problem: 'LaTeX',
@@ -220,7 +220,7 @@ export const experiments = {
       tagline:
         'Guided git repository setup — hooks, ignores, attributes, and config in one flow.',
       etymology: '(From <em>git</em> and <em>kit</em>, a case of tools.)',
-      machineAlt: 'An engraved wooden winding reel with a hand crank, spooling pink thread into a bowl',
+      machineAlt: 'An engraved sugar-cane mill, one cane passing between two wooden rollers turned by a big wheel, magenta juice pouring into a pot',
       figure: 'A sugar-cane mill that presses the cane to the last drop: that is how GitKit gets everything out of git, with the hooks nobody sets up and the rules everybody forgets in place the same way in every repository.',
       thread: {
         problem: 'repository setup',
@@ -286,7 +286,7 @@ export const experiments = {
       tagline:
         'An interactive wizard that scaffolds and enforces conventions on GitHub repositories.',
       etymology: '(From <em>GitHub</em> and <em>scaffold</em>.)',
-      machineAlt: 'An engraved wooden scaffold tower with ropes, a pulley and a ladder',
+      machineAlt: 'An engraved timber scaffold tower with a pulley, a winch and a ladder, a crate hanging from blue ropes',
       figure: 'Scaffolding raised before the building: it guards the branches, lifts the checks and leaves every repository standing from day one, so whatever is built on top never needs propping up later.',
       thread: {
         problem: 'GitHub repositories',
@@ -459,7 +459,7 @@ export const experiments = {
       need: 'Planning poker usually means a server in the middle — an account to create, a room to host, one more tool between you and a number.',
       tagline: 'Serverless planning poker — share a link, estimate together, no sign-up.',
       etymology: '(From Latin <em>quorum</em>, ‘of whom’.)',
-      machineAlt: 'An engraved brass siphon apparatus with a flask of dark liquid, pipes and a hand wheel',
+      machineAlt: 'An engraved balance siphon coffee maker: a glass of amber coffee, a metal boiler and a spirit burner',
       figure: 'A balance siphon coffee maker: the water rises, meets the coffee and, when the weight evens out, the flame goes out by itself; nobody has to serve it. That is how Quorum estimates: everyone puts down a number at once and the agreement comes out on its own, with no server in between.',
       thread: {
         problem: 'estimation',
@@ -508,7 +508,7 @@ export const experiments = {
       need: 'An agent can ask for a voice, a model or an image, but it cannot hear, see or measure what came back. The tool has to say whether the result passed.',
       tagline: 'Creation tools for agents, each in its own pinned environment, with every result verified.',
       etymology: '(From French <em>facette</em>, the small face of a cut stone, and Latin <em>media</em>.)',
-      machineAlt: 'An engraved gem-cutting machine holding a yellow stone, with an angle gauge and a crank',
+      machineAlt: 'An engraved gem-cutting machine holding a yellow stone over its lap, with an angle gauge and a crank',
       figure: 'A gem faceting machine: the rough stone goes in and comes out cut face by face, and each face is measured before the next one is polished.',
       thread: {
         problem: 'agents that make media blind',

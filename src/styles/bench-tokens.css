@@ -73,7 +73,7 @@
   /* The lab's emphasis: the wax seal, the status marks, the sponsor heart, links on paper. */
   --bench-emphasis: var(--bench-c-garnet);
   /* Which plate variant to load: components read this to choose
-     public/bench/machines/<id>-day-* or -night-* (value is a string, not a colour). */
+     public/bench/plates-v3/<id>-day-* or -night-* (value is a string, not a colour). */
   --bench-plate-variant: 'day';
   /* Console card + slips (the catalog card palette and the taped paper
      notices): cream stock, garnet header line, faint blue rules, sepia ink. */

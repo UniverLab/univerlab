@@ -264,16 +264,16 @@ describe('lab page (newspaper pages 2 and 3)', () => {
   });
 
   it('sets display art from the lab assets: machine plates for experiments, a postcard crop otherwise', () => {
-    expect(displayArt('canopy')).toBe('/bench/machines/canopy-day-900.webp');
+    expect(displayArt('canopy')).toBe('/bench/plates-v3/canopy-day-900.webp');
     expect(displayArt('general')).toBe('/bench/postcards/status-day-800.webp');
     expect(displayArt('unknown-thing')).toBe('/bench/postcards/status-day-800.webp');
-    expect(displayArtSize('canopy')).toEqual({ width: 611, height: 900 });
-    expect(displayArtSize('letria')).toEqual({ width: 842, height: 900 });
+    expect(displayArtSize('canopy')).toEqual({ width: 588, height: 900 });
+    expect(displayArtSize('letria')).toEqual({ width: 859, height: 900 });
     expect(displayArtSize('general')).toEqual({ width: 800, height: 450 });
     const html = labPageHtml(entries, 'en');
     // The newest release belongs to canopy: its display notice carries the plate,
     // lazy with its dimensions reserved like the cuts.
-    expect(html).toContain('<figure class="photo notice-art"><div class="print"><img src="/bench/machines/canopy-day-900.webp" alt="" width="611" height="900" loading="lazy" decoding="async">');
+    expect(html).toContain('<figure class="photo notice-art"><div class="print"><img src="/bench/plates-v3/canopy-day-900.webp" alt="" width="588" height="900" loading="lazy" decoding="async">');
     expect(html).toContain('loading="lazy"');
   });
 
@@ -376,7 +376,7 @@ describe('lab page (newspaper pages 2 and 3)', () => {
     // The lead carries the machine plate instead of a cut.
     const leadStart = html.indexOf('lead-story');
     const leadArticle = html.slice(html.lastIndexOf('<article', leadStart), html.indexOf('</article>', leadStart));
-    expect(leadArticle).toContain('/bench/machines/canopy-day-900.webp');
+    expect(leadArticle).toContain('/bench/plates-v3/canopy-day-900.webp');
     expect(leadArticle).not.toContain('notice-cut');
     // The repeat-topic tail goes without one.
     const oddStart = html.lastIndexOf('<article', html.indexOf('>Odd</h3>'));
@@ -391,7 +391,7 @@ describe('lab page (newspaper pages 2 and 3)', () => {
     const leadStart = html.indexOf('lead-story');
     const lead = html.slice(html.lastIndexOf('<article', leadStart), html.indexOf('</article>', leadStart));
     expect(lead).toContain('Latest launch');
-    expect(lead).toContain('/bench/machines/canopy-day-900.webp');
+    expect(lead).toContain('/bench/plates-v3/canopy-day-900.webp');
     expect(lead).toContain('Second.');
     // A rule closes the lead; a ribbon opens page 2.
     expect(html).toContain('class="classifieds-rule"');

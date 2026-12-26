@@ -100,14 +100,14 @@ describe('alt contract on the built pages', () => {
 
   it('never ships an empty alt on a machine illustration shown as a picture', () => {
     const silent = imgs.filter(
-      (img) => img.src.includes('/bench/machines/') && !img.hidden && img.alt === '',
+      (img) => img.src.includes('/bench/plates-v3/') && !img.hidden && img.alt === '',
     );
     expect(
       silent.map((img) => `${img.file.replace(root, '')}: ${img.src}`),
     ).toEqual([]);
     // Guard against a vacuous pass: the built site must actually describe machines.
     const described = imgs.filter(
-      (img) => img.src.includes('/bench/machines/') && !img.hidden && (img.alt ?? '') !== '',
+      (img) => img.src.includes('/bench/plates-v3/') && !img.hidden && (img.alt ?? '') !== '',
     );
     expect(described.length).toBeGreaterThan(0);
   });
