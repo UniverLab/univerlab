@@ -57,11 +57,8 @@ describe('home: no dotted background anywhere', () => {
   it('the built home (en and es) ships no background canvas element', () => {
     for (const html of [builtEn, builtEs]) {
       expect(html).not.toContain(BG_ELEMENT);
-      // The lantern moved to the projection room, and its film grain with it.
+      // The lantern and its film grain are gone with the projection room.
       expect(html).not.toContain('<canvas class="film"');
-    }
-    for (const p of ['experiments/index.html', 'es/experiments/index.html']) {
-      expect(readFileSync(join(root, 'dist', p), 'utf8')).toContain('<canvas class="film"');
     }
   });
 
@@ -78,7 +75,6 @@ describe('home: no dotted background anywhere', () => {
       'manifesto/index.html',
       'es/manifesto/index.html',
       'contributors/index.html',
-      'experiments/index.html',
       'roadmap/index.html',
       'api/index.html',
       'es/api/index.html',

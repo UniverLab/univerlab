@@ -29,8 +29,6 @@ interface BuiltPage {
 const pages: BuiltPage[] = [
   { file: join(dist, 'index.html'), lang: 'en' },
   { file: join(dist, 'es', 'index.html'), lang: 'es' },
-  { file: join(dist, 'experiments', 'index.html'), lang: 'en' },
-  { file: join(dist, 'es', 'experiments', 'index.html'), lang: 'es' },
 ];
 
 /** Every experiment page ships in both languages (the archived one ships none). */

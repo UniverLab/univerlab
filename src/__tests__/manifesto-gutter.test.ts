@@ -65,7 +65,7 @@ const LEAK = /main#main[^{}]*\{[^}]*padding-inline-start:\s*(?!0(?:[;\s}]))[^;}]
 const GUTTER = /@media[^{]*1100px[^{]*\{[\s\S]{0,800}?\.m-body[^{]*\{[^}]*grid-template-columns:\s*13\.5rem/;
 
 describe('manifesto rail gutter stays on the manifesto', () => {
-  it.each([['/', 'index.html'], ['/experiments/', 'experiments/index.html'], ['/canopy/', 'canopy/index.html']])(
+  it.each([['/', 'index.html'], ['/manifesto/', 'manifesto/index.html'], ['/canopy/', 'canopy/index.html']])(
     'gives main#main no start padding on %s',
     (_label, pageFile) => {
       for (const css of linkedCss(pageFile)) {

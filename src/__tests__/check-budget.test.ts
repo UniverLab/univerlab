@@ -170,10 +170,7 @@ describe('budgetedPages', () => {
     }
   });
 
-  it('gives /experiments/ 1,210 KB and the static sections 800 KB', () => {
-    // Re-reviewed 2026-11-10: the ninth plate (facetmedia EXP-009) added ~44 KB.
-    expect(byRoute.get('/experiments/')).toBe(1210 * KB);
-    expect(byRoute.get('/es/experiments/')).toBe(1210 * KB);
+  it('gives the static sections 800 KB', () => {
     for (const route of ['/roadmap/', '/manifesto/', '/contributors/']) {
       expect(byRoute.get(route)).toBe(800 * KB);
     }

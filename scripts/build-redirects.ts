@@ -58,6 +58,10 @@ const MAX_RULES = 2100;
  * the redirect response's own Location.
  */
 export const STATIC_RULES: readonly string[] = [
+  '/experiments /#encyclopedia 301',
+  '/experiments/ /#encyclopedia 301',
+  '/es/experiments /es/#encyclopedia 301',
+  '/es/experiments/ /es/#encyclopedia 301',
   '/experiments/:id /:id/ 301',
   '/es/experiments/:id /es/:id/ 301',
   '/cadspec/docs/* /archive#exp-005 301',

@@ -168,11 +168,6 @@ export const es: Dict = {
     frontis: {
       sub: 'Laboratorio computacional abierto',
     },
-    plate: {
-      lead: 'Lámina I',
-      title: 'La linterna del laboratorio',
-    },
-    lanternLink: 'Verlos en la sala de proyección →',
     workbench: {
       kicker: 'El Banco de trabajo',
       text: 'Herramientas abiertas; opero este taller solo. Agenda 15 min gratis conmigo para auditorías, consultas o agentes.',
@@ -180,24 +175,6 @@ export const es: Dict = {
     },
     about: {
       kicker: 'Acerca del laboratorio',
-    },
-    lantern: {
-      pause: 'Pausar la linterna',
-      resume: 'Reanudar la linterna',
-      paused: 'En pausa',
-      benchLabel: 'La sala: apunta a una máquina para proyectarla, haz clic para abrir su página.',
-      alt: 'Una linterna mágica grabada que proyecta sobre una pantalla de tela',
-      open: ' · haz clic en la pantalla para abrirlo',
-      worldHint: {
-        canopy: 'siembra el autómata del panal',
-        letria: 'el cursor es el rodillo de tinta',
-        gitkit: 'detente sobre la caña y espiga en rosa',
-        ghscaff: 'la linterna dibuja el andamio',
-        'astro-denoise': 'el cielo gira; el cursor lo desplaza',
-        demostage: 'el cursor es la manivela del galope',
-        quorum: 'el cursor revela la lámina del dibujante',
-        facetmedia: 'deja quieto el cursor y el brazo talla una gema',
-      },
     },
     lineage: {
       kicker: '01 — Origen',
@@ -593,7 +570,6 @@ export const es: Dict = {
     api: 'Un conjunto grabado de tubos acústicos con boquillas de latón sobre un escritorio de madera, unidos por una red de tuberías acodadas',
     archive: 'Una vitrina de cristal grabada con fundas de tela sobre instrumentos de latón en sus baldas y un zócalo tallado debajo',
     contributors: 'Una sala de reuniones grabada con una mesa larga que sostiene un libro abierto, sillas a ambos lados y tres marcos vacíos',
-    experiments: 'Una pared grabada de cajones etiquetados con una escalera apoyada al lado',
     feed: 'Un escritorio grabado con una prensa de copiar, una máquina de escribir y hojas impresas en un alambre',
     logbook: 'Un registro encuadernado grabado abierto sobre un pupitre inclinado, una pluma sobre las páginas y una pequeña campana de latón al lado',
     manifesto: 'Una cúpula de observatorio grabada abierta a las estrellas con un telescopio sobre un trípode',
@@ -612,7 +588,7 @@ export const es: Dict = {
     line: 'Esta página no está en ningún mapa. Más allá de aquí, solo monstruos.',
     alt: 'Una carta náutica antigua grabada que se desvanece en papel en blanco, donde un kraken gigante sale de las olas',
     back: '← Volver a la sala',
-    lantern: 'La sala de proyección →',
+    encyclopedia: 'La enciclopedia →',
   },
   roadmap: {
     lanes: { now: 'Ahora', next: 'Siguiente', later: 'Después', idea: 'Idea', done: 'Hecho' },
@@ -703,13 +679,6 @@ export const es: Dict = {
     mcpConfigLabel: 'O en la configuración JSON de cualquier cliente MCP',
     mcpCardLabel: 'Server Card',
     mcpCardNote: 'La Server Card de MCP (SEP-2127) que anuncia este servidor a los agentes.',
-  },
-  lanternRoom: {
-    title: 'Experimentos — la linterna de UniverLab, cada herramienta proyectada',
-    description:
-      'La linterna mágica del laboratorio: señala una máquina para proyectar su experimento y abre su página. Cada herramienta abierta e investigación de UniverLab.',
-    head: 'La sala de proyección',
-    intro: 'Señala una máquina y la linterna la proyecta. Haz clic para abrir su página.',
   },
   encyclopedia: {
     tome: 'Volumen I · Los experimentos del laboratorio',

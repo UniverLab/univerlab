@@ -102,12 +102,6 @@ describe('page openings', () => {
     }
   });
 
-  it('drops the postcard from /experiments so the room shares one centred axis', () => {
-    const src = read('src/views/Experiments.astro');
-    expect(src).not.toContain('Postcard');
-    expect(src).not.toContain('page-open');
-  });
-
   it('lays the opening out in global.css: card above h1 on mobile, two columns from 64rem', () => {
     expect(globalCss).toContain('.page-open');
     expect(globalCss).toContain('min(22rem, 100%)');
@@ -176,9 +170,9 @@ describe('Watermark component', () => {
 });
 
 describe('postcards dictionary', () => {
-  const keys = ['api', 'archive', 'audit', 'contributors', 'experiments', 'feed', 'logbook', 'manifesto', 'not-found', 'roadmap', 'sign', 'status', 'today'];
+  const keys = ['api', 'archive', 'audit', 'contributors', 'feed', 'logbook', 'manifesto', 'not-found', 'roadmap', 'sign', 'status', 'today'];
 
-  it('has the same 13 keys in both languages', () => {
+  it('has the same 12 keys in both languages', () => {
     expect(Object.keys(en.postcards).sort()).toEqual([...keys].sort());
     expect(Object.keys(es.postcards).sort()).toEqual([...keys].sort());
   });

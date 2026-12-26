@@ -880,6 +880,22 @@ export function checkDocsExcluded(dist = DIST): Failure[] {
   return failures;
 }
 
+/** A link to the retired projection room, in either language. */
+const ROOM_LINK = /href="[^"]*?\/(?:es\/)?experiments(?:\/|#|\?|")/;
+/** A file the projection room alone loaded: its clips, lantern frames and postcards. */
+const ROOM_ASSET = /\/bench\/(?:clips\/|live\/lantern-|postcards\/experiments-)/;
+
+/** No built page links the retired /experiments room or requests a file it alone used. */
+export function checkRemovedRoutes(dist = DIST): Failure[] {
+  const failures: Failure[] = [];
+  for (const file of globSync('**/*.html', { cwd: dist })) {
+    const html = readFileSync(resolve(dist, file), 'utf-8');
+    if (ROOM_LINK.test(html)) failures.push(`${file}: links to the removed /experiments room`);
+    if (ROOM_ASSET.test(html)) failures.push(`${file}: requests a removed projection-room file`);
+  }
+  return failures;
+}
+
 export function checkAll(dist = DIST): Failure[] {
   return [
     ...checkSitemap(dist),
@@ -895,6 +911,7 @@ export function checkAll(dist = DIST): Failure[] {
     ...checkJsonLd(dist),
     ...checkDocsPages(dist),
     ...checkFinalUrls(dist, redirectSources(dist)),
+    ...checkRemovedRoutes(dist),
   ];
 }
 

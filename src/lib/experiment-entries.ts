@@ -1,4 +1,4 @@
-/** The entry list of /experiments — one row per registry experiment, in registry (EXP) order.
+/** The entry list of the encyclopedia on the home — one row per registry experiment, in registry (EXP) order.
  *  Pure data: the view renders it, the jest test checks it.
  *
  *  `includeArchived: false` lists only live experiments — the homepage grid,
