@@ -105,7 +105,8 @@ export const STATIC_RULES: readonly string[] = [
   '/es/workbench/book /es/workbench/#primera-llamada 301',
   '/es/workbench/book/ /es/workbench/#primera-llamada 301',
   '/es/workbench/book/index.md /es/workbench/index.md 301',
-  '/bench/machines/* /bench/plates-v3/:splat 301',
+  '/bench/machines/* /bench/plates-v4/:splat 301',
+  '/bench/plates-v3/* /bench/plates-v4/:splat 301',
   // Docs are English-only, so the Spanish spellings Google crawled are a
   // whole-segment mistake: send them to the English page rather than 404.
   '/es/:id/docs/* /:id/docs/:splat 301',

@@ -6,7 +6,7 @@ export const experiments = {
       tagline:
         'A graph engine for AI coding agents — every harness, one workflow.',
       etymology: '(From <em>canopy</em>, the forest’s crown.)',
-      machineAlt: 'An engraved glass observation hive in a wooden frame, bees at work on its teal honeycomb',
+      machineAlt: 'An engraved glass observation hive: four wooden frames hang side by side, bees at work on the teal honeycomb of the nearest one',
       figure: 'A wooden hive where many agents work under one roof, each in its own cell and all in one flow. Like the forest canopy, it does not grow the trees: it covers and orders them so the light reaches every one.',
       thread: {
         problem: 'AI agents',
