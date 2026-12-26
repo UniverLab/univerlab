@@ -295,7 +295,7 @@ describe('Footer — two grouped link headings', () => {
   });
 
   it('the footer keeps its links', () => {
-    for (const href of ['/experiments', '/archive', '/roadmap/', '/manifesto', '/contributors', '/workbench', '/newspaper', '/api', '/privacy', '/terms', 'https://github.com/UniverLab', 'https://github.com/sponsors/JheisonMB', 'https://x.com/UniverLab', 'https://bsky.app/profile/univerlab.bsky.social']) {
+    for (const href of ['/#encyclopedia', '/archive', '/roadmap/', '/manifesto', '/contributors', '/workbench', '/newspaper', '/api', '/privacy', '/terms', 'https://github.com/UniverLab', 'https://github.com/sponsors/JheisonMB', 'https://x.com/UniverLab', 'https://bsky.app/profile/univerlab.bsky.social']) {
       expect(src).toContain(href);
     }
     expect(src).not.toContain('/status/');

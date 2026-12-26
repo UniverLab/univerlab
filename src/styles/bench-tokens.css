@@ -75,8 +75,6 @@
   /* Which plate variant to load: components read this to choose
      public/bench/machines/<id>-day-* or -night-* (value is a string, not a colour). */
   --bench-plate-variant: 'day';
-  /* Lantern clips by day: as they are (light screen). */
-  --bench-clip-filter: none;
   /* Console card + slips (the catalog card palette and the taped paper
      notices): cream stock, garnet header line, faint blue rules, sepia ink. */
   --bench-card: #fbf6ea;
@@ -101,8 +99,6 @@
   --bench-copper: var(--accent-secondary);
   --bench-emphasis: #e0a2a6;
   --bench-plate-variant: 'night';
-  /* Lantern clips by night: negative that keeps each accent's hue. */
-  --bench-clip-filter: invert(1) hue-rotate(180deg);
   /* Console card by night: a shade deeper stock; ink and sepia stay put. */
   --bench-card: #e6decb;
   --bench-card-rule: #a9b8c4;
@@ -123,7 +119,6 @@
     --bench-copper: var(--accent-secondary);
     --bench-emphasis: #e0a2a6;
     --bench-plate-variant: 'night';
-    --bench-clip-filter: invert(1) hue-rotate(180deg);
     --bench-card: #e6decb;
     --bench-card-rule: #a9b8c4;
     --bench-card-head: #a3343c;

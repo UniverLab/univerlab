@@ -161,11 +161,6 @@ export const en = {
     frontis: {
       sub: 'Open computational laboratory',
     },
-    plate: {
-      lead: 'Plate I',
-      title: 'The lab’s lantern',
-    },
-    lanternLink: 'See them in the projection room →',
     workbench: {
       kicker: 'The Workbench',
       text: 'Tools are open; I run this lab solo. Book a free 15-min call with me for audits, counsel, or agent systems.',
@@ -173,24 +168,6 @@ export const en = {
     },
     about: {
       kicker: 'About the lab',
-    },
-    lantern: {
-      pause: 'Pause the lantern',
-      resume: 'Resume the lantern',
-      paused: 'Paused',
-      benchLabel: 'The room: point at a machine to project it, click to open its page.',
-      alt: 'An engraved magic lantern projecting onto a cloth screen',
-      open: ' · click the screen to open it',
-      worldHint: {
-        canopy: 'seeds the hive automaton',
-        letria: 'the cursor is the ink roller',
-        gitkit: 'linger on the reed and it ears in pink',
-        ghscaff: 'the lantern draws the scaffold',
-        'astro-denoise': 'the sky turns; the cursor shifts it',
-        demostage: 'the cursor is the gallop crank',
-        quorum: 'the cursor reveals the draughtsman’s plate',
-        facetmedia: 'rest the cursor and the arm cuts a gem',
-      },
     },
     lineage: {
       kicker: '01 — Origin',
@@ -587,7 +564,6 @@ export const en = {
     api: 'An engraved set of speaking tubes with brass mouthpieces above a wooden desk, joined by a network of bent pipes',
     archive: 'An engraved glass-front cabinet with dust sheets draped over brass instruments on its shelves and a carved plinth below',
     contributors: 'An engraved meeting room with a long table holding an open ledger, chairs along both sides and three empty picture frames',
-    experiments: 'An engraved wall of labelled drawers with a leaning ladder beside them',
     feed: 'An engraved desk with a duplicating press, a typewriter and printed sheets on a wire',
     logbook: 'An engraved bound register open on a slanted desk, a quill resting across the pages and a small brass bell beside it',
     manifesto: 'An engraved observatory dome open to the stars with a telescope on a tripod',
@@ -606,7 +582,7 @@ export const en = {
     line: 'This page is on no map. Beyond here, only monsters.',
     alt: 'An antique engraved sea chart fading into blank parchment, where a giant kraken rises from the waves',
     back: '← Back to the hall',
-    lantern: 'The projection room →',
+    encyclopedia: 'The encyclopedia →',
   },
   roadmap: {
     lanes: { now: 'Now', next: 'Next', later: 'Later', idea: 'Idea', done: 'Done' },
@@ -699,13 +675,6 @@ export const en = {
     mcpConfigLabel: 'Or in any MCP client’s JSON config',
     mcpCardLabel: 'Server Card',
     mcpCardNote: 'The MCP Server Card (SEP-2127) that advertises this server to agents.',
-  },
-  lanternRoom: {
-    title: 'Experiments — the UniverLab lantern, every tool projected',
-    description:
-      'The lab’s magic lantern: point at a machine to project its experiment on the screen, then open its page. Every open tool and research project of UniverLab.',
-    head: 'The projection room',
-    intro: 'Point at a machine and the lantern projects it. Click it to open its page.',
   },
   encyclopedia: {
     tome: 'Volume I · The lab’s experiments',

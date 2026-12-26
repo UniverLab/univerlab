@@ -26,11 +26,10 @@ module.exports = {
     '!src/**/*.d.ts',
     '!src/**/node_modules/**',
     // Browser render glue: canvas/rAF/DOM paint that jsdom cannot execute
-    // (the lantern projector, the per-experiment fondos, the CRT transition,
-    // the mail fold, the observatory crosshair, the mailbox wiring). Their
-    // pure logic lives in src/lib/* and IS measured here; these modules are
-    // held by source-pinning tests (home-lantern.test.ts et al.).
-    '!src/scripts/lantern.ts',
+    // (the per-experiment fondos, the CRT transition, the mail fold, the
+    // observatory crosshair, the mailbox wiring). Their pure logic lives in
+    // src/lib/* and IS measured here; these modules are held by source-pinning
+    // tests (home-page.test.ts et al.).
     '!src/scripts/crt.ts',
     '!src/scripts/crt-restore.ts',
     '!src/scripts/mail.ts',

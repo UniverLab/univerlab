@@ -1,8 +1,6 @@
 /** The home's own chrome: the engraved imprint and the horizon's mask gap.
  *
- *  Both used to run inside startLantern() while the lantern lived on the home.
- *  The lantern moved to /experiments, so they live here and the home mounts
- *  them directly; /experiments has neither #imprint nor a horizon.
+ *  The home mounts them directly; no other page has #imprint or a horizon.
  */
 import { formatSolLabel } from '../lib/mission-time';
 

@@ -9,7 +9,6 @@ import {
   switchLangPath,
   languages,
 } from '../i18n';
-import { experiments } from '../lib/experiments';
 import Mailbox from './Mailbox.astro';
 import { iconSvg } from '../lib/icon-svg';
 import { heart, menu, xIcon } from '../lib/icons';
@@ -30,19 +29,7 @@ const lang = getLang(Astro.url);
 const t = useTranslations(lang);
 const path = Astro.url.pathname;
 
-// Experiments now live at the root (/canopy, /canopy/docs, …). Detect when the
-// current page is one so the "Experiments" nav item still lights up.
-const seg = path.replace(/^\/es(?=\/|$)/, '').split('/').filter(Boolean)[0] ?? '';
-const onExperiment = experiments.some((e) => e.id === seg);
-
-// Docs pages light up the Experiments entry too.
-// Docs are circadian like the rest of the site — no manual theme toggle.
-const docsMatch = path.match(/^\/([^/]+)\/docs/);
-const docExp = docsMatch ? experiments.find((e) => e.id === docsMatch[1]) : undefined;
-const isDocs = !!docExp;
-
 const nav = [
-  { href: localizePath('/experiments', lang), label: t.nav.experiments, exp: true },
   { href: localizePath('/manifesto', lang), label: t.nav.manifesto },
   { href: '/roadmap/', label: t.nav.roadmap }, // English-only page, no /es twin
   { href: localizePath('/contributors', lang), label: t.nav.people },
@@ -61,9 +48,7 @@ function isActive(href: string, current: string): boolean {
   return current === href || current.startsWith(href);
 }
 
-// The Experiments entry is a plain link to the encyclopedia; it lights up on
-// the encyclopedia itself, on any experiment page and on experiment docs.
-const navActive = (item: any) => !item.ext && (isActive(item.href, path) || (item.exp && (onExperiment || isDocs)));
+const navActive = (item: any) => !item.ext && isActive(item.href, path);
 
 // Wave strip along the bottom of the collapsed menu — several short signals
 // drifting at different speeds and phases, like overlapping traffic. Each is a

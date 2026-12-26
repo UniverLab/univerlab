@@ -81,6 +81,11 @@
 
 # Removed routes. Pages takes the first match, so the specific retired routes
 # stay above the /es/:id/docs/* catch-all at the bottom.
+# The projection room is gone: its addresses lead to the encyclopedia on the home.
+/experiments /#encyclopedia 301
+/experiments/ /#encyclopedia 301
+/es/experiments /es/#encyclopedia 301
+/es/experiments/ /es/#encyclopedia 301
 /experiments/:id /:id/ 301
 /es/experiments/:id /es/:id/ 301
 /cadspec/docs/* /archive#exp-005 301

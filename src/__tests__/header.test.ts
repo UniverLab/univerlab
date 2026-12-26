@@ -8,15 +8,22 @@ import { moonSVG, SUN_SRC } from '../lib/moon-svg';
 const HEADER = resolve(__dirname, '..', 'components', 'Header.astro');
 const src = readFileSync(HEADER, 'utf8');
 
-describe('Header experiments link', () => {
-  it('links the Experiments nav entry to the localized encyclopedia, before Manifesto', () => {
-    // The nav entry is an ordinary link whose href localizes /experiments …
-    const expIdx = src.indexOf("href: localizePath('/experiments', lang)");
-    expect(expIdx).toBeGreaterThan(-1);
-    // … and it stays first, before the Manifesto entry.
-    const manifestoIdx = src.indexOf('t.nav.manifesto');
+describe('Header menu without the projection room', () => {
+  it('has no Experiments entry and leads with Manifesto', () => {
+    expect(src).not.toContain("localizePath('/experiments'");
+    expect(src).not.toContain('t.nav.experiments');
+    expect(src).not.toMatch(/exp:\s*true/);
+    const manifestoIdx = src.indexOf("href: localizePath('/manifesto', lang)");
     expect(manifestoIdx).toBeGreaterThan(-1);
-    expect(expIdx).toBeLessThan(manifestoIdx);
+    expect(src.indexOf("href: localizePath('/manifesto', lang)")).toBeLessThan(src.indexOf("href: localizePath('/workbench', lang)"));
+  });
+
+  it('lights no menu entry on tool pages or tool docs', () => {
+    expect(src).not.toContain('onExperiment');
+    expect(src).not.toContain('isDocs');
+    expect(src).not.toContain('experiments.some');
+    expect(src).not.toMatch(/from '\.\.\/lib\/experiments'/);
+    expect(src).toMatch(/const navActive = \(item: any\) => !item\.ext && isActive\(item\.href, path\);/);
   });
 
   it('links the Workbench nav entry after People and before The Observable', () => {
@@ -29,16 +36,6 @@ describe('Header experiments link', () => {
     expect(src).toContain("href: localizePath('/workbench', lang)");
   });
 
-  it('renders <a href="/experiments/"> in English and <a href="/es/experiments/"> in Spanish', () => {
-    // The one nav entry builds its href from localizePath('/experiments', lang)
-    // (asserted above), so the anchor the shared header renders per language is…
-    expect(src).toContain("href: localizePath('/experiments', lang)");
-    expect(`<a href="${localizePath('/experiments', 'en')}">`).toBe('<a href="/experiments/">');
-    expect(`<a href="${localizePath('/experiments', 'es')}">`).toBe('<a href="/es/experiments/">');
-    // … and it is never hardcoded to the English-only path (the Spanish page
-    // would then link back into the English encyclopedia).
-    expect(src).not.toMatch(/href=["']\/experiments/);
-  });
 
   it('renders no dropdown in either language: no exp-panel, exp-wrap, exp-trigger, exp-caret, setExpOpen or liveExperiments', () => {
     for (const s of ['exp-panel', 'exp-wrap', 'exp-trigger', 'exp-caret', 'setExpOpen', 'liveExperiments']) {
@@ -46,11 +43,7 @@ describe('Header experiments link', () => {
     }
   });
 
-  it('lights the link on the encyclopedia, experiment pages and experiment docs, and marks it current', () => {
-    // active on /experiments (isActive), any experiment page (onExperiment)
-    // and any experiment docs page (isDocs) …
-    expect(src).toContain('onExperiment || isDocs');
-    // … with aria-current="page" when lit.
+  it('marks the current menu entry with aria-current, and only the menu entries can light up', () => {
     expect(src).toContain("aria-current={navActive(item as any) ? 'page' : undefined}");
   });
 
