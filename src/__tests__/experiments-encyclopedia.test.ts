@@ -1,5 +1,5 @@
 /**
- * /experiments is the encyclopedia: one entry per registry experiment, in EXP order,
+ * The encyclopedia on the home: one entry per registry experiment, in EXP order,
  * archived entries linking to /archive, every entry with an etymology in both languages.
  * The entry list is checked as data (entryModels); the view is checked to render it.
  */

@@ -9,7 +9,6 @@ Different problems, one method: take work that lives in fragile, manual procedur
 - [Home](https://univerlab.org/): What UniverLab is, the experiment loop, research directions, and the experiment index.
 - [Manifesto — Pensamiento Cósmico](https://univerlab.org/manifesto/): The philosophy behind the lab — a philosophy of the continuity of consciousness, and the values that guide which experiments get built.
 - [Contributors](https://univerlab.org/contributors/): The people and language models behind the lab, and how to contribute.
-- [Experiments](https://univerlab.org/experiments/): Every experiment of the lab, each with its machine: the tools you can install today, the research in progress, and what was archived.
 - [Status](https://univerlab.org/status/): Every experiment with its published version and deploy date, generated at build time from a single versioned file.
 - [Workbench audits](https://univerlab.org/workbench/audits/): What a Workbench audit reviews, how we work, what you receive and what it costs.
 - [Your business’s own tools](https://univerlab.org/workbench/solutions/): What I build for a business that wants its own tools, how I work, what you receive and the starting price.
@@ -49,7 +48,8 @@ Each installable tool page carries a copyable starter prompt under its `#starter
 - Roadmap: https://univerlab.org/roadmap/index.md — every roadmap item by lane (now, next, later, ideas, recently shipped), rendered live from the announcements API on every request.
 - Atom feed: https://announcements.univerlab.org/feed.atom — the same logbook entries, in your reader.
 - Agent catalog: https://univerlab.org/.well-known/ai-catalog.json — what an agent can use here: the API catalog, the Agent Skills index and this file.
-- MCP server: https://univerlab.org/mcp — four read-only tools for agents (roadmap, logbook, about, mission dates). Server Card: https://univerlab.org/.well-known/mcp/server-card.json
+- Site search: https://univerlab.org/.well-known/search?q={query} — one GET request searches every page and heading, best first, answered in Markdown (optional `lang=en` or `lang=es`).
+- MCP server: https://univerlab.org/mcp — read-only tools for agents (roadmap, logbook, about, mission dates, starter prompts, site search). Server Card: https://univerlab.org/.well-known/mcp/server-card.json
 
 ## Legal
 

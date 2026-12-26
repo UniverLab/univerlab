@@ -49,10 +49,11 @@ const skyLines = Array.from({ length: 5 }, (_, i) => ({
         <p class="fr-imprint" id="imprint">{imprint}</p>
       </header>
 
-      <p class="plate-label">{t.encyclopedia.tome}</p>
-      <p class="enc-intro">{t.encyclopedia.intro}</p>
+      <div id="encyclopedia" class="enc-open">
+        <p class="plate-label">{t.encyclopedia.tome}</p>
+        <p class="enc-intro">{t.encyclopedia.intro}</p>
+      </div>
       <Encyclopedia />
-      <p class="lantern-link"><a href={localizePath('/experiments/', lang)}>{t.home.lanternLink}</a></p>
     </section>
 
     <section class="wrap section home-bench" aria-labelledby="t-bench">
@@ -74,7 +75,7 @@ const skyLines = Array.from({ length: 5 }, (_, i) => ({
           <p class="pitch-sub">{t.home.hero.pitchSub}</p>
         </div>
         <div class="hero-cta">
-          <a class="btn" href={localizePath('/experiments', lang)}>{t.home.hero.ctaExperiments}</a>
+          <a class="btn" href={localizePath('/#encyclopedia', lang)}>{t.home.hero.ctaExperiments}</a>
           <a class="btn ghost" href={localizePath('/manifesto', lang)}>{t.home.hero.ctaManifesto}</a>
         </div>
       </div>
@@ -201,7 +202,8 @@ const skyLines = Array.from({ length: 5 }, (_, i) => ({
                  font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase;
                  color: var(--bench-line-soft); }
   .enc-intro { max-width: 42rem; margin: 0 auto 1.5rem; text-align: center; color: var(--ink-dim); }
-  .lantern-link { text-align: center; margin: 2rem 0 0; font-family: var(--font-mono); font-size: 0.85rem; }
+  /* The encyclopedia's opening block: #encyclopedia lands here, clear of the header. */
+  .enc-open { display: grid; justify-items: center; gap: 0.75rem; width: 100%; scroll-margin-top: 1.5rem; }
   .home-bench { display: grid; gap: 0.9rem; justify-items: start; border-block: 1px solid var(--line); padding-block: 2rem; }
   .home-bench-text { margin: 0; max-width: 46rem; font-family: var(--font-serif); font-size: 1.25rem; line-height: 1.45; }
 

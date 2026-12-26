@@ -28,7 +28,7 @@ export function useStarterPrompts(lang: Lang): StarterPromptCopy {
   return lang === 'es' ? esStarterPrompts : enStarterPrompts;
 }
 
-/** Prefix an app-absolute path ("/experiments") for the given language.
+/** Prefix an app-absolute path ("/manifesto") for the given language.
  *  English is unprefixed; Spanish gets a /es prefix.
  *  Every returned path ends with "/" (root stays "/").
  *  Idempotent: passing a Spanish-prefixed path with lang='es' won't double-prefix. */

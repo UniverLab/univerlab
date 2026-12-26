@@ -1,6 +1,7 @@
 import TurndownService from 'turndown';
 import { readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { AGENT_SEARCH } from '../src/lib/search-agent.ts';
 import { globSync } from 'node:fs';
 
 /**
@@ -211,6 +212,12 @@ export function htmlToMarkdown(html: string): string {
   let frontMatter = '---\n';
   if (title) frontMatter += `title: "${title.replace(/[\\"]/g, (c) => '\\' + c)}"\n`;
   if (canonical) frontMatter += `source: "${canonical}"\n`;
+  // The site search, announced to agents (see src/lib/search-agent.ts).
+  frontMatter += 'agent:\n';
+  frontMatter += `  instructions: "${AGENT_SEARCH.instructions}"\n`;
+  frontMatter += `  endpoint: "${AGENT_SEARCH.endpoint}"\n`;
+  frontMatter += `  method: "${AGENT_SEARCH.method}"\n`;
+  frontMatter += `  documentation: "${AGENT_SEARCH.documentation}"\n`;
   frontMatter += '---\n\n';
 
   return frontMatter + markdown;

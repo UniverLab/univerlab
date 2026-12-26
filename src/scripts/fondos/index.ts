@@ -1,8 +1,7 @@
 /** Shared lazy map from experiment id to its engraved background module.
  *
- *  The same map feeds the experiment pages (LiveBackground) and the home's
- *  lantern world mode: the module downloads only on the first hover that
- *  needs it, never with the page. */
+ *  The same map feeds the experiment pages (LiveBackground): the module
+ *  downloads only when its page needs it, never with the page. */
 export const fondoLoaders: Record<string, () => Promise<unknown>> = {
   letria: () => import('./letria'),
   canopy: () => import('./canopy'),

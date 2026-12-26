@@ -1,7 +1,7 @@
 /**
- * Lantern world mode must unmount cleanly: after leaving the screen, no
- * canvas, listener or animation frame of the world may remain. Uses the real
- * runtime (pointerIn/loop/hostCanvas), not mocks — a world that leaked a
+ * A tool page's live background must unmount cleanly: once destroyed, no
+ * canvas, listener or animation frame of it may remain. Uses the real
+ * runtime (pointerIn/loop/hostCanvas), not mocks — a background that leaked a
  * window listener or kept its canvas would fail here.
  */
 import { mount } from '../scripts/fondos/gitkit';
@@ -13,7 +13,7 @@ const rect = (w = 100, h = 80) =>
     toJSON: () => ({}),
   }) as DOMRect;
 
-describe('lantern world unmount', () => {
+describe('live background unmount', () => {
   beforeEach(() => {
     document.body.innerHTML = '';
     jest.spyOn(window, 'requestAnimationFrame').mockImplementation(() => 1);
@@ -34,7 +34,7 @@ describe('lantern world unmount', () => {
     const docRemoveSpy = jest.spyOn(document, 'removeEventListener');
     const fondo = mount(host, { night: false, reduced: false, base: '/bench/fondos/gitkit/' });
 
-    // The world painted into the host …
+    // The background painted into the host …
     expect(host.querySelector('canvas')).not.toBeNull();
 
     // … and reacts to the cursor through the runtime's pointerIn, which
@@ -45,7 +45,7 @@ describe('lantern world unmount', () => {
 
     fondo.destroy();
 
-    // No canvas of the world remains in the host …
+    // No canvas of it remains in the host …
     expect(host.querySelector('canvas')).toBeNull();
     expect(host.childNodes.length).toBe(0);
 
@@ -57,11 +57,11 @@ describe('lantern world unmount', () => {
     const docRemoved = docRemoveSpy.mock.calls.map((call) => call[0]);
     expect(docRemoved).toContain('visibilitychange');
 
-    // A later cursor move reaches no world and throws nothing.
+    // A later cursor move reaches nothing and throws nothing.
     expect(() => window.dispatchEvent(move)).not.toThrow();
   });
 
-  it('a reduced-motion world paints its still frame and destroys cleanly', () => {
+  it('a reduced-motion background paints its still frame and destroys cleanly', () => {
     const host = document.createElement('div');
     document.body.appendChild(host);
     host.getBoundingClientRect = () => rect();

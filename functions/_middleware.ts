@@ -737,6 +737,8 @@ export async function onRequest(context: {
     return Response.redirect(new URL(dest + url.search, url.origin).href, 301);
   }
   if (pathname === '/mcp' || pathname.startsWith('/mcp/')) return next();
+  // The site search for agents answers its own methods and headers (functions/.well-known/search.ts).
+  if (pathname === '/.well-known/search') return next();
 
   // The published-audit shell is only ever filled at request time: asked for
   // directly it answers 404, like a missing page.

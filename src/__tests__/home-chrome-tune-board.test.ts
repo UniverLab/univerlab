@@ -1,7 +1,6 @@
-// Browser glue with zero coverage: the home chrome, the experiment tune
-// transition, and the shared announcements/roadmap board loader.
+// Browser glue with zero coverage: the home chrome and the shared
+// announcements/roadmap board loader.
 import { startHomeChrome } from '../scripts/home-chrome';
-import { tuneNavigate, untune } from '../scripts/tune';
 import { loadBoardData } from '../lib/announcements-client';
 import {
   entriesLineFor,
@@ -86,48 +85,6 @@ describe('startHomeChrome', () => {
     window.dispatchEvent(new Event('resize'));
     await flushFrames();
     expect(document.getElementById('horizon-gap')!.getAttribute('width')).toBe('132.0');
-  });
-});
-
-describe('tuneNavigate / untune', () => {
-  const realMatchMedia = window.matchMedia;
-
-  afterEach(() => {
-    if (realMatchMedia) window.matchMedia = realMatchMedia;
-    else delete (window as unknown as Record<string, unknown>).matchMedia;
-    document.body.innerHTML = '';
-  });
-
-  const stubMotion = (matches: boolean) => {
-    window.matchMedia = jest.fn().mockReturnValue({ matches }) as unknown as typeof window.matchMedia;
-  };
-
-  it('navigates at once without naming a source under reduced motion', () => {
-    stubMotion(true);
-    const source = document.createElement('div');
-    expect(() => tuneNavigate('/exp/alpha', 'alpha', source)).not.toThrow();
-    expect(source.style.getPropertyValue('view-transition-name')).toBe('');
-  });
-
-  it('names the source zoom and navigates otherwise', () => {
-    stubMotion(false);
-    const source = document.createElement('div');
-    expect(() => tuneNavigate('/exp/beta', 'beta', source)).not.toThrow();
-    expect(source.style.getPropertyValue('view-transition-name')).toBe('exp-beta');
-    expect(source.style.getPropertyValue('view-transition-class')).toBe('exp-zoom');
-  });
-
-  it('untune drops the shared names and tolerates an empty page', () => {
-    document.body.innerHTML =
-      '<div id="screen" style="view-transition-name: exp-a"></div>' +
-      '<div class="plate" data-exp="b" style="view-transition-class: exp-zoom"></div>';
-    untune();
-    for (const el of document.querySelectorAll<HTMLElement>('#screen, .plate[data-exp]')) {
-      expect(el.style.getPropertyValue('view-transition-name')).toBe('');
-      expect(el.style.getPropertyValue('view-transition-class')).toBe('');
-    }
-    document.body.innerHTML = '';
-    expect(() => untune()).not.toThrow();
   });
 });
 

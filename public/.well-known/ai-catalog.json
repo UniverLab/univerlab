@@ -44,7 +44,7 @@
     {
       "identifier": "urn:air:univerlab.org:mcp:server-card",
       "displayName": "UniverLab MCP server",
-      "description": "The MCP Server Card for the UniverLab remote MCP server (Streamable HTTP at https://univerlab.org/mcp): four read-only tools over the lab's roadmap, Logbook, about text and mission-date translator.",
+      "description": "The MCP Server Card for the UniverLab remote MCP server (Streamable HTTP at https://univerlab.org/mcp): read-only tools over the lab's roadmap, Logbook, about text, mission dates, starter prompts and site search.",
       "type": "application/mcp-server-card+json",
       "url": "https://univerlab.org/.well-known/mcp/server-card.json",
       "representativeQueries": [

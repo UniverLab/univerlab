@@ -7,7 +7,7 @@ import { hasCounterpart } from '../i18n';
 
 describe('hasCounterpart over the built page tree', () => {
   it('static routes', () => {
-    expect(hasCounterpart('/experiments/', 'es')).toBe(true);
+    expect(hasCounterpart('/manifesto/', 'es')).toBe(true);
     expect(hasCounterpart('/roadmap/', 'es')).toBe(false);
   });
   it('parameter routes match one segment', () => {
@@ -21,7 +21,7 @@ describe('hasCounterpart over the built page tree', () => {
     expect(hasCounterpart('/gitkit/', 'en')).toBe(true);
   });
   it('query and hash are stripped before matching', () => {
-    expect(hasCounterpart('/experiments/?topic=canopy#all', 'es')).toBe(true);
-    expect(hasCounterpart('/es/experiments/?x=1', 'en')).toBe(true);
+    expect(hasCounterpart('/manifesto/?topic=canopy#all', 'es')).toBe(true);
+    expect(hasCounterpart('/es/manifesto/?x=1', 'en')).toBe(true);
   });
 });
