@@ -3890,6 +3890,126 @@
       "source": "/home/jheisonmblivecom/Academic/Deriverables/Grafics/projects/univerlab-redesign/laminas-v2/facet-web/ensayo-noche.png",
       "alt": "Isometric engraving of an assayer's desk: a brass assay instrument under a glass case, a row of brass weights, an open ruled ledger with a loupe and a seal with a garnet handle.",
       "notes": "Workbench service plate generated with facet comfy.still (ensayo-dia.toml, flux2-klein-4b) and comfy.edit for night on 2026-11-14; chosen by the owner. Keyed with tools/lamina_web.py. Night plate exported at webp 72 / avif 50 to fit the size budget. The 900 webp re-encoded with method 6 and alpha quality 60."
+    },
+    {
+      "name": "machine-basamento-day-450-webp",
+      "file": "plates-v3/basamento-day-450.webp",
+      "kind": "machine",
+      "experiment": "basamento",
+      "variant": "day",
+      "width": 305,
+      "height": 450,
+      "source": "facet byok-google.generate, machines v3 (day)",
+      "alt": "An engraved core drill on a wooden tripod, its tube cutting through layers of rock down to the bedrock",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
+    },
+    {
+      "name": "machine-basamento-day-450-avif",
+      "file": "plates-v3/basamento-day-450.avif",
+      "kind": "machine",
+      "experiment": "basamento",
+      "variant": "day",
+      "width": 305,
+      "height": 450,
+      "source": "facet byok-google.generate, machines v3 (day)",
+      "alt": "An engraved core drill on a wooden tripod, its tube cutting through layers of rock down to the bedrock",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
+    },
+    {
+      "name": "machine-basamento-day-900-webp",
+      "file": "plates-v3/basamento-day-900.webp",
+      "kind": "machine",
+      "experiment": "basamento",
+      "variant": "day",
+      "width": 610,
+      "height": 900,
+      "source": "facet byok-google.generate, machines v3 (day)",
+      "alt": "An engraved core drill on a wooden tripod, its tube cutting through layers of rock down to the bedrock",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
+    },
+    {
+      "name": "machine-basamento-day-900-avif",
+      "file": "plates-v3/basamento-day-900.avif",
+      "kind": "machine",
+      "experiment": "basamento",
+      "variant": "day",
+      "width": 610,
+      "height": 900,
+      "source": "facet byok-google.generate, machines v3 (day)",
+      "alt": "An engraved core drill on a wooden tripod, its tube cutting through layers of rock down to the bedrock",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
+    },
+    {
+      "name": "machine-mask-basamento-day-mask-450-webp",
+      "file": "plates-v3/basamento-day-mask-450.webp",
+      "kind": "machine-mask",
+      "experiment": "basamento",
+      "variant": "day",
+      "width": 305,
+      "height": 450,
+      "source": "plates-v3/basamento-day-450.webp",
+      "alt": "",
+      "notes": "Filled silhouette (alpha only, white) of the placeholder plate, built from the 450 px alpha: threshold, close 9 px. The hero paints the page ground through it."
+    },
+    {
+      "name": "machine-basamento-night-450-webp",
+      "file": "plates-v3/basamento-night-450.webp",
+      "kind": "machine",
+      "experiment": "basamento",
+      "variant": "night",
+      "width": 305,
+      "height": 450,
+      "source": "facet byok-google.generate, machines v3 (night)",
+      "alt": "An engraved core drill on a wooden tripod, its tube cutting through layers of rock down to the bedrock",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
+    },
+    {
+      "name": "machine-basamento-night-450-avif",
+      "file": "plates-v3/basamento-night-450.avif",
+      "kind": "machine",
+      "experiment": "basamento",
+      "variant": "night",
+      "width": 305,
+      "height": 450,
+      "source": "facet byok-google.generate, machines v3 (night)",
+      "alt": "An engraved core drill on a wooden tripod, its tube cutting through layers of rock down to the bedrock",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
+    },
+    {
+      "name": "machine-basamento-night-900-webp",
+      "file": "plates-v3/basamento-night-900.webp",
+      "kind": "machine",
+      "experiment": "basamento",
+      "variant": "night",
+      "width": 610,
+      "height": 900,
+      "source": "facet byok-google.generate, machines v3 (night)",
+      "alt": "An engraved core drill on a wooden tripod, its tube cutting through layers of rock down to the bedrock",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
+    },
+    {
+      "name": "machine-basamento-night-900-avif",
+      "file": "plates-v3/basamento-night-900.avif",
+      "kind": "machine",
+      "experiment": "basamento",
+      "variant": "night",
+      "width": 610,
+      "height": 900,
+      "source": "facet byok-google.generate, machines v3 (night)",
+      "alt": "An engraved core drill on a wooden tripod, its tube cutting through layers of rock down to the bedrock",
+      "notes": "Plates v3 (2026-12-26): redrawn with the light and contrast of the v2 plates, a single colour accent. Transparent background."
+    },
+    {
+      "name": "machine-mask-basamento-night-mask-450-webp",
+      "file": "plates-v3/basamento-night-mask-450.webp",
+      "kind": "machine-mask",
+      "experiment": "basamento",
+      "variant": "night",
+      "width": 305,
+      "height": 450,
+      "source": "plates-v3/basamento-night-450.webp",
+      "alt": "",
+      "notes": "Filled silhouette (alpha only, white) of the placeholder plate, built from the 450 px alpha: threshold, close 9 px. The hero paints the page ground through it."
     }
   ]
 }

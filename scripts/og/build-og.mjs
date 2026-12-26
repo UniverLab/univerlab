@@ -155,7 +155,7 @@ function paper(body) {
 }
 
 // ── Engraved machine plates ─────────────────────────────────────────────────
-// The day plate of public/bench/machines, embedded as a base64 data URI at
+// The day plate of public/bench/plates-v3, embedded as a base64 data URI at
 // 280 px tall, right-aligned to x=1112, from y=175. Dimensions come from the
 // manifest entry plates-v3/<id>-day-450.webp.
 const MANIFEST = JSON.parse(readFileSync(join(PUBLIC, 'bench', 'manifest.json'), 'utf8'));

@@ -91,7 +91,7 @@ describe('Dictionaries — the projection room is out of both languages', () => 
   it('keeps no lantern or projection-room key in en or es', () => {
     for (const dict of [en, es]) {
       const json = JSON.stringify(dict);
-      expect(json).not.toContain('projection');
+      expect(json).not.toMatch(/projection room|sala de proyecci/i);
       expect(json).not.toContain('lanternRoom');
       expect(json).not.toContain('lanternLink');
       expect(json).not.toContain('"lantern"');

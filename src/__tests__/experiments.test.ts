@@ -183,6 +183,7 @@ describe('experiments.ts', () => {
       quorum: 'Apache-2.0',
       'astro-denoise': 'Apache-2.0',
       facetmedia: 'Apache-2.0',
+      basamento: 'MIT OR Apache-2.0',
     };
 
     it('pins every experiment to the table above', () => {

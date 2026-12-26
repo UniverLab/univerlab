@@ -1,5 +1,4 @@
 import type { Dict } from './en';
-
 /** Copy en español. Misma forma que `en`. La documentación que se extrae de
  *  los repositorios permanece solo en inglés. */
 import { experiments } from './es-experiments.ts';

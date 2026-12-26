@@ -13,6 +13,7 @@ import { getLang, hasCounterpart, localizePath, useTranslations } from '../i18n'
 import { organizationNode } from '../lib/structured-data';
 import '../styles/global.css';
 import '../styles/surfaces.css';
+import '../styles/surfaces-basamento.css';
 import '../styles/bench-tokens.css';
 
 interface Props {
@@ -669,7 +670,7 @@ function calc(){var n=nat(),h=n.h,sr=n.sr,ss=n.ss,day=n.day,pal;if(day){var w=0,
           { cmd: '/manifesto', label: 'Manifesto', href: base + '/manifesto/' },
           { cmd: '/contributors', label: 'Contributors', href: base + '/contributors/' },
           { cmd: '/random', label: 'Surprise me', action: function () {
-            var ids = ['canopy', 'letria', 'gitkit', 'ghscaff', 'astro-denoise', 'demostage', 'quorum', 'facetmedia'];
+            var ids = ['canopy', 'letria', 'gitkit', 'ghscaff', 'astro-denoise', 'demostage', 'quorum', 'facetmedia', 'basamento'];
             var pages = ['/', '/manifesto/', '/contributors/', '/archive/'];
             var all = ids.map(function (id) { return base + '/' + id; }).concat(pages.map(function (p) { return base + p; }));
             var history = [];
@@ -771,7 +772,7 @@ function calc(){var n=nat(),h=n.h,sr=n.sr,ss=n.ss,day=n.day,pal;if(day){var w=0,
 
         // Experiment IDs — auto-generated from the registry.
         // Keep this list in sync with experiments.ts (add new IDs here).
-        var experimentIds = ['canopy', 'letria', 'gitkit', 'ghscaff', 'astro-denoise', 'demostage', 'quorum', 'facetmedia'];
+        var experimentIds = ['canopy', 'letria', 'gitkit', 'ghscaff', 'astro-denoise', 'demostage', 'quorum', 'facetmedia', 'basamento'];
         var experimentGithub = {
           canopy: 'https://github.com/UniverLab/harness-canopy',
           letria: 'https://github.com/UniverLab/letria',

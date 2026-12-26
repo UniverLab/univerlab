@@ -1,0 +1,15 @@
+/* basamento — graphite basalt in a fixed dark ground (design spec section 2).
+   The ground stays dark by day and by night; the essence #b8825a paints only
+   what is measured or lit, and text on the raised cards uses the dim ink. */
+html[data-surface='basamento'] {
+  --surface-bg: #22201d;
+  --surface-bg-raise: #2b2824;
+  --surface-bg-subtle: #332f2a;
+  --surface-bg-code: #1a1815;
+  --surface-ink: #f1ede4;
+  --surface-ink-dim: #b6aea0;
+  --surface-ink-faint: #a39b8f;
+  --surface-line: rgba(241, 237, 228, 0.14);
+  --surface-line-strong: rgba(241, 237, 228, 0.3);
+  color-scheme: dark;
+}
