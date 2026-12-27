@@ -732,19 +732,19 @@ describe('handleResendRequest', () => {
     bucket.files.set(`requests/${id}.json`, new TextEncoder().encode(JSON.stringify(stamped)));
     const before = calls.filter((c) => c.url === 'https://api.resend.com/emails').length;
     const res = await handleResendRequest(
-      post('/api/sign-resend', JSON.stringify({ id, email: 'ceo@cruton.com.co' }), 'owner-jwt', true),
+      post('/api/sign-resend', JSON.stringify({ id, email: 'persona@example.com' }), 'owner-jwt', true),
       envOf(bucket, fetch),
       depsOf(fetch),
     );
     expect(res.status).toBe(200);
     const after = sidecarOf(bucket, id);
-    expect(after['signerEmail']).toBe('ceo@cruton.com.co');
+    expect(after['signerEmail']).toBe('persona@example.com');
     expect(after['reminder1At']).toBeNull();
     expect(after['reminder2At']).toBeNull();
     const invites = calls.filter((c) => c.url === 'https://api.resend.com/emails');
     expect(invites.length).toBe(before + 1);
     expect(JSON.parse(String(invites[invites.length - 1].init!.body))).toEqual(
-      expect.objectContaining({ to: ['ceo@cruton.com.co'] }),
+      expect.objectContaining({ to: ['persona@example.com'] }),
     );
   });
 
@@ -782,7 +782,7 @@ describe('handleResendRequest', () => {
     );
     expect(signed.status).toBe(200);
     const res = await handleResendRequest(
-      post('/api/sign-resend', JSON.stringify({ id, email: 'ceo@cruton.com.co' }), 'owner-jwt', true),
+      post('/api/sign-resend', JSON.stringify({ id, email: 'persona@example.com' }), 'owner-jwt', true),
       env,
       deps,
     );
