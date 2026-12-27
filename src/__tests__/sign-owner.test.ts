@@ -297,7 +297,7 @@ describe('initOwnerPage actions', () => {
       .mockResolvedValueOnce(okJson({ ok: true, id: ROWS[0].id, link: 'https://x/sign/aaa' }))
       .mockResolvedValueOnce(okJson({ ok: true, requests: [ROWS[0]] }));
     (globalThis as Record<string, unknown>)['fetch'] = fetchMock;
-    (window as unknown as Record<string, unknown>)['prompt'] = jest.fn(() => 'ceo@cruton.com.co');
+    (window as unknown as Record<string, unknown>)['prompt'] = jest.fn(() => 'persona@example.com');
     initOwnerPage(STRINGS);
     await flush();
     const resend = [...w.list.querySelectorAll('button')].find((b) => b.textContent === 'Resend')!;
@@ -307,7 +307,7 @@ describe('initOwnerPage actions', () => {
     expect(fetchMock.mock.calls[1]?.[0]).toBe('/api/sign-resend');
     expect(JSON.parse(String((fetchMock.mock.calls[1]?.[1] as { body: string }).body))).toEqual({
       id: ROWS[0].id,
-      email: 'ceo@cruton.com.co',
+      email: 'persona@example.com',
     });
     delete (window as unknown as Record<string, unknown>)['prompt'];
   });
