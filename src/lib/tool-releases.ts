@@ -222,6 +222,55 @@ export async function readLiveReleases(
 
 const LIST_TIMEOUT_MS = 15000;
 
+/** Newest published release of one `owner/repo` slug, read with one request
+ *  to `/releases`, or null when it has no published release. Any answer that
+ *  is not a readable list throws `ToolReleasesApiError` naming the slug. */
+export async function readNewestRelease(
+  slug: string,
+  fetchFn: FetchLike = fetch,
+  token?: string,
+): Promise<ToolRelease | null> {
+  const headers: Record<string, string> = {
+    Accept: 'application/vnd.github+json',
+    'User-Agent': 'univerlab-site',
+  };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), LIST_TIMEOUT_MS);
+  try {
+    const res = await fetchFn(`https://api.github.com/repos/${slug}/releases?per_page=100`, {
+      headers,
+      signal: ctrl.signal,
+    });
+    if (!res.ok) {
+      throw new ToolReleasesApiError(
+        `cannot read releases for ${slug}: GitHub answered HTTP ${res.status}`,
+      );
+    }
+    let body: unknown;
+    try {
+      body = await res.json();
+    } catch (err) {
+      throw new ToolReleasesApiError(
+        `cannot read releases for ${slug}: invalid JSON (${err instanceof Error ? err.message : String(err)})`,
+      );
+    }
+    if (!Array.isArray(body)) {
+      throw new ToolReleasesApiError(
+        `cannot read releases for ${slug}: releases list is not an array`,
+      );
+    }
+    return selectNewestRelease(body, slug);
+  } catch (err) {
+    if (err instanceof ToolReleasesApiError) throw err;
+    throw new ToolReleasesApiError(
+      `cannot read releases for ${slug}: ${err instanceof Error ? err.message : String(err)}`,
+    );
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Newest published release per tracked tool. A tool with no published
  *  releases maps to `null`. A tool GitHub does not answer for throws
  *  `ToolReleasesApiError` naming it, unless the reading is lenient
@@ -237,49 +286,12 @@ export async function readCurrentReleases(
 ): Promise<ToolReleaseMap> {
   const current: ToolReleaseMap = {};
   for (const { slug } of trackedTools(exps)) {
-    const headers: Record<string, string> = {
-      Accept: 'application/vnd.github+json',
-      'User-Agent': 'univerlab-site',
-    };
-    if (token) headers.Authorization = `Bearer ${token}`;
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), LIST_TIMEOUT_MS);
     try {
-      const res = await fetchFn(`https://api.github.com/repos/${slug}/releases?per_page=100`, {
-        headers,
-        signal: ctrl.signal,
-      });
-      if (!res.ok) {
-        throw new ToolReleasesApiError(
-          `cannot read releases for ${slug}: GitHub answered HTTP ${res.status}`,
-        );
-      }
-      let body: unknown;
-      try {
-        body = await res.json();
-      } catch (err) {
-        throw new ToolReleasesApiError(
-          `cannot read releases for ${slug}: invalid JSON (${err instanceof Error ? err.message : String(err)})`,
-        );
-      }
-      if (!Array.isArray(body)) {
-        throw new ToolReleasesApiError(
-          `cannot read releases for ${slug}: releases list is not an array`,
-        );
-      }
-      current[slug] = selectNewestRelease(body, slug);
+      current[slug] = await readNewestRelease(slug, fetchFn, token);
     } catch (err) {
-      const apiError =
-        err instanceof ToolReleasesApiError
-          ? err
-          : new ToolReleasesApiError(
-              `cannot read releases for ${slug}: ${err instanceof Error ? err.message : String(err)}`,
-            );
-      if (!opts.failOpen) throw apiError;
-      console.warn(`tool-releases: ${apiError.message} — recorded as null`);
+      if (!opts.failOpen || !(err instanceof ToolReleasesApiError)) throw err;
+      console.warn(`tool-releases: ${err.message} — recorded as null`);
       current[slug] = null;
-    } finally {
-      clearTimeout(timer);
     }
   }
   return current;
