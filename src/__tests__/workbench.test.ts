@@ -157,11 +157,11 @@ describe('workbench', () => {
     // harness, token or cost word survives on the agentic card.
     expect(en.workbench.tags.items[1][3]).not.toMatch(/repositor|scripci|harness|token|cost/i);
     expect(es.workbench.tags.items[1][3]).not.toMatch(/repositor|scripci|harness|token|cost/i);
-    // The five kinds moved to the solutions page, not the card body.
-    expect(en.workbench.solutions.kinds.items.map(([t]) => t)).toContain('Custom Canopy graph');
-    expect(en.workbench.solutions.kinds.items.map(([t]) => t)).toContain('WhatsApp agent');
-    expect(es.workbench.solutions.kinds.items.map(([t]) => t)).toContain('Grafo Canopy a medida');
-    expect(es.workbench.solutions.kinds.items.map(([t]) => t)).toContain('Agente de WhatsApp');
+    // The kinds moved to the solutions page, not the card body.
+    expect(en.workbench.solutions.kinds.items.map(([t]) => t)).toContain('Work that repeats every week');
+    expect(en.workbench.solutions.kinds.items.map(([t]) => t)).toContain('Answers and bookings over WhatsApp');
+    expect(es.workbench.solutions.kinds.items.map(([t]) => t)).toContain('Tareas que se repiten cada semana');
+    expect(es.workbench.solutions.kinds.items.map(([t]) => t)).toContain('Respuestas y citas por WhatsApp');
     for (const dict of [en.workbench, es.workbench]) {
       expect(dict.tags.items.map((t) => t.join(' ')).join(' ').toLowerCase()).not.toContain('abroad');
     }
