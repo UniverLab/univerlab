@@ -1,0 +1,106 @@
+---
+import { render } from 'astro:content';
+import BaseLayout from './BaseLayout.astro';
+import type { ArticleItem } from '../lib/articles-query';
+import { ARTICLE_AUTHOR, isoDay, type ArticleLang } from '../lib/articles';
+import { byId } from '../lib/experiments';
+import { articleNode } from '../lib/structured-data';
+import { localizePath, useTranslations } from '../i18n';
+
+// One evergreen article: the body from its markdown, a table of contents when
+// it has three or more `h2`, the byline, the tool it is about, and the
+// Article + breadcrumb JSON-LD.
+interface Props { article: ArticleItem; lang: ArticleLang }
+const { article, lang } = Astro.props;
+const t = useTranslations(lang);
+const a = t.articles;
+const { title, description, kind, tool, published, updated } = article.data;
+const { Content, headings } = await render(article.entry);
+const toc = headings.filter((h) => h.depth === 2);
+
+const site = Astro.site ?? new URL('https://univerlab.org');
+const canonical = new URL(Astro.url.pathname, site).href;
+const publishedDay = isoDay(published);
+const updatedDay = isoDay(updated);
+const dateFmt = new Intl.DateTimeFormat(lang === 'es' ? 'es' : 'en', { dateStyle: 'long', timeZone: 'UTC' });
+const toolPath = tool ? localizePath(`/${tool}/`, lang) : '';
+const toolName = tool ? byId(tool).name : '';
+
+const crumbs = [
+  { name: a.home, url: new URL(localizePath('/', lang), site).href },
+  { name: a.indexTitle, url: new URL(localizePath('/articles/', lang), site).href },
+  { name: title, url: canonical },
+];
+const structuredData = [
+  articleNode(site, { url: canonical, lang, headline: title, description, published: publishedDay, updated: updatedDay, tool }),
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: crumbs.map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: c.name, item: c.url })),
+  },
+];
+---
+<BaseLayout
+  title={title}
+  description={description}
+  ogType="article"
+  articleModifiedTime={updated.toISOString()}
+  structuredData={structuredData}
+>
+  <article class="wrap article">
+    <nav class="article-crumbs" aria-label={a.breadcrumb}>
+      <ol>
+        <li><a href={crumbs[0].url}>{a.home}</a> <span aria-hidden="true">›</span></li>
+        <li><a href={crumbs[1].url}>{a.indexTitle}</a> <span aria-hidden="true">›</span></li>
+        <li aria-current="page">{title}</li>
+      </ol>
+    </nav>
+    <p class="label article-kind">{a.kind[kind]}</p>
+    <h1 class="article-title">{title}</h1>
+    <p class="article-desc">{description}</p>
+    <dl class="article-meta">
+      <div><dt>{a.published}</dt><dd><time datetime={publishedDay}>{dateFmt.format(published)}</time></dd></div>
+      <div><dt>{a.updated}</dt><dd><time datetime={updatedDay}>{dateFmt.format(updated)}</time></dd></div>
+      <div><dt>{a.author}</dt><dd><a href={localizePath('/contributors/', lang)}>{ARTICLE_AUTHOR}</a></dd></div>
+      {tool && (
+        <div><dt>{a.about}</dt><dd><a href={toolPath}>{toolName}</a></dd></div>
+      )}
+    </dl>
+    {toc.length >= 3 && (
+      <nav class="article-toc" aria-label={a.contents}>
+        <p class="label">{a.contents}</p>
+        <ol>
+          {toc.map((h) => (
+            <li><a href={`#${h.slug}`}>{h.text}</a></li>
+          ))}
+        </ol>
+      </nav>
+    )}
+    <div class="article-body">
+      <Content />
+    </div>
+    {tool && <p class="article-tool"><a href={toolPath}>{a.toolPage}: {toolName}</a></p>}
+  </article>
+</BaseLayout>
+
+<style>
+  .article { max-width: var(--measure, 65ch); margin: 0 auto; padding: 2.5rem var(--page-gutter, 1.25rem) 4rem; color: var(--ink); }
+  .article-crumbs ol { display: flex; flex-wrap: wrap; gap: 0.4rem; list-style: none; padding: 0; margin: 0 0 1.5rem; font-size: 0.9rem; color: var(--ink-faint); }
+  .article-crumbs a { color: inherit; }
+  .article-kind { margin: 0; color: var(--ink-dim); }
+  .article-title { font-family: var(--font-serif); font-weight: 400; font-size: clamp(2rem, 4.5vw, 2.75rem); line-height: 1.15; margin: 0.4rem 0 0.6rem; }
+  .article-desc { font-style: italic; color: var(--ink-dim); margin: 0 0 1.5rem; }
+  .article-meta { display: grid; gap: 0.35rem; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 0.75rem 0; margin: 0 0 2rem; font-size: 0.95rem; }
+  .article-meta > div { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+  .article-meta dt { min-width: 7rem; color: var(--ink-faint); }
+  .article-meta dd { margin: 0; }
+  .article-toc { border-left: 1px solid var(--line); padding-left: 1rem; margin: 0 0 2rem; }
+  .article-toc ol { padding-left: 1.1rem; margin: 0.3rem 0 0; }
+  .article-body :global(h2) { font-family: var(--font-serif); font-weight: 400; font-size: 1.5rem; line-height: 1.25; margin: 2.2rem 0 0.6rem; padding-top: 0.8rem; border-top: 1px solid var(--line); }
+  .article-body :global(table),
+  .article-body :global(pre) { display: block; max-width: 100%; overflow-x: auto; }
+  .article-tool { margin-top: 2.5rem; border-top: 1px solid var(--line); padding-top: 1rem; }
+  @media (max-width: 360px) {
+    .article-meta dt { min-width: 0; }
+  }
+</style>

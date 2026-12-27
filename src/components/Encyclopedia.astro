@@ -2,7 +2,7 @@
 import Machine from './Machine.astro';
 import { byId } from '../lib/experiments';
 import { entryModels } from '../lib/experiment-entries';
-import { loadStatus } from '../lib/status';
+import { loadLiveStatus } from '../lib/status-live';
 import { getLang, useTranslations, localizePath } from '../i18n';
 import { iconSvg } from '../lib/icon-svg';
 import { copy } from '../lib/icons';
@@ -27,8 +27,9 @@ const metaOf = (entry: { id: string; status: string }) =>
     .replace('{n}', byId(entry.id).number.replace('EXP-', ''))
     .replace('{status}', enc.statuses[entry.status as keyof typeof enc.statuses] ?? entry.status);
 
-// Live version badge for the Part I plate, read at build time from status.json.
-const canopyVersion = loadStatus().find((s) => s.id === 'canopy')?.version;
+// Live version badge for the Part I plate: the newest published canopy release
+// at build time (status-live.ts), status.json when GitHub has none.
+const canopyVersion = (await loadLiveStatus()).find((s) => s.id === 'canopy')?.version;
 ---
 
 <div class="bands">

@@ -212,3 +212,37 @@ export function faqPageSchema(entries: [string, string][]): Record<string, unkno
     })),
   };
 }
+
+/**
+ * The `Article` node of an evergreen article. `author` references the founder
+ * node by `@id`; `about` references the tool's application node when the article
+ * names a tool, keyed by the tool's landing page (the same id the experiment
+ * page itself declares). `url` is the article's canonical URL.
+ */
+export function articleNode(
+  site: URL,
+  o: {
+    url: string;
+    lang: 'en' | 'es';
+    headline: string;
+    description: string;
+    published: string;
+    updated: string;
+    tool?: string;
+  },
+): Record<string, unknown> {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    headline: o.headline,
+    description: o.description,
+    url: o.url,
+    mainEntityOfPage: o.url,
+    datePublished: o.published,
+    dateModified: o.updated,
+    inLanguage: o.lang,
+    author: { '@id': founderId(site) },
+    publisher: { '@id': orgId(site) },
+    ...(o.tool ? { about: { '@id': experimentAppId(new URL(`/${o.tool}/`, site).href) } } : {}),
+  };
+}

@@ -1,10 +1,11 @@
-/** Public lab status — one versioned file read at build time.
+/** Public lab status — the versioned file read at build time.
  *
- *  `src/data/status.json` is the single source: every row carries the
- *  experiment id, its site path, the published version and the deploy date.
- *  The /status pages render exactly these rows, so nothing version-like is
- *  ever typed into the markup by hand. An invalid row fails the build loudly
- *  instead of shipping a wrong table.
+ *  `src/data/status.json` holds the list of rows (experiment id, site path,
+ *  version, deploy date) and is the permanent fallback: a row is kept as it is
+ *  when its tool has no published release. The version and date the pages
+ *  show come from the newest published GitHub release (`status-live.ts`), so
+ *  the rows' version and date may go stale between edits; that is accepted.
+ *  An invalid row fails the build loudly instead of shipping a wrong table.
  */
 import raw from '../data/status.json';
 

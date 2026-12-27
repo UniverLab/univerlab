@@ -1,0 +1,33 @@
+---
+import { articlesForTool } from '../lib/articles-query';
+import type { ArticleLang } from '../lib/articles';
+import { localizePath, useTranslations } from '../i18n';
+
+// The articles about one tool, shown on its page just before the questions.
+// Empty when none is published in this language: then nothing is rendered.
+interface Props { tool: string; lang: ArticleLang }
+const { tool, lang } = Astro.props;
+const t = useTranslations(lang);
+const list = await articlesForTool(tool, lang);
+---
+{list.length > 0 && (
+  <section class="wrap tool-articles" id="articles">
+    <span class="label">{t.articles.toolHeading}</span>
+    <ul>
+      {list.map((item) => (
+        <li>
+          <a href={localizePath(`/articles/${item.slug}/`, lang)}>{item.data.title}</a>
+          <span class="tool-articles-kind">{t.articles.kind[item.data.kind]}</span>
+        </li>
+      ))}
+    </ul>
+  </section>
+)}
+
+<style>
+  .tool-articles { margin: 2rem auto; max-width: var(--measure, 65ch); }
+  .tool-articles ul { list-style: none; padding: 0; margin: 0.6rem 0 0; }
+  .tool-articles li { margin-bottom: 0.5rem; }
+  .tool-articles a { font-family: var(--font-serif); color: var(--ink); }
+  .tool-articles-kind { margin-left: 0.6rem; font-size: 0.85rem; color: var(--ink-faint); }
+</style>

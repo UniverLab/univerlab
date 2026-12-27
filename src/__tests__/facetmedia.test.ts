@@ -11,6 +11,10 @@ import { en } from '../i18n/en';
 import { es } from '../i18n/es';
 
 const VIEW = readFileSync(resolve(__dirname, '../views/experiments/FacetMedia.astro'), 'utf8');
+// The full capability list lives on its own page; the product keeps a summary.
+const CAP_VIEW = readFileSync(resolve(__dirname, '../views/experiments/FacetMediaCapabilities.astro'), 'utf8');
+const CAP_ROUTE = readFileSync(resolve(__dirname, '../pages/facetmedia/capabilities.astro'), 'utf8');
+const CAP_ROUTE_ES = readFileSync(resolve(__dirname, '../pages/es/facetmedia/capabilities.astro'), 'utf8');
 const BANNER = readFileSync(resolve(__dirname, '../components/Banner.astro'), 'utf8');
 const BANNERS = readFileSync(resolve(__dirname, '../lib/banners.ts'), 'utf8');
 const ENC = readFileSync(resolve(__dirname, '../components/Encyclopedia.astro'), 'utf8');
@@ -48,8 +52,6 @@ describe('facetmedia EXP-009', () => {
       expect('summaries' in dict.capabilities).toBe(false);
       expect('facetLabels' in dict.capabilities).toBe(false);
     }
-    expect(enFm.capabilities.all).toBe('All');
-    expect(esFm.capabilities.all).toBe('Todas');
     expect(enFm.capabilities.copy).toBe('Copy command');
     expect(esFm.capabilities.copy).toBe('Copiar comando');
     expect(enFm.capabilities.copied).toBe('Copied');
@@ -59,10 +61,9 @@ describe('facetmedia EXP-009', () => {
   it('takes each summary from the registry with its English fallback', () => {
     // Until the registry carries i18n keys, both languages show the English
     // summary — expected, not a defect.
-    expect(VIEW).toContain('capabilitySummary(cap, lang)');
-    expect(VIEW).not.toContain('e.capabilities.summaries');
+    expect(CAP_VIEW).toContain('capabilitySummary(cap, lang)');
+    expect(CAP_VIEW).not.toContain('e.capabilities.summaries');
   });
-
   it('takes the hero facet list from the registry, not a hardcoded list', () => {
     // The registry has seven facets today; a hand-kept list in the
     // dictionaries had five and drifted. FR3: labels come from the registry.
@@ -74,11 +75,12 @@ describe('facetmedia EXP-009', () => {
   it('styles the copy buttons in this page palette, not the parchment bench roles', () => {
     // --bench-line is the parchment ground's ink (#1d1510): on the facet
     // surface (#161616) it is a 1.01:1 icon, i.e. invisible. The chip takes
-    // the page's own surface tokens instead.
-    expect(VIEW).not.toContain('var(--bench-');
-    expect(VIEW).toContain('.copy-btn .copy-icon[data-icon=\'check\'] { color: var(--surface-ink); }');
+    // the page's own surface tokens instead, on both pages that carry it.
+    for (const view of [VIEW, CAP_VIEW]) {
+      expect(view).not.toContain('var(--bench-');
+      expect(view).toContain(".copy-btn .copy-icon[data-icon='check'] { color: var(--surface-ink); }");
+    }
   });
-
   it('titles and descriptions fit the SEO limits', () => {
     for (const dict of [enFm, esFm]) {
       expect(dict.title.length).toBeGreaterThanOrEqual(30);
@@ -86,8 +88,14 @@ describe('facetmedia EXP-009', () => {
       expect(dict.description.length).toBeGreaterThanOrEqual(120);
       expect(dict.description.length).toBeLessThanOrEqual(160);
     }
+    // The capability index carries its own title and description, same limits.
+    for (const dict of [enFm, esFm]) {
+      expect(dict.capsPage.title.length).toBeGreaterThanOrEqual(30);
+      expect(dict.capsPage.title.length).toBeLessThanOrEqual(90);
+      expect(dict.capsPage.description.length).toBeGreaterThanOrEqual(120);
+      expect(dict.capsPage.description.length).toBeLessThanOrEqual(160);
+    }
   });
-
   it('the page shows the shared hero plate with no dial', () => {
     expect(VIEW).not.toContain('hideMachine');
     expect(VIEW).not.toContain('<Machine');
@@ -102,19 +110,21 @@ describe('facetmedia EXP-009', () => {
   });
 
   it('reads the capability table from the registry and never ships it empty', () => {
-    expect(VIEW).toContain('readFacetCatalog');
-    expect(VIEW).toContain('groupFacetCapabilities');
-    expect(VIEW).toContain('facetLabelsFor');
-    expect(VIEW).toContain('g.caps.map((cap, i)');
-    expect(VIEW).toContain('caps.length');
-    expect(VIEW).not.toContain('dialArcs');
-    expect(VIEW).not.toContain('demoCap');
-    expect(VIEW).not.toContain('demoText');
-    expect(VIEW).toContain('set:html');
-    expect(VIEW).toContain('{e.subproject.kicker}');
-    expect(VIEW).toContain('{e.subproject.body}');
+    // The product summary and the index both read the registry.
+    for (const view of [VIEW, CAP_VIEW]) {
+      expect(view).toContain('readFacetCatalog');
+      expect(view).toContain('groupFacetCapabilities');
+      expect(view).toContain('facetLabelsFor');
+      expect(view).not.toContain('dialArcs');
+      expect(view).not.toContain('demoCap');
+      expect(view).not.toContain('demoText');
+      expect(view).toContain('set:html');
+      expect(view).toContain('{e.subproject.kicker}');
+      expect(view).toContain('{e.subproject.body}');
+    }
+    expect(CAP_VIEW).toContain('f.caps.map((cap, i)');
+    expect(CAP_VIEW).toContain('caps.length');
   });
-
   it('asks the eight agreed questions in order, in both languages', () => {
     expect(enFm.faq.items.map(([q]) => q)).toEqual([
       'What does facet actually do?',
@@ -166,47 +176,61 @@ describe('facetmedia EXP-009', () => {
     expect(es[7]).toContain('<code>.post.json</code>');
   });
 
-  it('opens on an All tab listing every capability, then one tab per facet', () => {
-    expect(VIEW).toContain('role="tablist"');
-    expect(VIEW).toContain('role="tab"');
-    expect(VIEW).toContain('role="tabpanel"');
-    expect(VIEW).toContain('aria-selected');
-    expect(VIEW).toContain("facet: 'all'");
-    expect(VIEW).toContain('e.capabilities.all');
-    // All is the FIRST group and carries the whole list; the facet groups follow.
-    expect(VIEW).toContain("const groups = [{ facet: 'all', label: e.capabilities.all, caps }, ...facets];");
-    expect(VIEW).toContain('fm-tab-${g.facet}');
-    expect(VIEW).toContain('fm-panel-${g.facet}');
-    expect(VIEW).toContain('g.caps.length');
-    // Labels come from the registry now, not from the site dictionaries.
-    expect(VIEW).not.toContain('e.capabilities.facetLabels');
-    // The first tab is selected by default (j === 0).
-    expect(VIEW).toMatch(/aria-selected=\{j === 0 \? 'true' : 'false'\}/);
-    // No-JS shows every group: the tabpanel tags carry no hidden attribute.
-    expect(VIEW).not.toMatch(/role="tabpanel"[^>]*hidden/);
+  it('no longer carries tabs: the product summary and the index replace them', () => {
+    for (const marker of ['role="tablist"', 'role="tab"', 'role="tabpanel"', 'data-fm-tabs', 'fm-panel', 'fm-tab-', 'aria-selected']) {
+      expect(VIEW).not.toContain(marker);
+      expect(CAP_VIEW).not.toContain(marker);
+    }
+    expect(VIEW).not.toContain("facet: 'all'");
+    expect(VIEW).not.toContain('e.capabilities.all');
+    expect(CAP_VIEW).not.toContain("facet: 'all'");
   });
 
+  it('lists every capability once on the index, grouped by facet, with one heading per facet', () => {
+    // One group per facet, in the registry's order; no "All" copy of the list.
+    expect(CAP_VIEW).toContain('{facets.map((f) => (');
+    expect(CAP_VIEW).not.toContain('...facets]');
+    expect(CAP_VIEW).toContain('<h2 class="fm-facet-head" id={`facet-${f.facet}`}>{f.label} ({f.caps.length})</h2>');
+    expect(CAP_VIEW).toContain('aria-labelledby={`facet-${f.facet}`}');
+    // The numbering restarts at 01 in each facet.
+    expect(CAP_VIEW).toContain("String(i + 1).padStart(2, '0')");
+    expect(CAP_VIEW).toContain('{e.capabilities.columns.map((c) => <span>{c}</span>)}');
+  });
+
+  it('links the product summary to each facet heading on the index', () => {
+    expect(VIEW).toContain("const indexHref = localizePath('/facetmedia/capabilities/', lang);");
+    expect(VIEW).toContain('href={`${indexHref}#facet-${f.facet}`}');
+    expect(VIEW).toContain('href={indexHref}');
+    expect(VIEW).toContain('{e.capabilities.indexLink}');
+    expect(CAP_VIEW).toContain('id={`facet-${f.facet}`}');
+    // The index's own jump list points at the same ids.
+    expect(CAP_VIEW).toContain('href={`#facet-${f.facet}`}');
+  });
   it('shows how to try each capability and install each facet, with copy buttons', () => {
-    expect(VIEW).toContain('copy-btn');
-    expect(VIEW).toContain('setCopyState');
-    expect(VIEW).toContain('fm-cmd');
+    expect(CAP_VIEW).toContain('copy-btn');
+    expect(CAP_VIEW).toContain('fm-cmd');
     // The try command carries the capability id and the --run flag.
-    expect(VIEW).toContain('facetTryCommand(cap.id)');
-    expect(VIEW).toContain('data-cmd={facetTryCommand(cap.id)}');
-    // Each facet panel names its install command; the All panel is not a
-    // facet, so it must not offer `facet pull all`.
-    expect(VIEW).toContain('facetPullCommand(g.facet)');
-    expect(VIEW).toContain('data-cmd={facetPullCommand(g.facet)}');
-    expect(VIEW).toContain("g.facet !== 'all'");
+    expect(CAP_VIEW).toContain('facetTryCommand(cap.id)');
+    expect(CAP_VIEW).toContain('data-cmd={facetTryCommand(cap.id)}');
+    // Each facet names its install command, once, under its heading.
+    expect(CAP_VIEW).toContain('facetPullCommand(f.facet)');
+    expect(CAP_VIEW).toContain('data-cmd={facetPullCommand(f.facet)}');
+    // The product summary copies the same pull commands.
+    expect(VIEW).toContain('data-cmd={facetPullCommand(f.facet)}');
+    expect(VIEW).toContain("import { bindFacetCopy } from '../../lib/facet-copy';");
+    expect(VIEW).toContain("bindFacetCopy(document.querySelector('#capacidades'));");
+    expect(CAP_VIEW).toContain("bindFacetCopy(document.querySelector('.fm-cap-index'));");
   });
-
-  it('labels the tabs in both languages', () => {
-    expect(enFm.capabilities.all).toBe('All');
-    expect(esFm.capabilities.all).toBe('Todas');
-    expect(enFm.capabilities.tabsAria).toBe('Capabilities by facet');
-    expect(esFm.capabilities.tabsAria).toBe('Capacidades por faceta');
+  it('labels the summary and the index link in both languages', () => {
+    expect(enFm.capabilities.title).toBe('Capabilities');
+    expect(esFm.capabilities.title).toBe('Capacidades');
+    expect(enFm.capabilities.indexLink).toBe('All capabilities, by facet');
+    expect(esFm.capabilities.indexLink).toBe('Todas las capacidades, por faceta');
+    for (const dict of [enFm, esFm]) {
+      expect('tabsAria' in dict.capabilities).toBe(false);
+      expect('all' in dict.capabilities).toBe(false);
+    }
   });
-
   it('checks out the registry at one pinned ref in CI and on deploy', () => {
     expect(REGISTRY_PIN.repository).toBe('UniverLab/facetmedia-registry');
     expect(REGISTRY_PIN.ref).toBe('main');
@@ -240,10 +264,10 @@ describe('facetmedia EXP-009', () => {
 
   it('stacks each capability as one entry on narrow screens, desktop table untouched', () => {
     // Desktop keeps its six-column table.
-    expect(VIEW).toContain('grid-template-columns: 3rem 1.4fr 0.8fr 1.6fr 1fr 1.8fr');
+    expect(CAP_VIEW).toContain('grid-template-columns: 3rem 1.3fr 1fr 0.6fr 2.2fr 1.8fr');
     // Everything below must live inside the narrow-screen query: assert
     // against that slice so a desktop rule can never satisfy the test.
-    const narrow = VIEW.slice(VIEW.indexOf('@media (max-width: 47.99rem)'));
+    const narrow = CAP_VIEW.slice(CAP_VIEW.indexOf('@media (max-width: 47.99rem)'));
     expect(narrow).toMatch(/\.fm-index \.fm-head \{\s*display: none;/);
     // On phones each row becomes a stacked entry: number + name, tool +
     // output, full-width summary, try command.
@@ -256,7 +280,6 @@ describe('facetmedia EXP-009', () => {
     }
     expect(narrow).toMatch(/\.fm-index \.fm-try \{[^}]*grid-area: try;[^}]*flex-wrap: wrap;/);
   });
-
   it('scales the install banner down so the facetmedia art fits a 360px phone', () => {
     // The narrow rule must live inside the <=40rem query with a
     // viewport-relative glyph size, parsed from the CSS, not hardcoded.
@@ -315,11 +338,10 @@ describe('facetmedia EXP-009', () => {
   });
 
   it('marks GPU capabilities with a registry-driven badge', () => {
-    expect(VIEW).toContain('cap.gpu');
-    expect(VIEW).toContain('cap.vramGb');
-    expect(VIEW).toContain('fm-gpu');
+    expect(CAP_VIEW).toContain('cap.gpu');
+    expect(CAP_VIEW).toContain('cap.vramGb');
+    expect(CAP_VIEW).toContain('fm-gpu');
   });
-
   it('the availability answer agrees with the install block', () => {
     for (const items of [enFm.faq.items, esFm.faq.items]) {
       expect(items[1][1]).toContain('WSL2');
@@ -430,5 +452,62 @@ describe('facetmedia EXP-009', () => {
     expect(VIEW).toContain('facetFaqItems(e.faq.items, caps, lang)');
     expect(VIEW).toContain('faqItems={resolvedFaq}');
     expect(VIEW).toContain('resolvedFaq.map(');
+  });
+
+  it('the index has its own route in both languages, with the same view', () => {
+    expect(CAP_ROUTE).toContain('FacetMediaCapabilities');
+    expect(CAP_ROUTE).toContain("'../../views/experiments/FacetMediaCapabilities.astro'");
+    expect(CAP_ROUTE_ES).toContain('FacetMediaCapabilities');
+    expect(CAP_ROUTE_ES).toContain("'../../../views/experiments/FacetMediaCapabilities.astro'");
+  });
+
+  it('emits an ItemList of the capabilities and a breadcrumb under the product', () => {
+    expect(CAP_VIEW).toContain("'@type': 'ItemList'");
+    expect(CAP_VIEW).toContain('numberOfItems: caps.length');
+    expect(CAP_VIEW).toContain("'@type': 'ListItem'");
+    expect(CAP_VIEW).toContain("'@type': 'BreadcrumbList'");
+    // UniverLab › facetMedia › Capabilities
+    expect(CAP_VIEW).toContain('name: exp.name');
+    expect(CAP_VIEW).toContain('name: e.capsPage.crumb');
+    expect(CAP_VIEW).toContain("structuredData = empty ? [breadcrumb] : [itemList, breadcrumb]");
+    for (const dict of [enFm, esFm]) {
+      expect(dict.capsPage.crumb.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('is noindex and shows the same fallback block with an empty catalog', () => {
+    expect(CAP_VIEW).toContain('noindex={empty}');
+    expect(CAP_VIEW).toContain('{e.subproject.kicker}');
+    expect(CAP_VIEW).toContain('{e.subproject.body}');
+    // The fallback sits in the empty branch, never beside the list.
+    expect(CAP_VIEW.indexOf('{e.subproject.kicker}')).toBeGreaterThan(CAP_VIEW.indexOf('{empty ? ('));
+  });
+
+  it('shows no link to the index on the product page when the catalog is empty', () => {
+    const branch = VIEW.slice(VIEW.indexOf('caps.length > 0 ? ('), VIEW.indexOf(') : ('));
+    expect(branch).toContain('indexHref');
+    const fallback = VIEW.slice(VIEW.indexOf(') : ('), VIEW.indexOf('</section>', VIEW.indexOf(') : (')));
+    expect(fallback).toContain('{e.subproject.kicker}');
+    expect(fallback).not.toContain('indexHref');
+  });
+
+  it('maps the index URLs to their page files for the sitemap', async () => {
+    const { pageFileForUrl } = await import('../lib/sitemap-lastmod');
+    expect(pageFileForUrl('https://univerlab.org/facetmedia/capabilities/')).toBe('src/pages/facetmedia/capabilities.astro');
+    expect(pageFileForUrl('https://univerlab.org/facetmedia/capabilities')).toBe('src/pages/facetmedia/capabilities.astro');
+    expect(pageFileForUrl('https://univerlab.org/es/facetmedia/capabilities/')).toBe('src/pages/es/facetmedia/capabilities.astro');
+    expect(pageFileForUrl('https://univerlab.org/facetmedia/capabilities/extra/')).toBeNull();
+  });
+
+  it('gives the index route its own size budget, in both languages', async () => {
+    const { budgetedPages } = await import('../../scripts/check-budget');
+    const byRoute = new Map(budgetedPages().map((p) => [p.route, p]));
+    const landing = byRoute.get('/facetmedia/')!;
+    expect(byRoute.get('/facetmedia/capabilities/')).toEqual({
+      route: '/facetmedia/capabilities/',
+      file: 'facetmedia/capabilities/index.html',
+      budgetBytes: landing.budgetBytes,
+    });
+    expect(byRoute.get('/es/facetmedia/capabilities/')?.budgetBytes).toBe(landing.budgetBytes);
   });
 });

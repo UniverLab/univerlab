@@ -3,10 +3,11 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import Postcard from '../components/Postcard.astro';
 import Watermark from '../components/Watermark.astro';
 import { useTranslations } from '../i18n';
-import { loadStatus, statusRowsHtml } from '../lib/status';
+import { statusRowsHtml } from '../lib/status';
+import { loadLiveStatus } from '../lib/status-live';
 const t = useTranslations('en');
 const s = t.statusPage;
-const entries = loadStatus();
+const entries = await loadLiveStatus();
 const rows = statusRowsHtml(entries);
 ---
 <BaseLayout title={s.title} description={s.description} circadian>

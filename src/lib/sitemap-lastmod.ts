@@ -14,6 +14,7 @@
  * listing pages, endpoints) keeps no `lastmod`, exactly as before.
  */
 import { experimentModified, newestDate, pageContentModified } from './doc-last-modified';
+import { articleLastmod } from './articles';
 import { experiments } from './experiments';
 import { latestRelease } from './releases';
 
@@ -51,6 +52,9 @@ export function pageFileForUrl(url: string): string | null {
   if (en && EXPERIMENT_PAGES.has(en[1])) return `src/pages/${en[1]}.astro`;
   const es = /^\/es\/([a-z0-9-]+)$/.exec(bare);
   if (es && EXPERIMENT_PAGES.has(es[1])) return `src/pages/es/${es[1]}.astro`;
+  // The product's capability index, one level below its landing.
+  if (bare === '/facetmedia/capabilities') return 'src/pages/facetmedia/capabilities.astro';
+  if (bare === '/es/facetmedia/capabilities') return 'src/pages/es/facetmedia/capabilities.astro';
   return null;
 }
 
@@ -68,6 +72,9 @@ export function sitemapSerialize<T extends SitemapItemLike>(item: T, root: strin
     const modified = pageContentModified(file, root);
     if (modified !== null) item.lastmod = modified;
   }
+  // An article is dated by its own `updated` frontmatter, the date it states.
+  const articled = articleLastmod(String(item.url), root);
+  if (articled) item.lastmod = articled;
   return item;
 }
 
