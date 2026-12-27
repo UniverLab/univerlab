@@ -101,6 +101,15 @@ describe('DOI badge', () => {
     expect(readFileSync(badgePath, 'utf8')).toContain('10.5281/zenodo.24182661');
   });
 
+  it('each DOI on a page is the one that covers every version, and the page says so', () => {
+    // 25030674 is Letria 1.0.1 alone; its all-versions DOI is 24957964.
+    expect(byId('letria').citation?.doi).toBe('10.5281/zenodo.24957964');
+    for (const exp of experiments) {
+      if (exp.citation?.badge) expect(existsSync(resolve(REPO, `public${exp.citation.badge}`))).toBe(true);
+    }
+    expect(readFileSync(resolve(REPO, 'src/layouts/ExperimentLayout.astro'), 'utf8')).toContain('t.common.citeNote');
+  });
+
   it('no badge is loaded from another origin', () => {
     for (const exp of experiments) {
       if (exp.citation?.badge) {

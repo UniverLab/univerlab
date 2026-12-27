@@ -63,6 +63,7 @@ const structuredData = [workbenchServiceNode(site, {
   .wbs-deliver li { border: 1px solid var(--line); background: var(--bg-raise); padding: 1.2rem 1.2rem 1rem; }
   .wbs-deliver li b { display: block; font-family: var(--font-mono); font-weight: 500; font-size: 0.75rem; letter-spacing: 0.12em; text-transform: uppercase; margin: 0 0 0.4rem; color: var(--accent); }
   .wbs-deliver li span { color: var(--ink-dim); font-size: 1rem; line-height: 1.6; }
+  .wbs-note { max-width: 46rem; margin: 1.4rem 0 0; color: var(--ink-dim); font-size: 1rem; line-height: 1.6; }
   .wbs-price p { max-width: 46rem; font-family: var(--font-serif); font-size: 1.4rem; line-height: 1.5; }
   .wbs-price-cop { font-family: var(--font-mono); font-size: .75rem; color: var(--ink-dim); margin: .15rem 0 .25rem; }
   .wbs-close { background: var(--bg-raise); border-block: 1px solid var(--line); margin-top: 3rem; padding: 2.5rem 1.5rem; text-align: center; display: grid; gap: 1rem; justify-items: center; }
@@ -101,25 +102,26 @@ const structuredData = [workbenchServiceNode(site, {
       </figure>
     </header>
     <section class="wbs-block">
+      <span class="label">{s.deliver.kicker}</span>
+      <ol class="wbs-deliver">
+        {s.deliver.items.map(([title, body]) => (
+          <li><b>{title}</b><span>{body}</span></li>
+        ))}
+      </ol>
+    </section>
+    <section class="wbs-block">
       <span class="label">{s.kinds.kicker}</span>
       <ol class="wbs-scope">
         {s.kinds.items.map(([title, body]) => (
           <li><b>{title}</b><span>{body}</span></li>
         ))}
       </ol>
+      <p class="wbs-note">{s.kinds.note}</p>
     </section>
     <section class="wbs-block">
       <span class="label">{s.how.kicker}</span>
       <ol class="wbs-steps">
         {s.how.steps.map(([title, body]) => (
-          <li><b>{title}</b><span>{body}</span></li>
-        ))}
-      </ol>
-    </section>
-    <section class="wbs-block">
-      <span class="label">{s.deliver.kicker}</span>
-      <ol class="wbs-deliver">
-        {s.deliver.items.map(([title, body]) => (
           <li><b>{title}</b><span>{body}</span></li>
         ))}
       </ol>
