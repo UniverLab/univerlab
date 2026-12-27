@@ -127,6 +127,7 @@ export const en = {
     faq: 'FAQ',
     cite: 'Cite',
     citeTitle: 'How to cite',
+    citeNote: 'This DOI covers every version and always leads to the latest one. Each version also has its own DOI in Zenodo, the one the logbook shows: use that one to cite an exact version.',
     license: 'License',
   },
   status: {
@@ -163,7 +164,7 @@ export const en = {
     },
     workbench: {
       kicker: 'The Workbench',
-      text: 'Tools are open; I run this lab solo. Book a free 15-min call with me for audits, counsel, or agent systems.',
+      text: 'Your business can have its own tools: I run this lab solo, build the first one with you, leave you the software factory to improve it, and audit what you already have. The first 15 min are free.',
       link: 'Visit the Workbench →',
     },
     about: {
@@ -779,7 +780,7 @@ export const en = {
       workbench: {
         head: 'The Workbench',
         lines: [
-          'Counsel on artificial intelligence and Agent Experience',
+          'Your business’s own tools, software factory and audits',
           'First call free · a quarter of an hour',
         ],
         tail: 'Write to us on WhatsApp',
@@ -903,13 +904,13 @@ export const en = {
       lede: 'If a commercial tool works for you, use it. If you want your own, I build it with you and leave the software factory set up, with someone you trust ready to run it: an employee, a curious relative or your technician.',
       cardLink: 'What I build and what you receive →',
       kinds: { kicker: 'What I build', items: [
-        ['Internal tool', 'A tool made for the way you already work. For example: your WhatsApp orders in a single list with their status, instead of a notebook.'],
-        ['WhatsApp agent', 'An agent that answers and books over WhatsApp. For example: a restaurant that takes bookings over WhatsApp.'],
-        ['Custom Canopy graph', 'An agent flow with gates and reviews, designed for your case. For example: a flow that drafts, reviews and publishes each release note.'],
-        ['LangGraph agent', 'An agent on LangGraph or a similar framework, running on your cloud. For example: an agent that triages support tickets and drafts the reply.'],
-        ['Artificial intelligence in your tool', 'Artificial intelligence added to a tool your team already uses. For example: natural-language search inside your help desk.'],
-        ['Chat assistant', 'An assistant that answers over your own information. For example: an assistant that answers from your internal documentation.'],
-      ] as [string, string][] },
+        ['Orders and requests in one place', 'A tool made for the way you already work. For example: your WhatsApp orders in a single list with their status, instead of a notebook.'],
+        ['Answers and bookings over WhatsApp', 'An agent that answers and books over WhatsApp. For example: a restaurant that takes bookings over WhatsApp.'],
+        ['Work that repeats every week', 'Several agents do the work and another one reviews it before it reaches you. For example: the weekly sales report, drafted and reviewed, ready for you to approve.'],
+        ['Messages that never stop arriving', 'An agent reads them, sorts them and leaves the reply ready. For example: support tickets ordered by urgency, each one with its draft.'],
+        ['What you already use, with artificial intelligence', 'Artificial intelligence added to a tool your team already uses. For example: natural-language search inside your help desk.'],
+        ['Answers from your documents', 'An assistant that answers over your own information. For example: an assistant that answers from your internal documentation.'],
+      ] as [string, string][], note: 'If you already have a technical team: I work with Canopy graphs, LangGraph or a similar framework, on your cloud.' },
       how: { kicker: 'How I work', steps: [
         ['Free call', 'A free 15-minute call to understand your case.'],
         ['Scope in writing', 'The scope in writing, with the price closed before I start.'],
@@ -1006,7 +1007,7 @@ export const en = {
         text: 'Auditing the same system again, to check the fixes and issue a new audit with a new date, costs 30 % less, applied when it is charged.',
       }, zenodoNote: 'Publishing is optional and only happens if you decide so after reviewing the final report. A published audit is also deposited permanently in Zenodo, a public research repository, and cannot be removed from there afterwards. Personal data such as employee names never goes into the deposited files. The lab may take its audit page down at any time, but the permanent deposit stays published.', rules: [
         'Your audit is private by default: only what you approve in writing after reviewing the final report is published, and only once the critical and high findings are verified as fixed.',
-        'The voluntary-publishing discount is 25 % of the price, applied to the delivery payment, and only applies if you decide to publish.',
+        'The voluntary-publishing discount is 25 % of the price, applied to the delivery payment, and only applies if you decide to publish. If 6 months after delivery there are still unfixed critical or high findings, you pay that discount and the audit stays private.',
         'Discounts do not stack: the largest one applies.',
       ] },
     },

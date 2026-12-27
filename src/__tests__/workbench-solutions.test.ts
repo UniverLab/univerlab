@@ -32,33 +32,40 @@ describe('workbench-solutions', () => {
     }
   });
 
-  it('the kinds name the six solutions, business tools first, each with one short example', () => {
+  it('the kinds name six business problems, never a framework, each with one short example', () => {
     expect(en.workbench.solutions.kinds.items.map(([t]) => t)).toEqual([
-      'Internal tool',
-      'WhatsApp agent',
-      'Custom Canopy graph',
-      'LangGraph agent',
-      'Artificial intelligence in your tool',
-      'Chat assistant',
+      'Orders and requests in one place',
+      'Answers and bookings over WhatsApp',
+      'Work that repeats every week',
+      'Messages that never stop arriving',
+      'What you already use, with artificial intelligence',
+      'Answers from your documents',
     ]);
     expect(es.workbench.solutions.kinds.items.map(([t]) => t)).toEqual([
-      'Herramienta interna',
-      'Agente de WhatsApp',
-      'Grafo Canopy a medida',
-      'Agente sobre LangGraph',
-      'Inteligencia artificial en tu herramienta',
-      'Asistente de chat',
+      'Pedidos y solicitudes en orden',
+      'Respuestas y citas por WhatsApp',
+      'Tareas que se repiten cada semana',
+      'Mensajes que llegan sin parar',
+      'Lo que ya usas, con inteligencia artificial',
+      'Respuestas desde tus documentos',
     ]);
     for (const dict of [en.workbench.solutions, es.workbench.solutions]) {
       for (const [, b] of dict.kinds.items) {
         expect(b).toMatch(/ejemplo|For example/i);
       }
+      expect(JSON.stringify(dict.kinds.items)).not.toMatch(/Canopy|LangGraph|framework/);
+      expect(dict.kinds.note).toMatch(/Canopy[\s\S]*LangGraph/);
     }
     // The WhatsApp kind is the restaurant that takes bookings.
     expect(en.workbench.solutions.kinds.items[1][1]).toMatch(/restaurant.*booking/i);
     expect(es.workbench.solutions.kinds.items[1][1]).toMatch(/restaurante.*reserva/i);
     expect(en.workbench.solutions.lede).toContain('I build it with you');
     expect(es.workbench.solutions.lede).toContain('la construyo contigo');
+  });
+
+  it('the page opens with what the client receives', () => {
+    expect(VIEW.indexOf('s.deliver.kicker')).toBeLessThan(VIEW.indexOf('s.kinds.kicker'));
+    expect(VIEW.indexOf('s.kinds.kicker')).toBeLessThan(VIEW.indexOf('s.how.kicker'));
   });
 
   it('the build and train copy speaks in the first person singular', () => {

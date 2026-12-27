@@ -133,6 +133,7 @@ export const es: Dict = {
     faq: 'Preguntas frecuentes',
     cite: 'Citar',
     citeTitle: 'Cómo citar',
+    citeNote: 'Este DOI cubre todas las versiones y lleva siempre a la más reciente. Cada versión tiene además su propio DOI en Zenodo, el que aparece en la bitácora: usa ese si necesitas citar una versión exacta.',
     license: 'Licencia',
   },
   status: {
@@ -170,7 +171,7 @@ export const es: Dict = {
     },
     workbench: {
       kicker: 'El Banco de trabajo',
-      text: 'Herramientas abiertas; opero este taller solo. Agenda 15 min gratis conmigo para auditorías, consultas o agentes.',
+      text: 'Tu negocio puede tener sus propias herramientas: opero este taller solo, construyo contigo la primera, te dejo la fábrica de software para mejorarla y audito lo que ya tienes. Los primeros 15 min son gratis.',
       link: 'Ir al Banco de trabajo →',
     },
     about: {
@@ -784,7 +785,7 @@ export const es: Dict = {
       workbench: {
         head: 'Banco de trabajo',
         lines: [
-          'Consultas de inteligencia artificial y Agent Experience (AX)',
+          'Herramientas propias para su negocio, fábrica de software y auditorías',
           'Primera llamada gratis · un cuarto de hora',
         ],
         tail: 'Escríbanos por WhatsApp',
@@ -908,13 +909,13 @@ export const es: Dict = {
       lede: 'Si una herramienta comercial te sirve, úsala. Si quieres la tuya, la construyo contigo y te dejo la fábrica de software montada, con alguien de confianza listo para operarla: un empleado, un familiar curioso o tu técnico.',
       cardLink: 'Qué construyo y qué recibes →',
       kinds: { kicker: 'Qué construyo', items: [
-        ['Herramienta interna', 'Una herramienta hecha a la forma en que ya trabajas. Por ejemplo: los pedidos de WhatsApp en una sola lista con su estado, en vez de un cuaderno.'],
-        ['Agente de WhatsApp', 'Un agente que responde y agenda por WhatsApp. Por ejemplo: un restaurante que toma reservas por WhatsApp.'],
-        ['Grafo Canopy a medida', 'Un flujo de agentes con compuertas y revisiones, diseñado para tu caso. Por ejemplo: un flujo que redacta, revisa y publica las notas de cada versión.'],
-        ['Agente sobre LangGraph', 'Un agente sobre LangGraph o un framework similar, corriendo en tu nube. Por ejemplo: un agente que clasifica los tickets de soporte y prepara la respuesta.'],
-        ['Inteligencia artificial en tu herramienta', 'Inteligencia artificial agregada a una herramienta que tu equipo ya usa. Por ejemplo: búsqueda en lenguaje natural dentro de tu mesa de ayuda.'],
-        ['Asistente de chat', 'Un asistente que responde sobre tu propia información. Por ejemplo: un asistente que responde desde tu documentación interna.'],
-      ] as [string, string][] },
+        ['Pedidos y solicitudes en orden', 'Una herramienta hecha a la forma en que ya trabajas. Por ejemplo: los pedidos de WhatsApp en una sola lista con su estado, en vez de un cuaderno.'],
+        ['Respuestas y citas por WhatsApp', 'Un agente que responde y agenda por WhatsApp. Por ejemplo: un restaurante que toma reservas por WhatsApp.'],
+        ['Tareas que se repiten cada semana', 'Varios agentes hacen el trabajo y otro lo revisa antes de entregártelo. Por ejemplo: el informe semanal de ventas, redactado y revisado, listo para que lo apruebes.'],
+        ['Mensajes que llegan sin parar', 'Un agente los lee, los clasifica y deja lista la respuesta. Por ejemplo: los tickets de soporte ordenados por urgencia, cada uno con su borrador.'],
+        ['Lo que ya usas, con inteligencia artificial', 'Inteligencia artificial agregada a una herramienta que tu equipo ya usa. Por ejemplo: búsqueda en lenguaje natural dentro de tu mesa de ayuda.'],
+        ['Respuestas desde tus documentos', 'Un asistente que responde sobre tu propia información. Por ejemplo: un asistente que responde desde tu documentación interna.'],
+      ] as [string, string][], note: 'Si ya tienes equipo técnico: trabajo con grafos de Canopy, LangGraph o un framework similar, en tu nube.' },
       how: { kicker: 'Cómo trabajo', steps: [
         ['Llamada gratis', 'Una llamada gratis de 15 minutos para entender tu caso.'],
         ['Alcance por escrito', 'El alcance por escrito, con el precio cerrado antes de empezar.'],
@@ -1011,7 +1012,7 @@ export const es: Dict = {
         text: 'Auditar de nuevo el mismo sistema, para revisar las correcciones y emitir una auditoría nueva con una fecha nueva, cuesta 30 % menos, aplicado al cobrar.',
       }, zenodoNote: 'Publicar es opcional y solo ocurre si lo decides después de revisar el informe final. Una auditoría publicada también se deposita de forma permanente en Zenodo, un repositorio público de investigación, y no se puede retirar de allí después. Los datos personales como los nombres de empleados nunca van en los archivos depositados. El laboratorio puede retirar su página de la auditoría en cualquier momento, pero el depósito permanente sigue publicado.', rules: [
         'Tu auditoría es privada por defecto: solo se publica lo que apruebas por escrito después de revisar el informe final, y únicamente cuando los hallazgos críticos y altos están verificados como corregidos.',
-        'El descuento por publicación voluntaria es 25 % del precio, aplicado al pago de entrega, y solo se aplica si decides publicar.',
+        'El descuento por publicación voluntaria es 25 % del precio, aplicado al pago de entrega, y solo se aplica si decides publicar. Si a los 6 meses de la entrega aún hay hallazgos críticos o altos sin corregir, pagas ese descuento y la auditoría sigue privada.',
         'Los descuentos no se acumulan: aplica el mayor.',
       ] },
     },

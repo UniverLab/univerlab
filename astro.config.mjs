@@ -4,7 +4,7 @@ import sitemap from '@astrojs/sitemap';
 import { satteri } from '@astrojs/markdown-satteri';
 import docsMdLinks from './src/plugins/docs-md-links.ts';
 import docsLastUpdated from './src/plugins/docs-last-updated.ts';
-import { sitemapSerialize } from './src/lib/sitemap-lastmod.ts';
+import { sitemapSerializeWithReleases } from './src/lib/sitemap-lastmod.ts';
 
 /**
  * Pages that must not be advertised to crawlers. Both spellings of each path:
@@ -100,7 +100,7 @@ export default defineConfig({
       // `lastmod` only on the covered pages (home + experiment landings, both
       // locales), each dated by its own page file's last commit — see
       // src/lib/sitemap-lastmod.ts. Everything else keeps no date.
-      serialize: sitemapSerialize,
+      serialize: sitemapSerializeWithReleases,
     }),
   ],
 });

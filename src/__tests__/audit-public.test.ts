@@ -730,7 +730,9 @@ describe('published audit dictionaries, view and terms', () => {
     for (const text of [offersText, publishedText]) {
       expect(text).not.toMatch(/12 months|12 meses|refund|devolución/);
     }
-    for (const text of [offersText]) {
+    for (const text of [offersText, publishedText]) {
+      expect(text).toMatch(/25 %/);
+      expect(text).not.toMatch(/(50|20) %/);
       expect(text).not.toMatch(/15 calendar days|15 días/);
       expect(text).not.toMatch(/published anyway|se publica de todos modos/);
       expect(text).not.toMatch(/founding|fundador/i);
