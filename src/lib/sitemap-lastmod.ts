@@ -14,6 +14,7 @@
  * listing pages, endpoints) keeps no `lastmod`, exactly as before.
  */
 import { experimentModified, newestDate, pageContentModified } from './doc-last-modified';
+import { articleLastmod } from './articles';
 import { experiments } from './experiments';
 import { latestRelease } from './releases';
 
@@ -71,6 +72,9 @@ export function sitemapSerialize<T extends SitemapItemLike>(item: T, root: strin
     const modified = pageContentModified(file, root);
     if (modified !== null) item.lastmod = modified;
   }
+  // An article is dated by its own `updated` frontmatter, the date it states.
+  const articled = articleLastmod(String(item.url), root);
+  if (articled) item.lastmod = articled;
   return item;
 }
 

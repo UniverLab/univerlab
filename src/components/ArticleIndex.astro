@@ -1,0 +1,61 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import type { ArticleItem } from '../lib/articles-query';
+import { groupByKind, isoDay, type ArticleLang } from '../lib/articles';
+import { localizePath, useTranslations } from '../i18n';
+
+// The articles index, one page per language: published articles grouped by
+// kind, newest `updated` first inside each kind. A kind with no article shows
+// no heading (groupByKind drops it).
+interface Props { list: ArticleItem[]; lang: ArticleLang }
+const { list, lang } = Astro.props;
+const t = useTranslations(lang);
+const a = t.articles;
+const groups = groupByKind(list);
+const dateFmt = new Intl.DateTimeFormat(lang === 'es' ? 'es' : 'en', { dateStyle: 'long', timeZone: 'UTC' });
+const site = Astro.site ?? new URL('https://univerlab.org');
+const crumb = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: a.home, item: new URL(localizePath('/', lang), site).href },
+    { '@type': 'ListItem', position: 2, name: a.indexTitle, item: new URL(localizePath('/articles/', lang), site).href },
+  ],
+};
+---
+<BaseLayout title={a.indexTitle} description={a.indexDescription} structuredData={[crumb]}>
+  <section class="wrap article-index">
+    <p class="label">{a.home}</p>
+    <h1 class="article-index-title">{a.indexTitle}</h1>
+    <p class="article-desc">{a.indexLede}</p>
+    {groups.map(([kind, items]) => (
+      <section class="article-group">
+        <h2>{a.kinds[kind]}</h2>
+        <ul>
+          {items.map((item) => (
+            <li>
+              <a href={localizePath(`/articles/${item.slug}/`, lang)}>{item.data.title}</a>
+              <span class="article-when">
+                <time datetime={isoDay(item.data.updated)}>{dateFmt.format(item.data.updated)}</time>
+              </span>
+              <p>{item.data.description}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ))}
+  </section>
+</BaseLayout>
+
+<style>
+  .article-index { max-width: var(--measure, 65ch); margin: 0 auto; padding: 2.5rem var(--page-gutter, 1.25rem) 4rem; color: var(--ink); }
+  .article-index-title { font-family: var(--font-serif); font-weight: 400; font-size: clamp(2rem, 4.5vw, 2.75rem); margin: 0.4rem 0 0.6rem; }
+  .article-desc { font-style: italic; color: var(--ink-dim); margin: 0 0 1.5rem; }
+  .article-group { border-top: 1px solid var(--line); padding-top: 0.8rem; margin-top: 1.8rem; }
+  .article-group h2 { font-family: var(--font-serif); font-weight: 400; font-size: 1.5rem; margin: 0 0 0.6rem; }
+  .article-group ul { list-style: none; padding: 0; margin: 0; }
+  .article-group li { margin-bottom: 1.2rem; }
+  .article-group li a { font-family: var(--font-serif); font-size: 1.15rem; color: var(--ink); }
+  .article-when { margin-left: 0.6rem; font-size: 0.85rem; color: var(--ink-faint); }
+  .article-group p { margin: 0.2rem 0 0; color: var(--ink-dim); }
+</style>

@@ -79,9 +79,11 @@ export const ENDPOINTS = new Set([
  *  matches only the generated `## Documentation` section. */
 const DOCS_LINE = /^- \[.+?\]\(https:\/\/univerlab\.org\/[^()\s]*?index\.md\): /gm;
 
-/** How many generated documentation lines a copy of `llms.txt` carries. */
+/** How many generated documentation lines a copy of `llms.txt` carries. The
+ *  `## Articles` section (after the docs) has the same line shape, so it is not counted. */
 export function llmsDocsLines(text: string): number {
-  return text.match(DOCS_LINE)?.length ?? 0;
+  const docs = text.split(/^## Articles$/m)[0];
+  return docs.match(DOCS_LINE)?.length ?? 0;
 }
 
 // ---------------------------------------------------------------- sitemap

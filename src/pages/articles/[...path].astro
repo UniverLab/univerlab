@@ -1,0 +1,14 @@
+---
+import { articleRoutes } from '../../lib/articles-query';
+import ArticleIndex from '../../components/ArticleIndex.astro';
+import ArticleLayout from '../../layouts/ArticleLayout.astro';
+
+// `/articles/` (index) and `/articles/<slug>/`. With no published article the
+// route list is empty: neither page is built.
+export async function getStaticPaths() {
+  return articleRoutes('en');
+}
+
+const { article, list } = Astro.props as any;
+---
+{article ? <ArticleLayout article={article} lang="en" /> : <ArticleIndex list={list} lang="en" />}

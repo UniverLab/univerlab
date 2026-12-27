@@ -539,11 +539,13 @@ describe('Footer — the logbook replaces GitHub in the work column', () => {
     expect(es.nav.logbook).toBe('Bitácora');
   });
 
-  it('leaves four links in each column', () => {
+  it('leaves four links in each column, the work column plus the articles link while one is published', () => {
     const workAt = src.indexOf('t.footer.groups.work');
     const labAt = src.indexOf('t.footer.groups.lab');
     const groupsEnd = src.indexOf('];', labAt);
-    expect((src.slice(workAt, labAt).match(/\{ href:/g) || []).length).toBe(4);
+    // Work: four static links and the articles link, which is spread in only when an article is published.
+    expect((src.slice(workAt, labAt).match(/\{ href:/g) || []).length).toBe(5);
+    expect(src.slice(workAt, labAt)).toContain("...(hasArticles ? [{ href: localizePath('/articles', lang), label: t.nav.articles }] : [])");
     expect((src.slice(labAt, groupsEnd).match(/\{ href:/g) || []).length).toBe(4);
   });
 

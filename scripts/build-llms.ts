@@ -185,9 +185,33 @@ export function docsBlock(groups: DocsGroup[]): string {
   return out.join('\n').replace(/\n+$/, '');
 }
 
-/** The full generated block, markers included. */
-export function generatedBlock(groups: DocsGroup[]): string {
-  return [BEGIN, docsBlock(groups), END].join('\n');
+/**
+ * The generated `## Articles` section: one line per built article page, English
+ * then Spanish, each with its own meta description. Empty when no article is
+ * built, so llms.txt carries no articles line until the first one is published.
+ */
+export function articlesBlock(dist: string): string {
+  const lines: string[] = [];
+  for (const dir of ['articles', 'es/articles']) {
+    for (const f of globSync(`${dir}/*/index.html`, { cwd: dist }).sort()) {
+      const html = readFileSync(resolve(dist, f), 'utf-8');
+      if (NOINDEX.test(html)) continue;
+      const title = decodeEntities(stripTags(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? '')).trim();
+      const description = decodeEntities(html.match(META_DESC)?.[1] ?? '');
+      const canonical = html.match(CANONICAL)?.[1] ?? '';
+      if (!title || !description || !canonical) {
+        throw new Error(`build-llms: ${f} has no title, description or canonical for llms.txt`);
+      }
+      lines.push(`- [${escapeLinkText(title)}](${canonical}index.md): ${description}`);
+    }
+  }
+  if (lines.length === 0) return '';
+  return ['## Articles', '', ...lines].join('\n');
+}
+
+/** The full generated block, markers included. `articles` is `articlesBlock`'s output, omitted when empty. */
+export function generatedBlock(groups: DocsGroup[], articles = ''): string {
+  return [BEGIN, docsBlock(groups), ...(articles ? ['', articles] : []), END].join('\n');
 }
 
 /** Replace the generated block in `current`, or append it if absent. */
@@ -252,7 +276,7 @@ function main(): void {
   // public/ is copied into dist/ *during* the Astro build, so the generator
   // must write dist/llms.txt itself — the copy in dist/ is this build's stale
   // hand-written version.
-  const next = spliceGeneratedBlock(template, generatedBlock(docs));
+  const next = spliceGeneratedBlock(template, generatedBlock(docs, articlesBlock(distDir)));
   if (next !== template) writeFileSync(TEMPLATE_PATH, next, 'utf-8');
   writeFileSync(resolve(distDir, 'llms.txt'), next, 'utf-8');
 

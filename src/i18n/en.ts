@@ -3,6 +3,7 @@
  *  part of this dictionary. */
 import { experiments } from './en-experiments.ts';
 import { sign } from './en-sign.ts';
+import { articles } from './en-articles.ts';
 import { cosmosTime } from './en-cosmos.ts';
 import { admin } from './en-admin.ts';
 import { novena, whatsappBubble } from './en-novena.ts';
@@ -19,6 +20,7 @@ export const en = {
       'Independent one-person lab by an AI engineer: open local-first CLI tools in Rust and Python for agents, LaTeX and git — today.',
   },
   nav: {
+    articles: 'Articles',
     experiments: 'Experiments',
     manifesto: 'Manifesto',
     people: 'Collaborators',
@@ -216,6 +218,7 @@ export const en = {
     },
   },
   experiments,
+  articles,
   manifesto: {
     kicker: 'Manifesto',
     title: 'Pensamiento Cósmico',

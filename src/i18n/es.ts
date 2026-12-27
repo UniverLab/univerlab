@@ -4,6 +4,7 @@ import type { Dict } from './en';
  *  los repositorios permanece solo en inglés. */
 import { experiments } from './es-experiments.ts';
 import { sign } from './es-sign.ts';
+import { articles } from './es-articles.ts';
 import { cosmosTime } from './es-cosmos.ts';
 import { admin } from './es-admin.ts';
 import { novena, whatsappBubble } from './es-novena.ts';
@@ -20,6 +21,7 @@ export const es: Dict = {
       'Taller unipersonal de un ingeniero de IA: herramientas CLI abiertas local-first en Rust y Python para agentes, LaTeX y git hoy.',
   },
   nav: {
+    articles: 'Artículos',
     experiments: 'Experimentos',
     manifesto: 'Manifiesto',
     people: 'Colaboradores',
@@ -223,6 +225,7 @@ export const es: Dict = {
     },
   },
   experiments,
+  articles,
   manifesto: {
     kicker: 'Manifiesto',
     title: 'Pensamiento Cósmico',

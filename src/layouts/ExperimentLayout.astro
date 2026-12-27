@@ -4,6 +4,7 @@ import Banner from '../components/Banner.astro';
 import DemoFigure from '../components/DemoFigure.astro';
 import LabPlate from '../components/LabPlate.astro';
 import FaqSection from '../components/FaqSection.astro';
+import ToolArticles from '../components/ToolArticles.astro';
 import HeroPlate from '../components/HeroPlate.astro';
 import { machineInk, plateTuning } from '../lib/machines';
 import FieldNotes from '../components/FieldNotes.astro';
@@ -245,6 +246,8 @@ const mailtoHref = `mailto:?subject=${encodeURIComponent(mailtoSubject)}&body=${
     )}
 
     <slot name="before-faq" />
+
+    <ToolArticles tool={id} lang={lang} />
 
     {e.faq && e.faq.length > 0 && <FaqSection entries={e.faq} lang={lang} />}
 

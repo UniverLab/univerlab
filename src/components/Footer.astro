@@ -8,6 +8,7 @@ import { bookTarget } from '../lib/book-target';
 import { iconSvg } from '../lib/icon-svg';
 import { TIKTOK_URL, YOUTUBE_URL } from '../lib/social';
 import { codeXml, github, heart } from '../lib/icons';
+import { publishedArticles } from '../lib/articles-query';
 
 interface Props {
   /** Experiment pages: the id whose name opens the forged colophon line. */
@@ -27,12 +28,15 @@ const isManifesto = Astro.url.pathname.endsWith('/manifesto') || Astro.url.pathn
 // The legal labels come from the legal module with the rest of that copy; both
 // dictionaries already sit at the 1 200-line cap (see src/data/legal-nav.ts).
 const legal = legalNav[lang];
+// The articles index is linked only once an article is published in this language.
+const hasArticles = (await publishedArticles(lang)).length > 0;
 const footGroups = [
   {
     head: t.footer.groups.work,
     links: [
       { href: localizePath('/#encyclopedia', lang), label: t.nav.experiments },
       { href: localizePath('/archive', lang), label: t.nav.archive },
+      ...(hasArticles ? [{ href: localizePath('/articles', lang), label: t.nav.articles }] : []),
       { href: '/roadmap/', label: t.nav.roadmap },
       { href: localizePath('/logbook', lang), label: t.nav.logbook },
     ],

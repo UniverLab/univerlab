@@ -306,6 +306,17 @@ describe('llmsDocsLines', () => {
     expect(llmsDocsLines(text)).toBe(2);
   });
 
+  it('does not count the articles section, which shares the line shape', () => {
+    const text = [
+      '- [Hooks](https://univerlab.org/gitkit/docs/hooks/index.md): y',
+      '',
+      '## Articles',
+      '',
+      '- [Guide](https://univerlab.org/articles/first-guide/index.md): z',
+    ].join('\n');
+    expect(llmsDocsLines(text)).toBe(1);
+  });
+
   it('flags a docs line count that drifted from the built docs pages', () => {
     const failures = withDist(
       {
