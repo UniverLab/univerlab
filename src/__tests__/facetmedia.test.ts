@@ -264,7 +264,7 @@ describe('facetmedia EXP-009', () => {
 
   it('stacks each capability as one entry on narrow screens, desktop table untouched', () => {
     // Desktop keeps its six-column table.
-    expect(CAP_VIEW).toContain('grid-template-columns: 3rem 1.4fr 0.8fr 1.6fr 1fr 1.8fr');
+    expect(CAP_VIEW).toContain('grid-template-columns: 3rem 1.3fr 1fr 0.6fr 2.2fr 1.8fr');
     // Everything below must live inside the narrow-screen query: assert
     // against that slice so a desktop rule can never satisfy the test.
     const narrow = CAP_VIEW.slice(CAP_VIEW.indexOf('@media (max-width: 47.99rem)'));

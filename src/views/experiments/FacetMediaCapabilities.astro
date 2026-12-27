@@ -61,7 +61,7 @@ const structuredData = empty ? [breadcrumb] : [itemList, breadcrumb];
 
 <BaseLayout title={e.capsPage.title} description={e.capsPage.description} surface={exp.surface} structuredData={structuredData} expId="facetmedia" noindex={empty}>
   <div class="exp fm-caps-page" style={`--essence: ${exp.essenceHex}`}>
-    <nav class="fm-crumbs" aria-label="Breadcrumb">
+    <nav class="wrap fm-crumbs" aria-label="Breadcrumb">
       <ol>
         <li><a href={homeUrl}>UniverLab</a></li>
         <li><a href={productUrl} translate="no">{exp.name}</a></li>
@@ -145,7 +145,7 @@ const structuredData = empty ? [breadcrumb] : [itemList, breadcrumb];
     gap: 0.25rem 0.5rem;
     list-style: none;
     margin: 0;
-    padding: 1.25rem 1.5rem 0;
+    padding: 1.25rem 0 1.5rem;
     font-family: var(--font-mono);
     font-size: 12.5px;
     color: var(--surface-ink-dim);
@@ -198,7 +198,7 @@ const structuredData = empty ? [breadcrumb] : [itemList, breadcrumb];
   }
   .fm-index .fm-row {
     display: grid;
-    grid-template-columns: 3rem 1.4fr 0.8fr 1.6fr 1fr 1.8fr;
+    grid-template-columns: 3rem 1.3fr 1fr 0.6fr 2.2fr 1.8fr;
     gap: 0 1rem;
     padding: 0.6rem 0;
     border-bottom: 1px solid var(--surface-line);
