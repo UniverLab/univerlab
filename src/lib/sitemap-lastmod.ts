@@ -51,6 +51,9 @@ export function pageFileForUrl(url: string): string | null {
   if (en && EXPERIMENT_PAGES.has(en[1])) return `src/pages/${en[1]}.astro`;
   const es = /^\/es\/([a-z0-9-]+)$/.exec(bare);
   if (es && EXPERIMENT_PAGES.has(es[1])) return `src/pages/es/${es[1]}.astro`;
+  // The product's capability index, one level below its landing.
+  if (bare === '/facetmedia/capabilities') return 'src/pages/facetmedia/capabilities.astro';
+  if (bare === '/es/facetmedia/capabilities') return 'src/pages/es/facetmedia/capabilities.astro';
   return null;
 }
 

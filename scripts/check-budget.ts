@@ -146,6 +146,9 @@ export function budgetedPages(): BudgetedPage[] {
     pages.push({ route: `/${e.id}/`, file: `${e.id}/index.html`, budgetBytes: budget });
     pages.push({ route: `/es/${e.id}/`, file: `es/${e.id}/index.html`, budgetBytes: budget });
   }
+  // The facetMedia capability index: a long list, budgeted like the landings.
+  pages.push({ route: '/facetmedia/capabilities/', file: 'facetmedia/capabilities/index.html', budgetBytes: 1200 * KB });
+  pages.push({ route: '/es/facetmedia/capabilities/', file: 'es/facetmedia/capabilities/index.html', budgetBytes: 1200 * KB });
   for (const r of ['experiments', 'roadmap', 'manifesto', 'contributors']) {
     const budget = r === 'experiments' ? 1210 * KB : 800 * KB;
     pages.push({ route: `/${r}/`, file: `${r}/index.html`, budgetBytes: budget });

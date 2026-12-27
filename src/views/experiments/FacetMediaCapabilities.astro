@@ -1,0 +1,294 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getLang, useTranslations, localizePath } from '../../i18n';
+import { byId } from '../../lib/experiments';
+import {
+  readFacetCatalog,
+  groupFacetCapabilities,
+  facetLabelsFor,
+  capabilitySummary,
+  facetTryCommand,
+  facetPullCommand,
+} from '../../lib/catalogs';
+import { iconSvg } from '../../lib/icon-svg';
+import { copy } from '../../lib/icons';
+
+// The full capability list, once, grouped by facet. The product page keeps a
+// summary of it; this page is where every capability is listed.
+const lang = getLang(Astro.url);
+const t = useTranslations(lang);
+const e = t.experiments['facetmedia'];
+const exp = byId('facetmedia');
+const { caps, facets: regFacets } = readFacetCatalog();
+const facets = groupFacetCapabilities(caps, facetLabelsFor(regFacets, lang));
+const empty = caps.length === 0;
+
+const site = Astro.site ?? new URL('https://univerlab.org');
+const pageUrl = new URL(Astro.url.pathname, site).href;
+const productUrl = new URL(localizePath('/facetmedia/', lang), site).href;
+const homeUrl = new URL(localizePath('/', lang), site).href;
+
+// ItemList: the capabilities, in the order the page lists them, each one
+// pointing at its facet's heading. A breadcrumb places the page under the
+// product: UniverLab › facetMedia › Capabilities.
+const itemList = {
+  '@context': 'https://schema.org',
+  '@type': 'ItemList',
+  name: e.capsPage.title,
+  url: pageUrl,
+  numberOfItems: caps.length,
+  itemListElement: facets
+    .flatMap((f) => f.caps.map((cap) => ({ cap, facet: f.facet })))
+    .map(({ cap, facet }, i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      name: cap.id,
+      description: capabilitySummary(cap, lang),
+      url: `${pageUrl}#facet-${facet}`,
+    })),
+};
+const breadcrumb = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'UniverLab', item: homeUrl },
+    { '@type': 'ListItem', position: 2, name: exp.name, item: productUrl },
+    { '@type': 'ListItem', position: 3, name: e.capsPage.crumb, item: pageUrl },
+  ],
+};
+const structuredData = empty ? [breadcrumb] : [itemList, breadcrumb];
+---
+
+<BaseLayout title={e.capsPage.title} description={e.capsPage.description} surface={exp.surface} structuredData={structuredData} expId="facetmedia" noindex={empty}>
+  <div class="exp fm-caps-page" style={`--essence: ${exp.essenceHex}`}>
+    <nav class="fm-crumbs" aria-label="Breadcrumb">
+      <ol>
+        <li><a href={homeUrl}>UniverLab</a></li>
+        <li><a href={productUrl} translate="no">{exp.name}</a></li>
+        <li aria-current="page">{e.capsPage.crumb}</li>
+      </ol>
+    </nav>
+    <section class="wrap section fm-index fm-cap-index">
+      {empty ? (
+        <div class="sub">
+          <span class="label">{e.subproject.kicker}</span>
+          <h3><a href={e.subproject.link}>{e.subproject.name}</a></h3>
+          <p>{e.subproject.body}</p>
+        </div>
+      ) : (
+        <>
+          <h1 class="fm-headline">{e.capsPage.headline}</h1>
+          <p class="fm-lede">{e.capsPage.lede}</p>
+          <nav class="fm-jump" aria-label={e.capsPage.facetsAria}>
+            <ul>
+              {facets.map((f) => (
+                <li><a href={`#facet-${f.facet}`}>{f.label} ({f.caps.length})</a></li>
+              ))}
+            </ul>
+          </nav>
+          {facets.map((f) => (
+            <section class="fm-facet" aria-labelledby={`facet-${f.facet}`}>
+              <h2 class="fm-facet-head" id={`facet-${f.facet}`}>{f.label} ({f.caps.length})</h2>
+              <p class="fm-cmd">
+                <code translate="no">{facetPullCommand(f.facet)}</code>
+                <button
+                  type="button"
+                  class="copy-btn"
+                  data-cmd={facetPullCommand(f.facet)}
+                  data-copy={e.capabilities.copy}
+                  data-copied={e.capabilities.copied}
+                  aria-label={e.capabilities.copy}
+                  title={e.capabilities.copy}
+                ><span class="copy-icon" set:html={iconSvg(copy, { size: 16 })} /></button>
+              </p>
+              <div class="fm-row fm-head">
+                {e.capabilities.columns.map((c) => <span>{c}</span>)}
+              </div>
+              {f.caps.map((cap, i) => (
+                <div class="fm-row">
+                  <span class="fm-no">{String(i + 1).padStart(2, '0')}</span>
+                  <span translate="no">{cap.id}</span>
+                  <span>{cap.tool}</span>
+                  <span>{cap.kind}</span>
+                  <span>{capabilitySummary(cap, lang)}{cap.gpu && (<span class="fm-gpu">{e.capabilities.gpu}{cap.vramGb ? ` · ${cap.vramGb} ${e.capabilities.vram}` : ''}</span>)}</span>
+                  <span class="fm-try">
+                    <code translate="no">{facetTryCommand(cap.id)}</code>
+                    <button
+                      type="button"
+                      class="copy-btn"
+                      data-cmd={facetTryCommand(cap.id)}
+                      data-copy={e.capabilities.copy}
+                      data-copied={e.capabilities.copied}
+                      aria-label={e.capabilities.copy}
+                      title={e.capabilities.copy}
+                    ><span class="copy-icon" set:html={iconSvg(copy, { size: 16 })} /></button>
+                  </span>
+                </div>
+              ))}
+            </section>
+          ))}
+        </>
+      )}
+    </section>
+  </div>
+</BaseLayout>
+
+<script>
+  import { bindFacetCopy } from '../../lib/facet-copy';
+  bindFacetCopy(document.querySelector('.fm-cap-index'));
+</script>
+
+<style>
+  .fm-crumbs ol {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.5rem;
+    list-style: none;
+    margin: 0;
+    padding: 1.25rem 1.5rem 0;
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    color: var(--surface-ink-dim);
+  }
+  .fm-crumbs li + li::before {
+    content: '›';
+    margin-right: 0.5rem;
+  }
+  .fm-crumbs a {
+    color: var(--surface-ink-dim);
+  }
+  .fm-headline {
+    font-family: var(--font-serif);
+    text-transform: uppercase;
+    font-size: clamp(42px, 7.2vw, 96px);
+    line-height: 0.92;
+    text-wrap: balance;
+    color: var(--surface-ink);
+    border-radius: 0;
+  }
+  .fm-lede {
+    max-width: 60ch;
+    color: var(--surface-ink-dim);
+  }
+  .fm-jump ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1rem;
+    list-style: none;
+    margin: 0 0 2rem;
+    padding: 0;
+    font-family: var(--font-mono);
+    font-size: 13px;
+  }
+  .fm-jump a {
+    color: var(--surface-ink);
+  }
+  .fm-facet {
+    padding-top: 1.5rem;
+    border-top: 3px double var(--surface-line);
+    margin-top: 1.5rem;
+  }
+  .fm-facet-head {
+    font-family: var(--font-mono);
+    color: var(--surface-ink-dim);
+    margin: 0 0 0.5rem;
+    font-size: 13px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .fm-index .fm-row {
+    display: grid;
+    grid-template-columns: 3rem 1.4fr 0.8fr 1.6fr 1fr 1.8fr;
+    gap: 0 1rem;
+    padding: 0.6rem 0;
+    border-bottom: 1px solid var(--surface-line);
+    color: var(--surface-ink);
+    border-radius: 0;
+  }
+  .fm-cmd {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0 0 0.5rem;
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    color: var(--surface-ink-dim);
+  }
+  .fm-cmd code, .fm-try code {
+    background: color-mix(in srgb, var(--surface-ink) 7%, transparent);
+    padding: 2px 6px;
+    overflow-wrap: anywhere;
+  }
+  .fm-try {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+  }
+  /* Same chip as the encyclopedia's copy button, in this page's palette: the
+     bench roles are the parchment ground's ink and vanish on the dark facet
+     surface (--bench-line is 1.01:1 here). */
+  .copy-btn { flex: none; }
+  .copy-btn { font-family: var(--font-mono); font-size: 11px; background: none; border: 1px solid var(--surface-line); color: var(--surface-ink-dim); padding: 2px 6px; cursor: pointer; border-radius: 4px; display: inline-flex; align-items: center; }
+  .copy-btn .copy-icon { display: inline-flex; width: 16px; height: 16px; line-height: 0; }
+  .copy-btn .copy-icon > svg, .copy-btn .copy-icon morph-icon { width: 16px; height: 16px; display: block; }
+  .copy-btn .copy-icon[data-icon='check'] { color: var(--surface-ink); }
+  .fm-index .fm-head {
+    font-family: var(--font-mono);
+    color: var(--surface-ink-faint);
+    border-bottom: 1px solid var(--surface-line);
+  }
+  .fm-index .fm-no {
+    font-family: var(--font-mono);
+    color: var(--surface-ink-dim);
+  }
+  .fm-gpu {
+    display: inline-block;
+    margin-left: 0.5rem;
+    padding: 0 0.4rem;
+    border: 1px solid var(--surface-line);
+    border-radius: 4px;
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    color: var(--surface-ink-dim);
+  }
+  @media (max-width: 47.99rem) {
+    .fm-index .fm-head {
+      display: none;
+    }
+    .fm-index .fm-row {
+      grid-template-columns: auto 1fr;
+      grid-template-areas:
+        "no name"
+        "tool out"
+        "sum sum"
+        "try try";
+      gap: 0.2rem 0.6rem;
+    }
+    .fm-index .fm-no {
+      grid-area: no;
+    }
+    .fm-index .fm-row > span:nth-child(2) {
+      grid-area: name;
+    }
+    .fm-index .fm-row > span:nth-child(3) {
+      grid-area: tool;
+    }
+    .fm-index .fm-row > span:nth-child(4) {
+      grid-area: out;
+    }
+    .fm-index .fm-row > span:nth-child(5) {
+      grid-area: sum;
+    }
+    .fm-index .fm-try {
+      grid-area: try;
+      flex-wrap: wrap;
+    }
+    .fm-headline {
+      font-size: clamp(34px, 11vw, 52px);
+    }
+  }
+</style>
