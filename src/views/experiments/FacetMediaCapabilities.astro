@@ -188,11 +188,11 @@ function memoryText(cap: (typeof caps)[number]): string {
                       </dl>
                       <p class="fm-cmd">
                         <span class="fm-cmd-label">{e.capsPage.detail.install}</span>
-                        <code translate="no">{facetPackagePullCommand(cap.tool)}</code>
+                        <code translate="no">{facetPackagePullCommand(cap.id.split('.')[0])}</code>
                         <button
                           type="button"
                           class="copy-btn"
-                          data-cmd={facetPackagePullCommand(cap.tool)}
+                          data-cmd={facetPackagePullCommand(cap.id.split('.')[0])}
                           data-copy={e.capabilities.copy}
                           data-copied={e.capabilities.copied}
                           aria-label={e.capabilities.copy}

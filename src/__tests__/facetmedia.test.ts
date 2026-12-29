@@ -198,7 +198,8 @@ describe('facetmedia EXP-009', () => {
     expect(CAP_VIEW).toContain('plainName(capabilitySummary(cap, lang))');
     expect(CAP_VIEW).toContain('data-id={cap.id}');
     expect(CAP_VIEW).toContain('aria-controls={`fm-body-${f.facet}-${i}`}');
-    expect(CAP_VIEW).toContain('facetPackagePullCommand(cap.tool)');
+    expect(CAP_VIEW).toContain("facetPackagePullCommand(cap.id.split('.')[0])");
+    expect(CAP_VIEW).not.toContain('facetPackagePullCommand(cap.tool)');
     // No numbering, no table header: the finder replaces the six-column grid.
     expect(CAP_VIEW).not.toContain("String(i + 1).padStart(2, '0')");
     expect(CAP_VIEW).not.toContain('e.capabilities.columns');
