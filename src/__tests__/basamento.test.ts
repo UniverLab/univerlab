@@ -42,7 +42,7 @@ describe('basamento EXP-010', () => {
     expect(exp.surface).toBe('basamento');
     expect(exp.fondo).toBe(true);
     expect(exp.github).toBe('https://github.com/UniverLab/basamento');
-    expect(exp.license).toBe('MIT OR Apache-2.0');
+    expect(exp.license).toBe('Apache-2.0');
     expect(exp.startDate).toBe('2026-12-24');
     expect(exp.hasDocs).toBe(false);
     expect(exp.install).toBeUndefined();
