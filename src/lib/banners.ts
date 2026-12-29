@@ -92,13 +92,19 @@ facetmedia: `
 `,
 };
 
-// Narrow banners for small viewports: the same art the project prints, drawn
-// for a narrow measure. Rendered next to the wide art by Banner.astro.
+// Narrow banners for small viewports: cut from the wide art, never redrawn
+// by hand, so a change of the wide drawing changes both. facetmedia is cut
+// between `facet` and `Media` — column 49 is the only cut where every row
+// meets space-to-ink or ink-to-space — with one blank line between the
+// halves, both flush left via the uniform slice (no per-line trim, so every
+// glyph survives). Rendered next to the wide art by Banner.astro.
+const FACETMEDIA_SPLIT = 49;
+function splitBanner(wide: string, split: number): string {
+  const lines = wide.replace(/^\r?\n/, '').replace(/\n$/, '').split('\n');
+  const top = lines.map((line) => line.slice(0, split).replace(/\s+$/, ''));
+  const bottom = lines.map((line) => line.slice(split).replace(/\s+$/, ''));
+  return '\n' + top.join('\n') + '\n\n' + bottom.join('\n') + '\n';
+}
 export const narrowBanners: Record<string, string> = {
-facetmedia: `
- ▄▀▄                        █    █▄ ▄█           ▀█    ▀
-▄█▄   ▀▀▀▄   ▄▀▀▀▄  ▄▀▀▀▄  ▀█▀▀  █ ▀ █  ▄▀▀▀▄   ▄▄█   ▀█   ▀▀▀▄
- █    ▄▀▀█   █   ▄  █▀▀▀▀   █ ▄  █   █  █▀▀▀▀  █  █    █   ▄▀▀█
-▀▀▀    ▀▀ ▀   ▀▀▀    ▀▀▀     ▀   ▀   ▀   ▀▀▀    ▀▀ ▀  ▀▀▀   ▀▀ ▀
-`,
+  facetmedia: splitBanner(banners.facetmedia, FACETMEDIA_SPLIT),
 };
