@@ -102,6 +102,7 @@ export interface FacetCapability {
   facet: string;
   gpu?: boolean;
   vramGb?: number;
+  ramGb?: number;
   /** Per-language summaries from `[capabilities.<cap>.i18n.<lang>] summary`. */
   i18n?: Record<string, string>;
   verify?: Record<string, number | string>;
@@ -163,6 +164,7 @@ export function parseFacetPackage(toml: string, pkg: string): FacetCapability[] 
   let section = '';
   let reqGpu = false;
   let reqVram: number | undefined;
+  let reqRam: number | undefined;
   let cap: Partial<FacetCapability> | null = null;
   const caps: FacetCapability[] = [];
   const verifyByCap = new Map<string, Record<string, number | string>>();
@@ -248,6 +250,12 @@ export function parseFacetPackage(toml: string, pkg: string): FacetCapability[] 
         if (Number.isFinite(n)) reqVram = n;
         continue;
       }
+      const rm = line.match(/^ram_gb\s*=\s*([0-9.]+)\s*$/);
+      if (rm) {
+        const n = Number(rm[1]);
+        if (Number.isFinite(n)) reqRam = n;
+        continue;
+      }
     }
     const m = line.match(/^([A-Za-z_-]+)\s*=\s*(["'])(.*?)\2/);
     if (!m) continue;
@@ -264,6 +272,7 @@ export function parseFacetPackage(toml: string, pkg: string): FacetCapability[] 
     const verify = verifyByCap.get(c.id);
     if (verify && Object.keys(verify).length > 0) c.verify = verify;
     if (seedCaps.has(c.id)) c.seed = true;
+    if (reqRam !== undefined) c.ramGb = reqRam;
     if (reqGpu) {
       c.gpu = true;
       if (reqVram !== undefined) c.vramGb = reqVram;

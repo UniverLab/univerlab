@@ -55,7 +55,7 @@ const recordHtml = [
         <ul class="fm-sum">
           {facets.map((f) => (
             <li class="fm-sum-row">
-              <a class="fm-sum-name" href={`${indexHref}#facet-${f.facet}`}>{f.label} ({f.caps.length})</a>
+              <a class="fm-sum-name" href={`${indexHref}?facet=${f.facet}`}>{f.label} ({f.caps.length})</a>
               <p class="fm-cmd">
                 <code translate="no">{facetPullCommand(f.facet)}</code>
                 <button

@@ -42,8 +42,9 @@ describe('facetmedia EXP-009', () => {
 
   it('both dictionaries carry the same facetmedia keys', () => {
     expect(Object.keys(enFm).sort()).toEqual(Object.keys(esFm).sort());
+    expect(Object.keys(enFm.capsPage).sort()).toEqual(Object.keys(esFm.capsPage).sort());
+    expect(Object.keys(enFm.capsPage.detail).sort()).toEqual(Object.keys(esFm.capsPage.detail).sort());
     for (const dict of [enFm, esFm]) {
-      expect(dict.capabilities.columns).toHaveLength(6);
       expect(dict.verbs.items).toHaveLength(6);
       expect(dict.faq.items).toHaveLength(8);
     }
@@ -109,7 +110,7 @@ describe('facetmedia EXP-009', () => {
     expect(ROUTE_ES).toContain('FacetMedia');
   });
 
-  it('reads the capability table from the registry and never ships it empty', () => {
+  it('reads the capability list from the registry and never ships it empty', () => {
     // The product summary and the index both read the registry.
     for (const view of [VIEW, CAP_VIEW]) {
       expect(view).toContain('readFacetCatalog');
@@ -187,24 +188,47 @@ describe('facetmedia EXP-009', () => {
   });
 
   it('lists every capability once on the index, grouped by facet, with one heading per facet', () => {
-    // One group per facet, in the registry's order; no "All" copy of the list.
+    // One group per facet; no "All" copy of the list.
     expect(CAP_VIEW).toContain('{facets.map((f) => (');
     expect(CAP_VIEW).not.toContain('...facets]');
-    expect(CAP_VIEW).toContain('<h2 class="fm-facet-head" id={`facet-${f.facet}`}>{f.label} ({f.caps.length})</h2>');
-    expect(CAP_VIEW).toContain('aria-labelledby={`facet-${f.facet}`}');
-    // The numbering restarts at 01 in each facet.
-    expect(CAP_VIEW).toContain("String(i + 1).padStart(2, '0')");
-    expect(CAP_VIEW).toContain('{e.capabilities.columns.map((c) => <span>{c}</span>)}');
+    expect(CAP_VIEW).toContain('class="fm-group" id={`facet-${f.facet}`}');
+    expect(CAP_VIEW).toContain('aria-labelledby={`facet-${f.facet}-head`}');
+    // Compact rows: a plain-words name, the id and a GPU mark; the full
+    // summary, tool, kind, memory and both commands open in place.
+    expect(CAP_VIEW).toContain('plainName(capabilitySummary(cap, lang))');
+    expect(CAP_VIEW).toContain('data-id={cap.id}');
+    expect(CAP_VIEW).toContain('aria-controls={`fm-body-${f.facet}-${i}`}');
+    expect(CAP_VIEW).toContain("facetPackagePullCommand(cap.id.split('.')[0])");
+    expect(CAP_VIEW).not.toContain('facetPackagePullCommand(cap.tool)');
+    // No numbering, no table header: the finder replaces the six-column grid.
+    expect(CAP_VIEW).not.toContain("String(i + 1).padStart(2, '0')");
+    expect(CAP_VIEW).not.toContain('e.capabilities.columns');
   });
 
-  it('links the product summary to each facet heading on the index', () => {
+  it('filters the index without leaving the page', () => {
+    // Search box labelled in plain words, facet and runtime chips with
+    // counts, a live match count, and an empty state that clears or asks
+    // the registry for the missing tool.
+    for (const marker of ['id="fm-q"', 'data-fm-facets', 'data-fm-gpu', 'aria-pressed', 'aria-live="polite"', 'id="fm-empty"', 'id="fm-clear"', '/issues', 'id="fm-index"']) {
+      expect(CAP_VIEW).toContain(marker);
+    }
+    expect(CAP_VIEW).toContain('searchIndex(caps, labels)');
+    expect(CAP_VIEW).toContain('bindFacetFinder');
+    // State lives in the address so a filtered view can be shared.
+    const FINDER = readFileSync(resolve(__dirname, '../lib/facet-finder.ts'), 'utf8');
+    expect(FINDER).toContain('readStateFromUrl');
+    expect(FINDER).toContain('writeStateToUrl');
+    expect(FINDER).toContain('history.replaceState');
+  });
+
+  it('links the product summary to each facet already filtered', () => {
     expect(VIEW).toContain("const indexHref = localizePath('/facetmedia/capabilities/', lang);");
-    expect(VIEW).toContain('href={`${indexHref}#facet-${f.facet}`}');
+    expect(VIEW).toContain('href={`${indexHref}?facet=${f.facet}`}');
     expect(VIEW).toContain('href={indexHref}');
     expect(VIEW).toContain('{e.capabilities.indexLink}');
+    // Groups keep their anchors: #facet-<name> links still open that group.
     expect(CAP_VIEW).toContain('id={`facet-${f.facet}`}');
-    // The index's own jump list points at the same ids.
-    expect(CAP_VIEW).toContain('href={`#facet-${f.facet}`}');
+    expect(CAP_VIEW).not.toContain('fm-jump');
   });
   it('shows how to try each capability and install each facet, with copy buttons', () => {
     expect(CAP_VIEW).toContain('copy-btn');
@@ -219,7 +243,8 @@ describe('facetmedia EXP-009', () => {
     expect(VIEW).toContain('data-cmd={facetPullCommand(f.facet)}');
     expect(VIEW).toContain("import { bindFacetCopy } from '../../lib/facet-copy';");
     expect(VIEW).toContain("bindFacetCopy(document.querySelector('#capacidades'));");
-    expect(CAP_VIEW).toContain("bindFacetCopy(document.querySelector('.fm-cap-index'));");
+    expect(CAP_VIEW).toContain('bindFacetCopy(root)');
+    expect(CAP_VIEW).toContain("document.querySelector('.fm-cap-index')");
   });
   it('labels the summary and the index link in both languages', () => {
     expect(enFm.capabilities.title).toBe('Capabilities');
@@ -262,23 +287,20 @@ describe('facetmedia EXP-009', () => {
     expect(ENC).not.toContain('visibleInTab');
   });
 
-  it('stacks each capability as one entry on narrow screens, desktop table untouched', () => {
-    // Desktop keeps its six-column table.
-    expect(CAP_VIEW).toContain('grid-template-columns: 3rem 1.3fr 1fr 0.6fr 2.2fr 1.8fr');
-    // Everything below must live inside the narrow-screen query: assert
-    // against that slice so a desktop rule can never satisfy the test.
-    const narrow = CAP_VIEW.slice(CAP_VIEW.indexOf('@media (max-width: 47.99rem)'));
-    expect(narrow).toMatch(/\.fm-index \.fm-head \{\s*display: none;/);
-    // On phones each row becomes a stacked entry: number + name, tool +
-    // output, full-width summary, try command.
-    expect(narrow).toMatch(/\.fm-index \.fm-row \{[^}]*grid-template-areas:/);
-    for (const row of ['"no name"', '"tool out"', '"sum sum"', '"try try"']) {
-      expect(narrow).toContain(row);
+  it('fits a 320px phone: chips scroll sideways, controls stay tappable', () => {
+    // No desktop table left: every row is a compact disclosure at all widths.
+    expect(CAP_VIEW).not.toContain('grid-template-columns: 3rem 1.3fr 1fr 0.6fr 2.2fr 1.8fr');
+    expect(CAP_VIEW).not.toContain('fm-row fm-head');
+    // The chip rows scroll within themselves instead of widening the page.
+    const chips = CAP_VIEW.match(/\.fm-chips \{[^}]*\}/g) ?? [];
+    expect(chips.length).toBeGreaterThan(0);
+    expect(chips.some((r) => r.includes('overflow-x: auto;'))).toBe(true);
+    // Search, chips and both toggles clear 44px.
+    for (const rule of [/\.fm-q \{[^}]*min-height: 44px;/, /\.fm-chip \{[^}]*min-height: 44px;/, /\.fm-cap-toggle \{[^}]*min-height: 44px;/, /\.fm-group-toggle \{[^}]*min-height: 44px;/]) {
+      expect(CAP_VIEW).toMatch(rule);
     }
-    for (const area of ['grid-area: no;', 'grid-area: name;', 'grid-area: tool;', 'grid-area: out;', 'grid-area: sum;']) {
-      expect(narrow).toContain(area);
-    }
-    expect(narrow).toMatch(/\.fm-index \.fm-try \{[^}]*grid-area: try;[^}]*flex-wrap: wrap;/);
+    // Long ids and commands wrap instead of forcing scroll.
+    expect(CAP_VIEW).toContain('overflow-wrap: anywhere;');
   });
   it('scales the install banner down so the facetmedia art fits a 360px phone', () => {
     // The narrow rule must live inside the <=40rem query with a
@@ -413,11 +435,28 @@ describe('facetmedia EXP-009', () => {
     }
   });
 
-  it('serves the official narrow ansiltr4 banner on phones, wide DOS Rebel on desktop', () => {
-    // The narrow art is verbatim the project's official narrow banner.
-    expect(narrowBanners.facetmedia).toBe(
-      '\n ▄▀▄                        █    █▄ ▄█           ▀█    ▀\n▄█▄   ▀▀▀▄   ▄▀▀▀▄  ▄▀▀▀▄  ▀█▀▀  █ ▀ █  ▄▀▀▀▄   ▄▄█   ▀█   ▀▀▀▄\n █    ▄▀▀█   █   ▄  █▀▀▀▀   █ ▄  █   █  █▀▀▀▀  █  █    █   ▄▀▀█\n▀▀▀    ▀▀ ▀   ▀▀▀    ▀▀▀     ▀   ▀   ▀   ▀▀▀    ▀▀ ▀  ▀▀▀   ▀▀ ▀\n',
-    );
+  it('derives the narrow banner from the wide drawing: facet over Media', () => {
+    // The narrow art is the wide drawing cut between `facet` and `Media`:
+    // two 8-row halves with one blank line between them, both flush left.
+    const wide = banners.facetmedia.replace(/^\r?\n/, '').replace(/\n$/, '').split('\n');
+    const narrow = narrowBanners.facetmedia.replace(/^\r?\n/, '').replace(/\n$/, '').split('\n');
+    expect(wide).toHaveLength(8);
+    expect(narrow).toHaveLength(17);
+    expect(narrow[8]).toBe('');
+    const SPLIT = 49;
+    const top = narrow.slice(0, 8);
+    const bottom = narrow.slice(9);
+    // Every glyph survives the cut: the halves side by side give the wide row.
+    wide.forEach((line, i) => {
+      expect(top[i].padEnd(SPLIT, ' ') + bottom[i]).toBe(line);
+    });
+    // No stale half-block drawing: the narrow art uses only the wide glyphs.
+    for (const ch of narrowBanners.facetmedia) {
+      expect('█░ \n').toContain(ch);
+    }
+    // Derived in code, not redrawn: the source cuts the wide art in half.
+    expect(BANNERS).not.toMatch(/[▄▀]/);
+    expect(BANNERS).toContain('splitBanner(banners.facetmedia');
     // The wide art is untouched and still the widest surface on the site.
     expect(banners.facetmedia).not.toBe(narrowBanners.facetmedia);
     expect(Math.max(...banners.facetmedia.split('\n').map((l) => [...l].length))).toBeGreaterThan(90);
@@ -430,16 +469,30 @@ describe('facetmedia EXP-009', () => {
     expect(BANNER).toContain('narrowArt');
   });
 
-  it('swaps to the narrow banner below 48rem at a size that fits a 390px phone', () => {
+  it('fills 70-100% of the content column with the narrow banner at phone widths', () => {
+    // The narrow rule lives in the <=47.99rem query with a viewport-relative
+    // glyph size, parsed from the CSS, not hardcoded.
     const query = BANNER.slice(BANNER.indexOf('@media (max-width: 47.99rem)'));
     expect(query).toContain('.banner-wide { display: none; }');
     expect(query).toMatch(/\.banner-narrow \{ display: block; font-size: clamp\([\d.]+px, [\d.]+vw, [\d.]+px\); \}/);
-    const vw = Number(query.match(/\.banner-narrow \{ display: block; font-size: clamp\([\d.]+px, ([\d.]+)vw, [\d.]+px\); \}/)?.[1]);
+    const [, minPx, vw, maxPx] = query.match(
+      /\.banner-narrow \{ display: block; font-size: clamp\(([\d.]+)px, ([\d.]+)vw, ([\d.]+)px\); \}/,
+    )!.map(Number);
     expect(vw).toBeGreaterThan(0);
+    // Widest narrow row, measured from the real derived banner source.
     const cols = Math.max(...narrowBanners.facetmedia.split('\n').map((l) => [...l].length));
-    const px = 390;
-    const size = Math.min(8.5, Math.max(4, px * (vw / 100)));
-    expect(cols * 0.6023 * size).toBeLessThan(px - 64);
+    expect(cols).toBe(51);
+    // Columns x 0.6023em DejaVu advance must fill 70-100% of the content
+    // column (viewport minus the page gutter) at every phone width.
+    for (const px of [320, 360, 412, 767]) {
+      const size = Math.min(maxPx, Math.max(minPx, px * (vw / 100)));
+      const ratio = (cols * 0.6023 * size) / (px - 64);
+      expect(ratio).toBeGreaterThan(0.7);
+      expect(ratio).toBeLessThan(1.0);
+    }
+    // The structural guards stay: the banner can never force page scroll.
+    expect(BANNER).toContain('max-width: 100%;');
+    expect(BANNER).toContain('overflow: hidden;');
     // The desktop <=40rem base rule is untouched.
     expect(BANNER).toContain('@media (max-width: 40rem)');
   });
