@@ -154,8 +154,8 @@ const canopyVersion = (await loadLiveStatus()).find((s) => s.id === 'canopy')?.v
   .links a { color: var(--bench-copper); text-underline-offset: 3px; }
   .links-sep { color: var(--bench-line-soft); }
 
-  /* Every experiment is a full encyclopedia entry; hierarchy is the scale of
-     the plate alone. Entries are centred, and the figure column is always 16rem
+  /* Every experiment is a full encyclopedia entry; only Part I is drawn larger,
+     and the part headings carry the rest of the hierarchy. Entries are centred, and the figure column is always 16rem
      narrower than the text column, so every text starts on the same axis. */
   .enc-entry { display: grid; align-items: center; justify-content: center; gap: 2rem; min-width: 0; }
   .band .enc-entry + .enc-entry { margin-top: 2rem; }
@@ -168,11 +168,8 @@ const canopyVersion = (await loadLiveStatus()).find((s) => s.id === 'canopy')?.v
   .tier-flagship { grid-template-columns: minmax(16rem, 22rem) minmax(0, 38rem); --plate-h: clamp(220px, 24vw, 310px); }
   .tier-flagship .def { max-width: 68ch; }
 
-  /* Parts II and III · systems and research at the middle scale. */
-  .tier-system, .tier-research { grid-template-columns: minmax(12rem, 18rem) minmax(0, 34rem); --plate-h: clamp(150px, 13vw, 190px); }
-
-  /* Part IV · workshop instruments: small marginal plate, full entry text. */
-  .tier-instrument { grid-template-columns: minmax(12rem, 18rem) minmax(0, 34rem); --plate-h: clamp(88px, 8vw, 112px); }
+  /* Parts II, III and IV · every other machine at one same scale. */
+  .tier-system, .tier-research, .tier-instrument { grid-template-columns: minmax(12rem, 18rem) minmax(0, 34rem); --plate-h: clamp(150px, 13vw, 190px); }
 
   .install { margin: 10px 0 0; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; font-family: var(--font-mono); font-size: 12.5px; }
   .chip-wrap { display: flex; align-items: center; gap: 6px; max-width: 100%; min-width: 0; }

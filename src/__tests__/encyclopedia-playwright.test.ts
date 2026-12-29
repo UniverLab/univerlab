@@ -325,11 +325,12 @@ describe('homepage encyclopedia plates in the browser', () => {
               field.id !== 'astro-denoise' && field.id !== 'quorum',
             );
           }
-          // Hierarchy by actual rendered scale: Part I > Parts II–III > Part IV.
+          // Canopy stands out by rendered scale; the instruments match the systems.
           expect(result.plateHeights.canopy).toBeGreaterThan(result.plateHeights.facetmedia);
           expect(result.plateHeights.canopy).toBeGreaterThan(result.plateHeights['astro-denoise']);
-          expect(result.plateHeights.facetmedia).toBeGreaterThan(result.plateHeights.gitkit);
-          expect(result.plateHeights['astro-denoise']).toBeGreaterThan(result.plateHeights.gitkit);
+          for (const id of ['gitkit', 'ghscaff', 'quorum']) {
+            expect(result.plateHeights[id]).toBeCloseTo(result.plateHeights.facetmedia, 0);
+          }
           if (viewport.width === 1440) {
             expect(result.defWidths.canopy).toBeGreaterThan(result.defWidths.facetmedia);
           }
