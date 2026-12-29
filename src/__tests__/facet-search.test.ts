@@ -10,9 +10,12 @@ import {
   countByFacet,
   countByGpu,
   filterCapabilities,
+  filterEntries,
   normalizeText,
   plainName,
+  queryTokens,
   readStateFromUrl,
+  searchIndex,
   writeStateToUrl,
 } from '../lib/facet-search';
 
@@ -44,8 +47,48 @@ describe('facet-search helpers', () => {
   it('requires every word to match', () => {
     const caps = toyCaps();
     expect(filterCapabilities(caps, 'background photo', {}).map((c) => c.id)).toEqual(['rembg.cutout']);
-    // `blender` never makes stills from audio: one word misses, no match.
-    expect(filterCapabilities(caps, 'blender audio', {})).toHaveLength(0);
+    // `blender audio` matches nothing fully: the closest come back flagged
+    // partial instead of an empty list.
+    const close = filterEntries(searchIndex(caps), 'blender audio', {});
+    expect(close.partial).toBe(true);
+    expect(close.entries.map((e) => e.id).sort()).toEqual(['blender.scene', 'whisper.transcribe']);
+  });
+
+  it('treats small words as empty, in both languages', () => {
+    const caps = toyCaps();
+    const all = filterCapabilities(caps, '', {}).map((c) => c.id);
+    for (const q of ['quiero hacer crear', 'make a do find', 'de la en', 'yo me i']) {
+      expect(queryTokens(q)).toEqual([]);
+      const { entries, partial } = filterEntries(searchIndex(caps), q, {});
+      expect(partial).toBe(false);
+      expect(entries.map((e) => e.id)).toEqual(all);
+    }
+    expect(queryTokens('quiero una canción')).toEqual(['cancion']);
+  });
+
+  it('weighs id, tool and first-clause words above the rest', () => {
+    const caps: FacetCapability[] = [
+      { id: 'zzz.rest', tool: 'zzz', kind: 'k', facet: 'f', summary: 'A calm pond: qux swims here' },
+      { id: 'qux.first', tool: 'qux', kind: 'k', facet: 'f', summary: 'qux at dawn' },
+    ];
+    expect(filterCapabilities(caps, 'qux', {}).map((c) => c.id)).toEqual(['qux.first', 'zzz.rest']);
+  });
+
+  it('weighs a typed word above its synonym', () => {
+    const caps: FacetCapability[] = [
+      { id: 'aaa.syn', tool: 'aaa', kind: 'k', facet: 'f', summary: 'A photo of the sea' },
+      { id: 'bbb.direct', tool: 'bbb', kind: 'k', facet: 'f', summary: 'A foto of the sea' },
+    ];
+    // `foto` is typed: the literal match outranks the synonym expansion.
+    expect(filterCapabilities(caps, 'foto', {}).map((c) => c.id)).toEqual(['bbb.direct', 'aaa.syn']);
+  });
+
+  it('marks closest matches, and stays empty only with zero matches', () => {
+    const entries = searchIndex(toyCaps());
+    expect(filterEntries(entries, 'xyzzy', {})).toEqual({ entries: [], partial: false });
+    const close = filterEntries(entries, 'blender audio', {});
+    expect(close.partial).toBe(true);
+    expect(close.entries.length).toBeGreaterThan(0);
   });
 
   it('ignores filler words in Spanish and English', () => {
@@ -118,6 +161,15 @@ describe('facet-search synonyms', () => {
     expect(SYNONYMS['schedule']).toContain('plan');
   });
 
+  it('does not treat quitar and eliminar as noise words', () => {
+    expect(SYNONYMS['quitar']).toBeDefined();
+    expect(SYNONYMS['quitar']).not.toContain('ruido');
+    expect(SYNONYMS['quitar']).not.toContain('noise');
+    expect(SYNONYMS['ruido']).toContain('noise');
+    expect(SYNONYMS['ruido']).not.toContain('quitar');
+    expect(SYNONYMS['ruido']).not.toContain('eliminar');
+  });
+
   it('lets common words reach capabilities through synonyms', () => {
     // `remove` is not a prefix of `removal`, yet the query must match.
     expect(filterCapabilities(toyCaps(), 'remove background', {}).map((c) => c.id)).toEqual([
@@ -175,6 +227,33 @@ describe('facet-search URL state', () => {
     expect(writeStateToUrl({ q: '', facet: 'all', gpu: 'all' })).toBe('');
     expect(writeStateToUrl({ q: 'voz clonada', facet: 'all', gpu: 'all' })).toBe('?q=voz+clonada');
     expect(writeStateToUrl({ q: '', facet: 'voice', gpu: 'cpu' })).toBe('?facet=voice&gpu=cpu');
+  });
+});
+
+describe('facet-search everyday words against the live registry', () => {
+  const everyday: Array<[string, string, 'en' | 'es']> = [
+    ['subtítulos', 'whisper-subs.subtitles', 'es'],
+    ['subtítulos para un video', 'video-ops.burn-subs', 'es'],
+    ['quitar ruido', 'deepfilter.enhance', 'es'],
+    ['clonar mi voz', 'voicestudio.clone', 'es'],
+    ['ampliar una foto', 'upscale.enhance', 'es'],
+    ['quitar el fondo', 'rembg.cutout', 'es'],
+    ['quiero una canción', 'acestep.bed', 'es'],
+    ['plano de casa', 'cad.drawing', 'es'],
+    ['video de una imagen', 'comfy.clip', 'es'],
+    ['publicar en linkedin', 'linkedin.post', 'es'],
+    ['pasar audio a texto', 'whisper.transcribe', 'es'],
+    ['diapositivas', 'deck.slides', 'es'],
+    ['make a logo move', 'svganim.bake', 'en'],
+    ['turn a photo into a video', 'comfy.clip', 'en'],
+    ['upscale a picture', 'upscale.enhance', 'en'],
+    ['read a pdf', 'docling.extract', 'en'],
+  ];
+
+  it.each(everyday)('puts %s on %s for "%s"', (query, want, lang) => {
+    const labels = lang === 'es' ? labelsEs : labelsEn;
+    const top3 = filterCapabilities(caps, query, { labels }).slice(0, 3).map((c) => c.id);
+    expect(top3).toContain(want);
   });
 });
 

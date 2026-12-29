@@ -132,6 +132,7 @@ function memoryText(cap: (typeof caps)[number]): string {
             role="status"
             aria-live="polite"
             data-template={e.capsPage.countLine}
+            data-closest-template={e.capsPage.closestLine}
           >{e.capsPage.countLine.replace('{n}', String(caps.length)).replace('{total}', String(caps.length))}</p>
           <div id="fm-empty" class="fm-empty" hidden>
             <p class="fm-empty-title">{e.capsPage.emptyTitle}</p>
@@ -173,6 +174,7 @@ function memoryText(cap: (typeof caps)[number]): string {
                       aria-expanded="true"
                       aria-controls={`fm-body-${f.facet}-${i}`}
                     >
+                      <span class="fm-facet">{f.label}</span>
                       <span class="fm-cap-name">{plainName(capabilitySummary(cap, lang))}</span>
                       <code class="fm-cap-id" translate="no">{cap.id}</code>
                       {cap.gpu && <span class="fm-gpu">{e.capsPage.gpuMark}</span>}
@@ -216,6 +218,7 @@ function memoryText(cap: (typeof caps)[number]): string {
               </ol>
             </section>
           ))}
+          <ol id="fm-flat" class="fm-cap-list fm-flat" hidden></ol>
         </>
       )}
     </section>
@@ -408,12 +411,36 @@ function memoryText(cap: (typeof caps)[number]): string {
     text-align: left;
     color: var(--surface-ink);
   }
+  .fm-facet {
+    display: none;
+    flex: none;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--surface-ink-faint);
+    border: 1px solid var(--surface-line);
+    border-radius: 4px;
+    padding: 2px 6px;
+  }
+  /* In the flat ranked list each row carries its facet as a small label. */
+  #fm-flat .fm-facet {
+    display: inline-block;
+  }
+  #fm-flat[hidden] {
+    display: none;
+  }
+  .fm-flat {
+    border-top: 3px double var(--surface-line);
+    margin-top: 0.75rem;
+  }
   .fm-cap-name {
     flex: 1 1 auto;
     min-width: 0;
-    white-space: nowrap;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
     overflow: hidden;
-    text-overflow: ellipsis;
   }
   .fm-cap-id {
     flex: none;

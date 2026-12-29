@@ -41,15 +41,16 @@ const SYNONYM_GROUPS: string[][] = [
   ['clone', 'cloning', 'clonar', 'clon', 'clonada', 'clonado', 'clonacion', 'voice-clone'],
   ['music', 'musica', 'musical', 'song', 'cancion', 'canciones', 'instrumental', 'bed', 'pista'],
   ['sound', 'sounds', 'sonido', 'sonidos', 'effect', 'effects', 'efecto', 'efectos', 'sfx', 'foley', 'sound effect', 'efecto de sonido'],
-  ['noise', 'noisy', 'ruido', 'ruidoso', 'denoise', 'denoising', 'quitar', 'suprimir', 'suprime', 'eliminar', 'limpieza', 'clean'],
+  ['noise', 'noisy', 'ruido', 'ruidoso', 'denoise', 'denoising', 'suprimir', 'suprime', 'limpieza', 'clean'],
   ['remove', 'removes', 'removal', 'remover', 'quitar', 'eliminar', 'eliminacion', 'cutout', 'cut-out'],
   ['thumbnail', 'thumbnails', 'miniatura', 'miniaturas', 'cover', 'portada', 'preview-image'],
   ['illustration', 'illustrations', 'illustrate', 'ilustracion', 'ilustraciones', 'ilustrar', 'dibujo', 'dibujos'],
-  ['photo', 'photos', 'foto', 'fotos', 'fotografia', 'fotografias', 'photograph', 'photographs', 'imagen-fija'],
+  ['photo', 'photos', 'foto', 'fotos', 'fotografia', 'fotografias', 'photograph', 'photographs', 'imagen-fija', 'still', 'stills', 'imagen', 'imagenes'],
   ['background', 'backgrounds', 'fondo', 'fondos', 'backdrop', 'background-removal'],
   ['upscale', 'upscales', 'upscaling', 'upscaler', 'escalar', 'escala', 'ampliar', 'ampliacion', 'superresolution', 'superresolucion', 'enhance', 'mejora', 'mejorar'],
   ['restore', 'restores', 'restoration', 'restaurar', 'restauracion', 'repair', 'reparar', 'recover', 'recuperar'],
-  ['animation', 'animations', 'animate', 'animacion', 'animaciones', 'animar', 'animada', 'animado', 'animated'],
+  ['animate', 'animated', 'animada', 'animado', 'animar', 'move', 'moves', 'moving', 'mover'],
+  ['animation', 'animations', 'animacion', 'animaciones', 'animated', 'animada', 'animado'],
   ['clip', 'clips', 'recorte', 'recortes', 'recortar', 'excerpt', 'fragmento', 'fragmentos', 'short', 'shorts'],
   ['3d', 'modelo', 'modelos', 'model', 'models', 'tridimensional', 'mesh', 'malla', 'blender', 'glb', 'obj'],
   ['floor', 'planta', 'plan', 'plans', 'plano', 'planos', 'architectural', 'arquitectura', 'floor plan', 'plano de planta'],
@@ -61,7 +62,7 @@ const SYNONYM_GROUPS: string[][] = [
   ['table', 'tables', 'tabla', 'tablas', 'spreadsheet', 'csv', 'celdas'],
   ['post', 'posts', 'postear', 'publish', 'publicar', 'publicacion', 'publicaciones', 'thread', 'hilo', 'hilos'],
   ['schedule', 'scheduling', 'draft', 'borrador', 'borradores', 'plan', 'plans', 'agenda', 'programar', 'planificar', 'calendar'],
-  ['convert', 'converts', 'conversion', 'convertir', 'transformar', 'transform', 'export', 'exportar', 'extract', 'extraer'],
+  ['convert', 'converts', 'conversion', 'convertir', 'transformar', 'transform', 'export', 'exportar', 'extract', 'extraer', 'read', 'leer'],
 ];
 
 /** Query word (normalized) to its expansions, built once from the groups. */
@@ -91,13 +92,38 @@ export const SYNONYMS: Record<string, string[]> = (() => {
  * sonido` matches on `efecto` + `sonido` instead of tripping on `de`.
  */
 const STOPWORDS = new Set(
-  'a,an,the,of,in,on,or,and,to,with,from,for,by,at,as,is,are,be,via,per,s,t,de,la,el,los,las,un,una,unos,unas,en,y,e,o,u,con,por,para,que,se,su,sus,del,al,lo,les,es,son,esta,este,esto,como,sin,sobre,entre,hasta,mas,mi,mis,tu,tus,nos,os'.split(','),
+  'a,an,the,of,in,on,or,and,to,with,from,for,by,at,as,is,are,be,via,per,s,t,de,la,el,los,las,un,una,unos,unas,en,y,e,o,u,con,por,para,que,se,su,sus,del,al,lo,les,es,son,esta,este,esto,como,sin,sobre,entre,hasta,mas,mi,mis,tu,tus,nos,os,quiero,necesito,hacer,crear,haz,dame,busco,want,need,make,create,do,get,give,show,find,yo,me,i,into'.split(','),
 );
 
 function wordsOf(s: string): string[] {
   return normalizeText(s)
     .split(/[^a-z0-9]+/)
     .filter((w) => w !== '' && !STOPWORDS.has(w));
+}
+
+/**
+ * A haystack word matches a query-side word by prefix, except that a known
+ * word only stretches to its inflections (`videos`, `fotogramas` is not a
+ * form of `foto`): fragments such as `sub` keep the free prefix search.
+ */
+function prefixValid(longer: string, shorter: string, known: Set<string>): boolean {
+  if (!longer.startsWith(shorter)) return false;
+  if (!known.has(shorter)) return true;
+  return longer.length - shorter.length <= 2;
+}
+
+/**
+ * The typed word is an inflected form of a known haystack word (`publicar`
+ * of `publica`, `videos` of `video`): a direct match, not a synonym one.
+ */
+function stemValid(token: string, word: string, known: Set<string>): boolean {
+  return word.length >= 4 && known.has(word) && token.startsWith(word) && token.length - word.length <= 2;
+}
+
+/** The query's meaningful words: stop-words dropped, so `quiero una
+ * canción` searches for `cancion`. Empty means an empty query. */
+export function queryTokens(query: string): string[] {
+  return wordsOf(query);
 }
 
 export type GpuFilter = 'all' | 'cpu' | 'gpu';
@@ -117,7 +143,14 @@ export interface FilterOptions {
 
 interface ScoredCap {
   entry: SearchEntry;
-  tier: number;
+  /** Tokens with any match (direct or synonym, primary or rest). */
+  matched: number;
+  /**
+   * Relevance in tenths: typed words beat synonyms (40/20 vs 15/10) and
+   * id/tool/first-clause beats rest, plus one point per extra distinct
+   * primary word matched, so broader matches break near-ties.
+   */
+  score: number;
   idHit: boolean;
 }
 
@@ -127,7 +160,8 @@ export interface SearchEntry {
   facet: string;
   gpu: boolean;
   hay: string[];
-  name: string[];
+  /** The id, tool and first-clause words: they weigh more than the rest. */
+  primary: string[];
 }
 
 export function searchIndex(caps: FacetCapability[], labels?: Record<string, string>): SearchEntry[] {
@@ -142,12 +176,13 @@ export function searchIndex(caps: FacetCapability[], labels?: Record<string, str
       ...wordsOf(cap.summary),
       ...wordsOf(cap.i18n?.es ?? ''),
     ]);
-    const name = new Set<string>([
+    const primary = new Set<string>([
+      ...wordsOf(cap.id),
+      ...wordsOf(cap.tool),
       ...wordsOf(plainName(cap.summary)),
       ...wordsOf(plainName(cap.i18n?.es ?? '')),
-      ...wordsOf(cap.id),
     ]);
-    return { id: cap.id, facet: cap.facet, gpu: cap.gpu ?? false, hay: [...hay], name: [...name] };
+    return { id: cap.id, facet: cap.facet, gpu: cap.gpu ?? false, hay: [...hay], primary: [...primary] };
   });
 }
 
@@ -167,70 +202,106 @@ function expansionsFor(tokens: string[]): string[][] {
   });
 }
 
-/**
- * Rank one capability against the query tokens: every token must match the
- * start of a haystack word, directly or through a synonym. Returns the
- * tier (0 direct in id/name, 1 direct elsewhere, 2 synonym in id/name,
- * 3 synonym elsewhere) or -1 when a token matches nothing.
- */
-function tierFor(hay: string[], name: string[], tokenLists: string[][]): number {
-  let tier = 0;
-  for (const expansions of tokenLists) {
-    const direct = expansions[0];
-    if (name.some((w) => w.startsWith(direct))) {
-      continue;
-    }
-    if (hay.some((w) => w.startsWith(direct))) {
-      tier = Math.max(tier, 1);
-      continue;
-    }
-    const syns = expansions.slice(1);
-    if (syns.some((s) => name.some((w) => w.startsWith(s)))) {
-      tier = Math.max(tier, 2);
-      continue;
-    }
-    if (syns.some((s) => hay.some((w) => w.startsWith(s)))) {
-      tier = Math.max(tier, 3);
-      continue;
-    }
-    return -1;
-  }
-  return tier;
+/** A typed word beats its synonyms; an id, tool or first-clause word beats
+ * one from the rest of the summary. Returns the token's score, or 0. */
+function tokenScore(
+  primary: string[],
+  hay: string[],
+  token: string,
+  expansions: string[],
+  known: Set<string>,
+): number {
+  const starts = (words: string[], word: string): boolean =>
+    words.some((w) => prefixValid(w, word, known));
+  const stemmed = (words: string[]): boolean => words.some((w) => stemValid(token, w, known));
+  if (starts(primary, token) || stemmed(primary)) return 40;
+  if (starts(hay, token) || stemmed(hay)) return 20;
+  const syns = expansions.filter((e) => e !== token);
+  if (syns.some((s) => starts(primary, s))) return 15;
+  if (syns.some((s) => starts(hay, s))) return 10;
+  return 0;
+}
+
+export interface RankedResult {
+  entries: SearchEntry[];
+  /** True when no entry matches every word: the list shows the closest. */
+  partial: boolean;
 }
 
 /**
- * Index entries matching the query and filters, best tier first with ties
- * broken by id match, then id. An empty query matches everything.
+ * Index entries matching the query and filters. With text, entries matching
+ * every remaining word rank by score, then breadth, then id match, then id;
+ * when none matches every word, the closest (most words, then score) come
+ * back flagged partial. An empty query matches everything.
  */
 export function filterEntries(
   entries: SearchEntry[],
   query: string,
   opts: { facet?: string; gpu?: GpuFilter } = {},
-): SearchEntry[] {
+): RankedResult {
   const facet = opts.facet ?? 'all';
   const gpu = opts.gpu ?? 'all';
   const tokens = wordsOf(query);
+  const kept = entries.filter(
+    (entry) =>
+      (facet === 'all' || entry.facet === facet) &&
+      (gpu !== 'gpu' || entry.gpu) &&
+      (gpu !== 'cpu' || !entry.gpu),
+  );
+  if (tokens.length === 0) {
+    return { entries: [...kept].sort((a, b) => a.id.localeCompare(b.id)), partial: false };
+  }
+  const known = new Set([
+    ...entries.flatMap((e) => e.hay),
+    // Every synonym-group word counts as known, so inflections of a
+    // synonym (`exported` of `export`) behave like inflections of hay words.
+    ...SYNONYM_GROUPS.flatMap((g) => g.map((w) => normalizeText(w))),
+  ]);
   const tokenLists = expansionsFor(tokens);
-  const scored: ScoredCap[] = [];
-  for (const entry of entries) {
-    if (facet !== 'all' && entry.facet !== facet) continue;
-    if (gpu === 'gpu' && !entry.gpu) continue;
-    if (gpu === 'cpu' && entry.gpu) continue;
-    if (tokens.length === 0) {
-      scored.push({ entry, tier: 0, idHit: false });
-      continue;
-    }
+  const scored: ScoredCap[] = kept.map((entry) => {
     const idTokens = wordsOf(entry.id);
     const idHit = tokenLists.some((expansions) =>
       expansions.some((e) => idTokens.some((t) => t.startsWith(e))),
     );
-    const tier = tierFor(entry.hay, entry.name, tokenLists);
-    if (tier >= 0) scored.push({ entry, tier, idHit });
+    const words = new Set<string>();
+    const mark = (word: string): void => {
+      words.add(word);
+    };
+    for (let i = 0; i < tokens.length; i += 1) {
+      const token = tokens[i];
+      for (const w of entry.primary) {
+        if (prefixValid(w, token, known) || stemValid(token, w, known)) mark(w);
+      }
+      for (const e of tokenLists[i]) {
+        if (e === token) continue;
+        for (const w of entry.primary) {
+          if (prefixValid(w, e, known)) mark(w);
+        }
+      }
+    }
+    let matched = 0;
+    let score = 0;
+    for (let i = 0; i < tokens.length; i += 1) {
+      const s = tokenScore(entry.primary, entry.hay, tokens[i], tokenLists[i], known);
+      if (s > 0) matched += 1;
+      score += s;
+    }
+    score += Math.max(0, words.size - matched);
+    return { entry, matched, score, idHit };
+  });
+  const byRank = (a: ScoredCap, b: ScoredCap): number =>
+    b.score - a.score ||
+    Number(b.idHit) - Number(a.idHit) ||
+    a.entry.id.length - b.entry.id.length ||
+    a.entry.id.localeCompare(b.entry.id);
+  const full = scored.filter((s) => s.matched === tokens.length);
+  if (full.length > 0) {
+    full.sort(byRank);
+    return { entries: full.map((s) => s.entry), partial: false };
   }
-  scored.sort(
-    (a, b) => a.tier - b.tier || Number(b.idHit) - Number(a.idHit) || a.entry.id.localeCompare(b.entry.id),
-  );
-  return scored.map((s) => s.entry);
+  const close = scored.filter((s) => s.matched > 0);
+  close.sort((a, b) => b.matched - a.matched || byRank(a, b));
+  return { entries: close.map((s) => s.entry), partial: close.length > 0 };
 }
 
 /**
@@ -244,7 +315,7 @@ export function filterCapabilities(
 ): FacetCapability[] {
   const byId = new Map(caps.map((c) => [c.id, c]));
   return filterEntries(searchIndex(caps, opts.labels), query, opts)
-    .map((e) => byId.get(e.id))
+    .entries.map((e) => byId.get(e.id))
     .filter((c): c is FacetCapability => c !== undefined);
 }
 
@@ -260,7 +331,7 @@ export function countByFacet(
   let total = 0;
   const facets = [...new Set(entries.map((e) => e.facet))].sort();
   for (const facet of facets) {
-    const n = filterEntries(entries, query, { facet, gpu }).length;
+    const n = filterEntries(entries, query, { facet, gpu }).entries.length;
     counts[facet] = n;
     total += n;
   }
@@ -276,9 +347,9 @@ export function countByGpu(
 ): { all: number; cpu: number; gpu: number } {
   const entries = searchIndex(caps, labels);
   return {
-    all: filterEntries(entries, query, { facet, gpu: 'all' }).length,
-    cpu: filterEntries(entries, query, { facet, gpu: 'cpu' }).length,
-    gpu: filterEntries(entries, query, { facet, gpu: 'gpu' }).length,
+    all: filterEntries(entries, query, { facet, gpu: 'all' }).entries.length,
+    cpu: filterEntries(entries, query, { facet, gpu: 'cpu' }).entries.length,
+    gpu: filterEntries(entries, query, { facet, gpu: 'gpu' }).entries.length,
   };
 }
 

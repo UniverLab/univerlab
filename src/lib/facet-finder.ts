@@ -1,5 +1,6 @@
 import {
   filterEntries,
+  queryTokens,
   readStateFromUrl,
   writeStateToUrl,
   type FinderQuery,
@@ -27,7 +28,8 @@ export function bindFacetFinder(root: ParentNode | null): void {
   const empty = rootEl.querySelector('#fm-empty');
   const clearBtn = rootEl.querySelector<HTMLButtonElement>('#fm-clear');
   const indexEl = rootEl.querySelector('#fm-index');
-  if (!input || !facetBox || !gpuBox || !count || !empty) return;
+  const flatEl = rootEl.querySelector<HTMLOListElement>('#fm-flat');
+  if (!input || !facetBox || !gpuBox || !count || !empty || !flatEl) return;
   const searchInput: HTMLInputElement = input;
   const facetBoxEl: HTMLElement = facetBox as HTMLElement;
   const gpuBoxEl: HTMLElement = gpuBox as HTMLElement;
@@ -44,6 +46,15 @@ export function bindFacetFinder(root: ParentNode | null): void {
   const facets = [...new Set(entries.map((e) => e.facet))].sort();
   const groups = [...rootEl.querySelectorAll<HTMLElement>('.fm-group')];
   const byFacet = new Map(groups.map((g) => [g.dataset.facet ?? '', g]));
+  const rows = [...rootEl.querySelectorAll<HTMLElement>('.fm-cap')];
+  const byId = new Map(rows.map((row) => [row.dataset.id ?? '', row]));
+  // Every row's home list in page order, so leaving the flat ranked list
+  // moves each row back exactly where it was.
+  const homeOrder = new Map<HTMLOListElement, HTMLElement[]>();
+  for (const group of groups) {
+    const list = group.querySelector<HTMLOListElement>('.fm-cap-list');
+    if (list) homeOrder.set(list, [...list.querySelectorAll<HTMLElement>('.fm-cap')]);
+  }
 
   const state: FinderQuery = { q: '', facet: 'all', gpu: 'all' };
   const fromUrl = readStateFromUrl(
@@ -58,6 +69,7 @@ export function bindFacetFinder(root: ParentNode | null): void {
   controls.removeAttribute('hidden');
 
   const countTemplate = countEl.getAttribute('data-template') ?? '{n} / {total}';
+  const closestTemplate = countEl.getAttribute('data-closest-template') ?? countTemplate;
 
   function syncUrl(): void {
     const qs = writeStateToUrl(state);
@@ -79,30 +91,57 @@ export function bindFacetFinder(root: ParentNode | null): void {
   }
 
   function apply(opts: { syncUrl?: boolean } = {}): void {
-    const filtering = state.q.trim() !== '' || state.facet !== 'all' || state.gpu !== 'all';
-    const matched = filterEntries(entries, state.q, { facet: state.facet, gpu: state.gpu });
+    const typed = queryTokens(state.q).length > 0;
+    const filtering = typed || state.facet !== 'all' || state.gpu !== 'all';
+    const { entries: matched, partial } = filterEntries(entries, state.q, {
+      facet: state.facet,
+      gpu: state.gpu,
+    });
     const visible = new Set(matched.map((e) => e.id));
 
+    // Every row goes home first, in page order; the flat list then moves
+    // its rows out again. Moving keeps the copy handlers and ids.
+    for (const [list, home] of homeOrder) {
+      for (const row of home) list.appendChild(row);
+    }
     let shown = 0;
-    for (const group of groups) {
-      const facet = group.dataset.facet ?? '';
-      const rows = [...group.querySelectorAll<HTMLElement>('.fm-cap')];
-      let groupShown = 0;
-      for (const row of rows) {
-        const hit = visible.has(row.dataset.id ?? '');
-        row.toggleAttribute('hidden', !hit);
-        if (hit) groupShown += 1;
+    if (typed) {
+      // With text the page shows one flat list ordered by relevance,
+      // without facet headings; each row carries its facet as a label.
+      for (const group of groups) group.setAttribute('hidden', '');
+      flatEl.removeAttribute('hidden');
+      for (const entry of matched) {
+        const row = byId.get(entry.id);
+        if (!row) continue;
+        row.removeAttribute('hidden');
+        flatEl.appendChild(row);
+        shown += 1;
       }
-      group.toggleAttribute('hidden', groupShown === 0);
-      // Filtering opens every group with matches; the idle page shows each
-      // group collapsed to its first three capabilities.
-      setGroupOpen(group, filtering ? true : false);
-      shown += groupShown;
+      for (const row of rows) {
+        if (!visible.has(row.dataset.id ?? '')) row.setAttribute('hidden', '');
+      }
+    } else {
+      flatEl.setAttribute('hidden', '');
+      for (const group of groups) {
+        const facet = group.dataset.facet ?? '';
+        const groupRows = [...group.querySelectorAll<HTMLElement>('.fm-cap')];
+        let groupShown = 0;
+        for (const row of groupRows) {
+          const hit = visible.has(row.dataset.id ?? '');
+          row.toggleAttribute('hidden', !hit);
+          if (hit) groupShown += 1;
+        }
+        group.toggleAttribute('hidden', groupShown === 0);
+        // Filtering opens every group with matches; the idle page shows each
+        // group collapsed to its first three capabilities.
+        setGroupOpen(group, filtering ? true : false);
+        shown += groupShown;
+      }
     }
 
     // Cross-filtered chip counts: facet chips follow q+gpu, gpu chips are
     // static per facet+q (they are the alternatives, so they stay comparable).
-    const forFacetCounts = filterEntries(entries, state.q, { facet: 'all', gpu: state.gpu });
+    const forFacetCounts = filterEntries(entries, state.q, { facet: 'all', gpu: state.gpu }).entries;
     const perFacet = new Map<string, number>();
     for (const e of forFacetCounts) perFacet.set(e.facet, (perFacet.get(e.facet) ?? 0) + 1);
     for (const chip of facetBoxEl.querySelectorAll<HTMLButtonElement>('[data-facet]')) {
@@ -115,10 +154,12 @@ export function bindFacetFinder(root: ParentNode | null): void {
       chip.setAttribute('aria-pressed', String(state.gpu === (chip.dataset.gpu ?? 'all')));
     }
 
-    countEl.textContent = countTemplate
+    // A partial list names itself as the closest; the empty message shows
+    // only when no word matches anything.
+    countEl.textContent = (partial ? closestTemplate : countTemplate)
       .replace('{n}', String(shown))
       .replace('{total}', String(total));
-    emptyEl.toggleAttribute('hidden', shown !== 0);
+    emptyEl.toggleAttribute('hidden', matched.length !== 0);
     closeRows();
     if (opts.syncUrl !== false) syncUrl();
   }
@@ -176,7 +217,7 @@ export function bindFacetFinder(root: ParentNode | null): void {
   apply({ syncUrl: false });
 
   // A `#facet-<name>` link opens that group and brings it into view.
-  if (fromUrl.openFacet && state.facet === 'all' && !state.q.trim()) {
+  if (fromUrl.openFacet && state.facet === 'all' && queryTokens(state.q).length === 0) {
     const group = byFacet.get(fromUrl.openFacet);
     if (group && !group.hasAttribute('hidden')) {
       setGroupOpen(group, true);

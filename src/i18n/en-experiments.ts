@@ -552,6 +552,7 @@ export const experiments = {
         gpuYes: 'GPU',
         gpuMark: 'GPU',
         countLine: '{n} of {total} capabilities',
+        closestLine: 'Closest matches: {n} of {total} capabilities',
         emptyTitle: 'Nothing matches that combination',
         emptyBody: 'Try fewer words, or clear the search and filters.',
         clearFilters: 'Clear search and filters',

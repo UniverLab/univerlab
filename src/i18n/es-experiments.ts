@@ -554,6 +554,7 @@ export const experiments: Dict['experiments'] = {
         gpuYes: 'GPU',
         gpuMark: 'GPU',
         countLine: '{n} de {total} capacidades',
+        closestLine: 'Las más cercanas: {n} de {total} capacidades',
         emptyTitle: 'Nada coincide con esa combinación',
         emptyBody: 'Prueba con menos palabras, o limpia la búsqueda y los filtros.',
         clearFilters: 'Limpiar búsqueda y filtros',
