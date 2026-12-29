@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { byId } from '../lib/experiments';
-import { banners, narrowBanners } from '../lib/banners';
+import { banners } from '../lib/banners';
 import { facetFaqItems, type FacetCapability } from '../lib/catalogs';
 import { en } from '../i18n/en';
 import { es } from '../i18n/es';
@@ -435,66 +435,11 @@ describe('facetmedia EXP-009', () => {
     }
   });
 
-  it('derives the narrow banner from the wide drawing: facet over Media', () => {
-    // The narrow art is the wide drawing cut between `facet` and `Media`:
-    // two 8-row halves with one blank line between them, both flush left.
-    const wide = banners.facetmedia.replace(/^\r?\n/, '').replace(/\n$/, '').split('\n');
-    const narrow = narrowBanners.facetmedia.replace(/^\r?\n/, '').replace(/\n$/, '').split('\n');
-    expect(wide).toHaveLength(8);
-    expect(narrow).toHaveLength(17);
-    expect(narrow[8]).toBe('');
-    const SPLIT = 49;
-    const top = narrow.slice(0, 8);
-    const bottom = narrow.slice(9);
-    // Every glyph survives the cut: the halves side by side give the wide row.
-    wide.forEach((line, i) => {
-      expect(top[i].padEnd(SPLIT, ' ') + bottom[i]).toBe(line);
-    });
-    // No stale half-block drawing: the narrow art uses only the wide glyphs.
-    for (const ch of narrowBanners.facetmedia) {
-      expect('█░ \n').toContain(ch);
-    }
-    // Derived in code, not redrawn: the source cuts the wide art in half.
-    expect(BANNERS).not.toMatch(/[▄▀]/);
-    expect(BANNERS).toContain('splitBanner(banners.facetmedia');
-    // The wide art is untouched and still the widest surface on the site.
-    expect(banners.facetmedia).not.toBe(narrowBanners.facetmedia);
-    expect(Math.max(...banners.facetmedia.split('\n').map((l) => [...l].length))).toBeGreaterThan(90);
-    // No other experiment gains a narrow banner.
-    expect(Object.keys(narrowBanners)).toEqual(['facetmedia']);
-    // Banner.astro renders both pres for ids with narrow art.
-    expect(BANNER).toContain('banner-wide');
-    expect(BANNER).toContain('banner-narrow');
-    expect(BANNER).toContain('narrowBanners');
-    expect(BANNER).toContain('narrowArt');
-  });
-
-  it('fills 70-100% of the content column with the narrow banner at phone widths', () => {
-    // The narrow rule lives in the <=47.99rem query with a viewport-relative
-    // glyph size, parsed from the CSS, not hardcoded.
-    const query = BANNER.slice(BANNER.indexOf('@media (max-width: 47.99rem)'));
-    expect(query).toContain('.banner-wide { display: none; }');
-    expect(query).toMatch(/\.banner-narrow \{ display: block; font-size: clamp\([\d.]+px, [\d.]+vw, [\d.]+px\); \}/);
-    const [, minPx, vw, maxPx] = query.match(
-      /\.banner-narrow \{ display: block; font-size: clamp\(([\d.]+)px, ([\d.]+)vw, ([\d.]+)px\); \}/,
-    )!.map(Number);
-    expect(vw).toBeGreaterThan(0);
-    // Widest narrow row, measured from the real derived banner source.
-    const cols = Math.max(...narrowBanners.facetmedia.split('\n').map((l) => [...l].length));
-    expect(cols).toBe(51);
-    // Columns x 0.6023em DejaVu advance must fill 70-100% of the content
-    // column (viewport minus the page gutter) at every phone width.
-    for (const px of [320, 360, 412, 767]) {
-      const size = Math.min(maxPx, Math.max(minPx, px * (vw / 100)));
-      const ratio = (cols * 0.6023 * size) / (px - 64);
-      expect(ratio).toBeGreaterThan(0.7);
-      expect(ratio).toBeLessThan(1.0);
-    }
-    // The structural guards stay: the banner can never force page scroll.
-    expect(BANNER).toContain('max-width: 100%;');
-    expect(BANNER).toContain('overflow: hidden;');
-    // The desktop <=40rem base rule is untouched.
-    expect(BANNER).toContain('@media (max-width: 40rem)');
+  it('keeps the wordmark on one line at every width: one drawing, only scaled', () => {
+    const rows = banners.facetmedia.replace(/^\r?\n/, '').replace(/\n$/, '').split('\n');
+    expect(rows).toHaveLength(8);
+    expect(BANNERS).not.toContain('narrowBanners');
+    expect(BANNER).not.toMatch(/narrow-?art|banner-narrow|banner-wide/i);
   });
 
   it('emits FAQPage JSON-LD for facetmedia without breaking array-shaped faqs', () => {

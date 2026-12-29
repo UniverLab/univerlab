@@ -1,10 +1,9 @@
 /**
  * @jest-environment node
  *
- * facetMedia narrow banner in a real browser: below 48rem the phone banner
- * shows the wide drawing cut into `facet` over `Media`, and at 320, 360 and
- * 412 pixels of window width the narrow art is visible with no glyph clipped
- * and no horizontal scroll. Serves the built dist/; skips when dist/ or
+ * facetMedia banner in a real browser: the wordmark stays on one line and
+ * only gets smaller, so at 320, 360, 412 and 700 pixels of window width it is
+ * visible with no glyph clipped and no horizontal scroll. Serves the built dist/; skips when dist/ or
  * Chromium is unavailable.
  */
 import { createServer, type Server } from 'node:http';
@@ -70,10 +69,11 @@ const VIEWPORTS = [
   { name: '320px', width: 320, height: 568 },
   { name: '360px', width: 360, height: 740 },
   { name: '412px', width: 412, height: 915 },
+  { name: '700px', width: 700, height: 915 },
 ] as const;
 const PAGES = ['/facetmedia/', '/es/facetmedia/'] as const;
 
-interface NarrowGeometry {
+interface BannerGeometry {
   display: string;
   visible: boolean;
   rows: number;
@@ -83,8 +83,8 @@ interface NarrowGeometry {
   innerWidth: number;
 }
 
-describe('facetmedia narrow banner in the browser', () => {
-  it.each(PAGES)('page %s shows the unclipped narrow banner at phone widths', async (page) => {
+describe('facetmedia banner in the browser', () => {
+  it.each(PAGES)('page %s shows the whole wordmark on one line at every width', async (page) => {
     if (!DIST_READY) {
       console.warn('skipping: dist/ not built');
       return;
@@ -102,9 +102,10 @@ describe('facetmedia narrow banner in the browser', () => {
         const tab = await context.newPage();
         await tab.goto(`http://127.0.0.1:${port}${page}`, { waitUntil: 'load' });
         await tab.waitForTimeout(600);
-        const g = await tab.evaluate((): NarrowGeometry | null => {
-          const el = document.querySelector('.banner-narrow') as HTMLElement | null;
-          if (!el) return null;
+        const g = await tab.evaluate((): BannerGeometry | null => {
+          const all = document.querySelectorAll<HTMLElement>('.banner');
+          if (all.length !== 1) return null;
+          const el = all[0];
           const text = (el.textContent ?? '').replace(/^\r?\n/, '').replace(/\n$/, '');
           return {
             display: getComputedStyle(el).display,
@@ -121,11 +122,10 @@ describe('facetmedia narrow banner in the browser', () => {
           await context.close();
           continue;
         }
-        // Below 48rem the narrow banner is on and the wide one is off.
         expect(g.display).not.toBe('none');
         expect(g.visible).toBe(true);
-        // Two 8-row halves with one blank line between them.
-        expect(g.rows).toBe(17);
+        // The eight rows of the drawing: never split in two lines of letters.
+        expect(g.rows).toBe(8);
         // No glyph clipped, no horizontal scroll.
         expect(g.scrollWidth).toBeLessThanOrEqual(g.clientWidth);
         expect(g.pageScroll).toBeLessThanOrEqual(g.innerWidth);
