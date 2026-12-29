@@ -42,7 +42,31 @@ function bindingDown(): Fetcher {
   } as unknown as Fetcher;
 }
 
-const publicOk = jest.fn(async () => new Response('<html></html>', { status: 200 }));
+const publicOk = jest.fn(async (url: unknown) => {
+  // The relay probe speaks WebSocket: six ticks then a clean close.
+  if (String(url).includes('/ws/probe')) {
+    const listeners = new Map<string, Array<(event: unknown) => void>>();
+    const emit = (type: string, event: unknown): void => {
+      for (const fn of listeners.get(type) ?? []) fn(event);
+    };
+    const socket = {
+      accept(): void {
+        queueMicrotask(() => {
+          for (let n = 1; n <= 6; n += 1) emit('message', { data: JSON.stringify({ t: 'tick', n }) });
+          emit('close', { code: 1000, reason: 'done' });
+        });
+      },
+      close(): void {},
+      addEventListener(type: string, fn: (event: unknown) => void): void {
+        const list = listeners.get(type) ?? [];
+        list.push(fn);
+        listeners.set(type, list);
+      },
+    };
+    return { status: 101, webSocket: socket } as unknown as Response;
+  }
+  return new Response('<html></html>', { status: 200 });
+});
 
 function fullEnv(publicFetch: typeof fetch = publicOk as unknown as typeof fetch): Env {
   return {
@@ -61,6 +85,7 @@ function healthyHistory(n = HISTORY_LIMIT): HistoryEntry[] {
     services: [
       'site',
       'remote',
+      'remote-websocket',
       'graphs',
       'quorum',
       'whatsapp-agent',
@@ -69,7 +94,9 @@ function healthyHistory(n = HISTORY_LIMIT): HistoryEntry[] {
       'installer',
     ].map((id) => ({
       id,
-      group: (['site', 'remote', 'graphs', 'quorum'].includes(id) ? 'public' : 'workers') as 'public' | 'workers',
+      group: (['site', 'remote', 'remote-websocket', 'graphs', 'quorum'].includes(id)
+        ? 'public'
+        : 'workers') as 'public' | 'workers',
       ok: true,
       status_code: 200,
       latency_ms: 42,
@@ -129,7 +156,7 @@ describe('status worker', () => {
       history_24h: { uptime_pct: number; samples: number };
     };
     expect(body.overall).toBe('operational');
-    expect(body.services).toHaveLength(8);
+    expect(body.services).toHaveLength(9);
 
     // Seed a full 24h window so the page has 48 half-hour bars per service.
     store.map.set(
@@ -140,7 +167,9 @@ describe('status worker', () => {
           ...entry,
           services: body.services.map((s) => ({
             id: s.id,
-            group: ['site', 'remote', 'graphs', 'quorum'].includes(s.id) ? 'public' : 'workers',
+            group: ['site', 'remote', 'remote-websocket', 'graphs', 'quorum'].includes(s.id)
+              ? 'public'
+              : 'workers',
             ok: true,
             status_code: 200,
             latency_ms: 42,
@@ -167,7 +196,7 @@ describe('status worker', () => {
         expect(html).toContain('Workers &amp; agents');
       }
       const tickCount = (html.match(/class="t-/g) ?? []).length;
-      expect(tickCount).toBe(8 * 48);
+      expect(tickCount).toBe(9 * 48);
     }
     const en = await (await worker.fetch(new Request('https://status.univerlab.org/en'), env)).text();
     expect(en).toContain('Public surfaces');
