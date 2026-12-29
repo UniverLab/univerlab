@@ -8,11 +8,10 @@
 // CLIs). Sometype Mono — the site mono — may have different block-glyph widths
 // (not measured), so descenders (g, p, y, t, f) could look shifted if we reuse
 // --font-mono here.
-import { banners, narrowBanners } from '../lib/banners';
+import { banners } from '../lib/banners';
 interface Props { id: string; color: string; }
 const { id, color } = Astro.props;
 const art = banners[id]?.replace(/^\r?\n/, '');
-const narrowArt = narrowBanners[id]?.replace(/^\r?\n/, '');
 
 // Canopy's teal gradient — the five stops of harness-canopy's
 // `BANNER_GRADIENT` (src/shared/banner.rs), light at the top to dark at the
@@ -39,12 +38,7 @@ const gradColor = (i: number) => {
 };
 ---
 {art && (
-  narrowArt ? (
-    <>
-      <pre class="banner banner-wide" style={`--c: ${color}`} aria-hidden="true" translate="no"><code>{art}</code></pre>
-      <pre class="banner banner-narrow" style={`--c: ${color}`} aria-hidden="true" translate="no"><code>{narrowArt}</code></pre>
-    </>
-  ) : useGradient ? (
+  useGradient ? (
     <pre class="banner gradient" aria-hidden="true" translate="no"><code>{lines.map((line, i) => (
         <span class="gline" style={`color: ${gradColor(i)}`}>{line}</span>
       ))}</code></pre>
@@ -111,16 +105,11 @@ const gradColor = (i: number) => {
   }
   /* Below 40rem the base clamp bottoms out on its 5px floor, which clips the
      widest art (facetmedia, 100 columns). This range scales the glyph with the
-     viewport instead — 1.35vw is 4.86px at 360px, so 100 columns × 4.86px ×
+     viewport instead, and the wordmark always stays on one line — 1.35vw is 4.86px at 360px, so 100 columns × 4.86px ×
      0.6023em ≈ 293px inside a 328px column. Legibility, not overflow: the
      guards above are what make clipping impossible. */
   @media (max-width: 40rem) {
     .banner { font-size: clamp(2.5px, 1.35vw, 6px); }
-  }
-  .banner-narrow { display: none; }
-  @media (max-width: 47.99rem) {
-    .banner-wide { display: none; }
-    .banner-narrow { display: block; font-size: clamp(6px, 2.35vw, 18px); }
   }
   .banner::-webkit-scrollbar { display: none; }
   .banner code {
