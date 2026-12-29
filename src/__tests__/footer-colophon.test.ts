@@ -13,7 +13,7 @@ import { toBraille, fromBraille, BRAILLE_SENTENCE } from '../lib/braille';
 import { en } from '../i18n/en';
 import { es } from '../i18n/es';
 import { byId } from '../lib/experiments';
-import { TIKTOK_URL, YOUTUBE_URL } from '../lib/social';
+import { INSTAGRAM_URL, TIKTOK_URL, YOUTUBE_URL } from '../lib/social';
 
 const FOOTER = resolve(__dirname, '..', 'components', 'Footer.astro');
 const src = readFileSync(FOOTER, 'utf8');
@@ -315,6 +315,14 @@ describe('Footer — two grouped link headings', () => {
     expect(src).toContain('https://bsky.app/profile/univerlab.bsky.social');
     expect(src.indexOf('https://x.com/UniverLab')).toBeGreaterThan(src.indexOf("https://github.com/UniverLab'"));
     expect(src.indexOf('https://bsky.app/profile/univerlab.bsky.social')).toBeGreaterThan(src.indexOf("https://github.com/UniverLab'"));
+  });
+
+  it('the footer links the lab on Instagram, between Bluesky and TikTok', () => {
+    expect(INSTAGRAM_URL).toBe('https://www.instagram.com/univerlab_org/');
+    expect(src).toMatch(/href: INSTAGRAM_URL,\s+label: 'Instagram',\s+ext: true/);
+    expect(src).toMatch(/brandSvg\(INSTAGRAM_PATH\)/);
+    expect(src.indexOf('href: INSTAGRAM_URL')).toBeGreaterThan(src.indexOf("label: 'Bluesky'"));
+    expect(src.indexOf('href: TIKTOK_URL')).toBeGreaterThan(src.indexOf('href: INSTAGRAM_URL'));
   });
 
   it('the footer links the lab on TikTok and YouTube', () => {
