@@ -16,7 +16,6 @@ export const TOOL_KNOWLEDGE: ToolKnowledgeEntry[] = [
   { id: "canopy", docsIndex: "https://univerlab.org/canopy/docs/", installPage: "https://univerlab.org/canopy/docs/installation/", pages: [
     { slug: "agents", title: "Agents", url: "https://univerlab.org/canopy/docs/agents/" },
     { slug: "cli-reference", title: "CLI Reference", url: "https://univerlab.org/canopy/docs/cli-reference/" },
-    { slug: "common-tasks", title: "Common tasks", url: "https://univerlab.org/canopy/docs/common-tasks/" },
     { slug: "first-graph", title: "Your First Graph", url: "https://univerlab.org/canopy/docs/first-graph/" },
     { slug: "global-harness-pil", title: "Global Harness PIL Snippet", url: "https://univerlab.org/canopy/docs/global-harness-pil/" },
     { slug: "graphs", title: "Graphs", url: "https://univerlab.org/canopy/docs/graphs/" },
