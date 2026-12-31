@@ -81,6 +81,7 @@ const EXPERIMENT_CUT: Record<string, string> = {
   quorum: 'cards',
   demostage: 'stage',
   facetmedia: 'gem',
+  basamento: 'press',
   'astro-denoise': 'telescope',
   cadspec: 'compass',
 };

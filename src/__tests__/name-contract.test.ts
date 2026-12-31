@@ -6,7 +6,7 @@
  * (alt-contract pattern), so dist/ must exist.
  */
 import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { experiments, liveExperiments } from '../lib/experiments';
 import { en } from '../i18n/en';
 import { es } from '../i18n/es';
@@ -99,7 +99,12 @@ describe('name contract — the language corner carries its visible text', () =>
 });
 
 describe('name contract — experiment previous/next links carry their visible text', () => {
-  const expPages = pages.filter((p) => experiments.some((e) => p.file.includes(`${e.id}`)));
+  // The first folder under dist (after `es` when present) must be the id:
+  // matching the absolute path would also catch any checkout named after an id.
+  const expPages = pages.filter((p) => {
+    const parts = relative(dist, p.file).split(sep).filter((part) => part !== 'es');
+    return experiments.some((e) => parts[0] === e.id);
+  });
   it('every experiment page ships a prev and a next link', () => {
     expect(expPages.length).toBeGreaterThan(0);
     for (const { file } of expPages) {
