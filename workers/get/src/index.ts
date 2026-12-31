@@ -27,6 +27,7 @@ const TOOLS: Record<string, { repo: string; win: boolean }> = {
   ghscaff: { repo: 'ghscaff', win: true },
 
   demostage: { repo: 'demostage', win: true },
+  basamento: { repo: 'basamento', win: true },
 };
 
 const TOOL_RE = /^[a-z0-9-]+$/;

@@ -679,7 +679,7 @@ export const experiments = {
         title: 'It came from a doubt: was it the best recipe?',
         body: 'For my master’s thesis I had to screen hundreds of scientific papers on astronomy, a subject completely outside my field. The local RAG I used did it only halfway: when it split the text, it cut ideas in two. So I built my own inside Canopy, with semantic chunking and always up to date. It worked for me, but I never knew whether it was the best recipe. Then I saw the same thing everywhere: business applications, document management, customer support. Each RAG is built for one case, with the ideas of the moment, and it stays that way, because comparing another architecture means building it whole, and that is another project. That is why I am building Basamento: the parts are written in one file, swapped, and measured with the same questions. You try it on your machine and take it wherever it is needed, without reinventing the wheel. When it is ready, it will replace the RAG in Canopy.',
       },
-      notice: 'In development, not published yet. Basamento 0.1 has no release and no install command yet.',
+      installNote: 'Beta. Commands and settings can still change before 0.1.0.\nLinux, macOS on Apple silicon and Windows. The first index downloads the model.',
       encyclopedia: [
         'A declarative RAG engine written in Rust: one <code>basamento.toml</code>, several sources, deterministic evaluation on your machine and a clean deploy to the cloud.',
         '<em>fig.</em> A core drill: it bores through any stratum, brings up the whole cylinder without losing its provenance and measures each layer before digging at scale.',
@@ -766,7 +766,7 @@ export const experiments = {
           ['How is it different from a vector database?', 'A vector database stores and searches vectors; reading, cutting, embedding and measuring stay in your hands. Basamento runs the whole pipeline, can use a vector store (SQLite, pgvector or Qdrant) as one of its stages, and measures the result with <code>eval</code>.'],
           ['How is it different from a RAG framework?', 'A framework is a library you write code against, so the pipeline lives in your program. Basamento is a tool you configure: the pipeline is a file, each stage can be swapped without changing code, and <code>eval --matrix</code> tells you which combination wins.'],
           ['Do my documents leave my machine?', 'Not with local stages: a folder source, local ONNX embeddings and SQLite. Remote sources and models are opt-in in <code>basamento.toml</code>, and a remote model shows the tokens it would send before sending them.'],
-          ['How does an agent use it over MCP?', 'Basamento is built so that agents can use it over MCP: the agent asks a question and receives the matching passages with their source. Canopy will be the first to use it this way.'],
+          ['How does an agent use it over MCP?', 'With <code>basamento mcp</code>: the agent asks a question and receives the matching passages with their source. Canopy will be the first to use it this way.'],
         ] as [string, string][],
       },
     },

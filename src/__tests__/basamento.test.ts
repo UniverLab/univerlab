@@ -1,7 +1,7 @@
 /**
  * Basamento is EXP-010: registry entry, bilingual copy, page, plates and the
- * lists it appears in. Opposite of the facetmedia test: no install, no repo
- * link, and no figure published as a result.
+ * lists it appears in. It is a beta with an installer and
+ * a repository link, and no figure published as a result.
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -33,7 +33,7 @@ function contrast(a: string, b: string): number {
 }
 
 describe('basamento EXP-010', () => {
-  it('is registered as EXP-010, beta, system tier, with no install block', () => {
+  it('is registered as EXP-010, beta, system tier, with its installer', () => {
     const exp = byId('basamento');
     expect(exp.number).toBe('EXP-010');
     expect(exp.status).toBe('beta');
@@ -45,7 +45,10 @@ describe('basamento EXP-010', () => {
     expect(exp.license).toBe('Apache-2.0');
     expect(exp.startDate).toBe('2026-12-24');
     expect(exp.hasDocs).toBe(false);
-    expect(exp.install).toBeUndefined();
+    expect(exp.install).toEqual({
+      unix: 'curl -fsSL https://install.univerlab.org/basamento | sh',
+      windows: 'irm https://install.univerlab.org/basamento.ps1 | iex',
+    });
     expect(exp.docsInstall).toBeUndefined();
     expect(exp.demo).toBeUndefined();
     expect(exp.citation).toBeUndefined();
@@ -99,18 +102,14 @@ describe('basamento EXP-010', () => {
     expect(esB.lede).toContain('<strong>dbt para RAG</strong>');
   });
 
-  it('says in development in both languages, with no install command', () => {
-    expect(enB.notice).toContain('In development, not published yet');
-    expect(esB.notice).toContain('En desarrollo, todavía no publicado');
-    expect(VIEW).toContain('{e.notice}');
-    expect(VIEW).toContain('hideGithub');
-    expect(VIEW).not.toContain('install.univerlab.org');
-    expect(VIEW).not.toContain('curl ');
-    expect(VIEW).not.toContain('https://github.com/UniverLab/basamento');
-    // The licence seal shows the licence as text: the repository is private.
-    expect(VIEW).toContain('licenseText');
-    const LAYOUT = readFileSync(resolve(__dirname, '../layouts/ExperimentLayout.astro'), 'utf8');
-    expect(LAYOUT).toContain('licenseText ? (');
+  it('says it is a beta in both languages and links its repository', () => {
+    expect(enB.installNote).toContain('Beta.');
+    expect(esB.installNote).toContain('Beta.');
+    expect(JSON.stringify([enB, esB])).not.toMatch(/not published yet|todavía no publicado/i);
+    expect(VIEW).not.toContain('hideGithub');
+    expect(VIEW).not.toContain('licenseText');
+    const GET = readFileSync(resolve(__dirname, '../../workers/get/src/index.ts'), 'utf8');
+    expect(GET).toContain("basamento: { repo: 'basamento', win: true }");
   });
 
   it('publishes no measured figure: the only numbers are configuration values', () => {

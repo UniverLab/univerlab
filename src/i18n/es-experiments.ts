@@ -678,7 +678,7 @@ export const experiments: Dict['experiments'] = {
         title: 'Nació de una duda: ¿era la mejor receta?',
         body: 'Para mi tesis de maestría tuve que cribar cientos de artículos científicos de astronomía, un tema totalmente fuera de mi dominio. El RAG local que encontré cumplía a medias: al partir el texto me cortaba las ideas. Entonces hice el mío dentro de Canopy, con particionado semántico y siempre al día. Me sirvió, pero nunca supe si era la mejor receta. Después vi lo mismo en todas partes: aplicaciones empresariales, gestión documental, atención al cliente. Cada RAG se arma para un caso, con las ideas del momento, y así se queda, porque para comparar otra arquitectura hay que construirla completa, y eso es otro proyecto. Por eso hago Basamento: las piezas se escriben en un archivo, se cambian y se miden con las mismas preguntas. Lo pruebas en local y lo llevas a donde haga falta, sin reinventar la rueda. Cuando esté listo, reemplazará el RAG de Canopy.',
       },
-      notice: 'En desarrollo, todavía no publicado. Basamento 0.1 aún no tiene versión publicada ni comando de instalación.',
+      installNote: 'Beta. Los comandos y los ajustes todavía pueden cambiar antes de la 0.1.0.\nLinux, macOS con Apple Silicon y Windows. La primera indexación descarga el modelo.',
       encyclopedia: [
         'Motor RAG declarativo escrito en Rust: un <code>basamento.toml</code>, varios orígenes, evaluación determinista en tu máquina y despliegue limpio a la nube.',
         '<em>fig.</em> Una sonda sacatestigos: perfora cualquier estrato, saca el cilindro completo sin perder su procedencia y mide cada capa antes de excavar a escala.',
@@ -765,7 +765,7 @@ export const experiments: Dict['experiments'] = {
           ['¿En qué se diferencia de una base de datos vectorial?', 'Una base de datos vectorial guarda y busca vectores; leer, cortar, calcular embeddings y medir quedan en tus manos. Basamento ejecuta la canalización completa, puede usar una base vectorial (SQLite, pgvector o Qdrant) como una de sus etapas y mide el resultado con <code>eval</code>.'],
           ['¿En qué se diferencia de un framework de RAG?', 'Un framework es una biblioteca con la que escribes código, así que la canalización vive en tu programa. Basamento es una herramienta que configuras: la canalización es un archivo, cada etapa se cambia sin tocar código y <code>eval --matrix</code> te dice qué combinación gana.'],
           ['¿Mis documentos salen de mi máquina?', 'No, si usas etapas locales: carpeta de origen, embeddings ONNX locales y SQLite. Los orígenes y modelos remotos son opcionales en <code>basamento.toml</code>, y un modelo remoto muestra los tokens que enviaría antes de enviarlos.'],
-          ['¿Cómo lo usa un agente por MCP?', 'Basamento está pensado para que los agentes lo usen por MCP: el agente hace una pregunta y recibe los pasajes que coinciden, con su origen. Canopy será el primero en usarlo así.'],
+          ['¿Cómo lo usa un agente por MCP?', 'Con <code>basamento mcp</code>: el agente hace una pregunta y recibe los pasajes que coinciden, con su origen. Canopy será el primero en usarlo así.'],
         ] as [string, string][],
       },
     },

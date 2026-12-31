@@ -58,10 +58,10 @@ const prodHtml = [
 ].join('\n');
 ---
 
-<ExperimentLayout id="basamento" hideGithub licenseText faqItems={faq}>
+<ExperimentLayout id="basamento" faqItems={faq}>
   <p slot="hero-mark" class="ascii-motif" aria-hidden="true">{exp.motif}</p>
 
-  <p slot="before-genesis" class="bs-notice">{e.notice}</p>
+  <a slot="cta" class="btn ghost" href={`${exp.github}/tree/main/docs/reference`} target="_blank" rel="noopener noreferrer">{t.common.docs}</a>
 
   <section class="wrap section bs-encyclopedia" id="bs-encyclopedia" aria-labelledby="bs-enc-title">
     <span class="label">{exp.number} · {exp.ipa}</span>
@@ -212,17 +212,6 @@ const prodHtml = [
 </script>
 
 <style>
-  .bs-notice {
-    margin: 1.25rem auto 0;
-    max-width: 70ch;
-    padding: 0.6rem 0.9rem;
-    border: 1px solid var(--surface-line-strong);
-    border-radius: 3px;
-    font-family: var(--font-mono);
-    font-size: 0.9rem;
-    color: var(--surface-ink-dim);
-    background: var(--surface-bg-raise);
-  }
   .bs-encyclopedia,
   .bs-pipeline,
   .bs-config,
