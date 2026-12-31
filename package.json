@@ -1,6 +1,6 @@
 {
   "name": "univerlab-web",
-  "version": "1.53.0",
+  "version": "1.53.1",
   "description": "<h1 align=\"center\">UniverLab — landing</h1>",
   "scripts": {
     "dev": "astro dev",
@@ -62,7 +62,7 @@
     "vega-lite": "^6.5.0"
   },
   "overrides": {
-    "minimatch": "11.0.13",
+    "minimatch": "11.0.25",
     "undici": "8.12.3",
     "css-what": "8.1.0",
     "domutils": "4.1.2",
