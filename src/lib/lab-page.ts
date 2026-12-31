@@ -118,14 +118,14 @@ function slotAttrs(e: Entry): string {
  *  Whole or cropped by the frame's CSS; nothing generated. */
 export function displayArt(topic: unknown): string {
   const id = normalizeTopic(topic);
-  if (id && PLATE_IDS.has(id)) return `/bench/plates-v3/${id}-day-900.webp`;
+  if (id && PLATE_IDS.has(id)) return `/bench/plates-v4/${id}-day-900.webp`;
   return '/bench/postcards/status-day-800.webp';
 }
 
 /** Intrinsic widths of the experiment plates (all 900 tall); the postcard
  *  crop is 800x450. The lead's engraving reserves these, like the cuts. */
 const PLATE_WIDTHS: Record<string, number> = {
-  canopy: 588,
+  canopy: 589,
   letria: 859,
   gitkit: 889,
   ghscaff: 544,

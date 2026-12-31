@@ -325,17 +325,16 @@ describe('experiments encyclopedia plate', () => {
     expect(plate[0]).toContain('{enc.use.repo}');
   });
 
-  it('carries hierarchy by scale: Part I largest, Parts II–III medium, Part IV marginal', () => {
+  it('draws Part I larger and every other part at one same scale', () => {
     expect(VIEW).toMatch(/\.tier-flagship \{[^}]*--plate-h: clamp\(220px, 24vw, 310px\);/);
     expect(VIEW).toMatch(
-      /\.tier-system, \.tier-research \{[^}]*--plate-h: clamp\(150px, 13vw, 190px\);/,
+      /\.tier-system, \.tier-research, \.tier-instrument \{[^}]*--plate-h: clamp\(150px, 13vw, 190px\);/,
     );
-    expect(VIEW).toMatch(/\.tier-instrument \{[^}]*--plate-h: clamp\(88px, 8vw, 112px\);/);
-    // Plate heights shrink down the parts: 220 > 150 > 88, 310 > 190 > 112.
+    // Two plate scales in all: the flagship's and everybody else's.
     const clamps = [...VIEW.matchAll(/--plate-h: clamp\((\d+)px,[^,]+,\s*(\d+)px\)/g)].map(
       ([, min, max]) => [Number(min), Number(max)],
     );
-    expect(clamps).toEqual([[220, 310], [150, 190], [88, 112]]);
+    expect(clamps).toEqual([[220, 310], [150, 190]]);
     // Text columns narrow with rank: Part I widest at 68ch, the rest at 60ch.
     expect(VIEW).toContain('.tier-flagship .def { max-width: 68ch; }');
     expect(VIEW).toContain('font-size: 18px; line-height: 1.55; max-width: 60ch');

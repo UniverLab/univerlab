@@ -4,12 +4,13 @@ import Banner from '../components/Banner.astro';
 import DemoFigure from '../components/DemoFigure.astro';
 import LabPlate from '../components/LabPlate.astro';
 import FaqSection from '../components/FaqSection.astro';
+import ToolArticles from '../components/ToolArticles.astro';
 import HeroPlate from '../components/HeroPlate.astro';
 import { machineInk, plateTuning } from '../lib/machines';
 import FieldNotes from '../components/FieldNotes.astro';
 import { byId, licenseUrl, liveExperiments, type ExperimentId } from '../lib/experiments';
 import { experimentAppNode, faqPageSchema } from '../lib/structured-data';
-import { pageModified } from '../lib/doc-last-modified';
+import { experimentModified, newestDate } from '../lib/doc-last-modified';
 import { citationTexts } from '../lib/citation';
 import { latestRelease } from '../lib/releases';
 import { getLang, useTranslations, localizePath, useStarterPrompts, type StarterPromptId } from '../i18n';
@@ -54,10 +55,10 @@ const pageUrl = new URL(Astro.url.pathname, site).href;
 // no second fetch); without one the APA line drops the Version part.
 const release = await latestRelease(exp.github);
 const cite = exp.citation ? citationTexts(exp.citation, release) : null;
-// `dateModified` is this page file's own last commit — the es twin has its
-// own file, so it gets its own date. Omitted (never the build clock) when git
-// has no honest answer.
-const modified = pageModified(`src/pages/${lang === 'es' ? 'es/' : ''}${id}.astro`);
+// `dateModified` is the newest of the page's own content (page file, view and copy)
+// and the release it shows, which the build bakes into the page. Never the
+// build clock; omitted when neither has an honest answer.
+const modified = newestDate(experimentModified(id, lang), release?.publishedAt);
 const baseSchema = experimentAppNode({ site, exp, tagline: e.tagline, pageUrl, dateModified: modified });
 
 // A landing page is a place in the site, not just a document: UniverLab ›
@@ -244,10 +245,13 @@ const mailtoHref = `mailto:?subject=${encodeURIComponent(mailtoSubject)}&body=${
             <span class="copy-icon" set:html={iconSvg(copy, { size: 16 })} />
           </button>
         </div>
+        <p class="cite-note">{t.common.citeNote}</p>
       </section>
     )}
 
     <slot name="before-faq" />
+
+    <ToolArticles tool={id} lang={lang} />
 
     {e.faq && e.faq.length > 0 && <FaqSection entries={e.faq} lang={lang} />}
 
@@ -501,6 +505,7 @@ const mailtoHref = `mailto:?subject=${encodeURIComponent(mailtoSubject)}&body=${
   .cite-section { padding-block: 3rem; max-width: 52rem; }
   .cite-section h2 { font-size: 1.6rem; margin-block: 0.6rem 1.4rem; }
   .cite-apa { margin: 0 0 1rem; color: var(--ink-dim); }
+  .cite-note { margin: 1rem 0 0; color: var(--ink-dim); font-size: 0.95rem; }
   .cite-bib { flex: 1; margin: 0; padding: 0.7rem 0.9rem; overflow-x: auto; font-family: var(--font-mono); font-size: 0.78rem; color: var(--ink-dim); }
 
   /* ── paper (letria) — Antimetal editorial overrides.

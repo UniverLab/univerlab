@@ -106,10 +106,10 @@ describe('status pages', () => {
 
   it.each(pages)('%s exists and renders from the data file, not by hand', (p) => {
     const src = read(p);
-    expect(src).toContain('loadStatus');
+    expect(src).toContain('loadLiveStatus');
     expect(src).toContain('statusRowsHtml');
     // No version-like or date-like literal may sit in the markup: values flow
-    // from status.json through loadStatus() at build time.
+    // from the newest published release, or status.json, at build time.
     expect(src).not.toMatch(/\d+\.\d+\.\d+/);
     expect(src).not.toMatch(/20\d\d-\d\d-\d\d/);
   });

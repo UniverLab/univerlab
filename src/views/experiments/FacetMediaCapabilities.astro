@@ -1,0 +1,539 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getLang, useTranslations, localizePath } from '../../i18n';
+import { byId } from '../../lib/experiments';
+import {
+  readFacetCatalog,
+  groupFacetCapabilities,
+  facetLabelsFor,
+  capabilitySummary,
+  facetTryCommand,
+  facetPullCommand,
+  facetPackagePullCommand,
+} from '../../lib/catalogs';
+import { plainName, searchIndex } from '../../lib/facet-search';
+import { iconSvg } from '../../lib/icon-svg';
+import { copy } from '../../lib/icons';
+
+// The full capability list, once, grouped by facet. The product page keeps a
+// summary of it; this page is where every capability is found.
+const lang = getLang(Astro.url);
+const t = useTranslations(lang);
+const e = t.experiments['facetmedia'];
+const exp = byId('facetmedia');
+const { caps, facets: regFacets } = readFacetCatalog();
+const labels = facetLabelsFor(regFacets, lang);
+const facets = groupFacetCapabilities(caps, labels);
+const empty = caps.length === 0;
+const finderIndex = searchIndex(caps, labels);
+const issuesUrl = `${e.subproject.link}/issues`;
+
+const site = Astro.site ?? new URL('https://univerlab.org');
+const pageUrl = new URL(Astro.url.pathname, site).href;
+const productUrl = new URL(localizePath('/facetmedia/', lang), site).href;
+const homeUrl = new URL(localizePath('/', lang), site).href;
+
+// ItemList: the capabilities, in the order the page lists them, each one
+// pointing at its facet's heading. A breadcrumb places the page under the
+// product: UniverLab › facetMedia › Capabilities.
+const itemList = {
+  '@context': 'https://schema.org',
+  '@type': 'ItemList',
+  name: e.capsPage.title,
+  url: pageUrl,
+  numberOfItems: caps.length,
+  itemListElement: facets
+    .flatMap((f) => f.caps.map((cap) => ({ cap, facet: f.facet })))
+    .map(({ cap, facet }, i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      name: cap.id,
+      description: capabilitySummary(cap, lang),
+      url: `${pageUrl}#facet-${facet}`,
+    })),
+};
+const breadcrumb = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'UniverLab', item: homeUrl },
+    { '@type': 'ListItem', position: 2, name: exp.name, item: productUrl },
+    { '@type': 'ListItem', position: 3, name: e.capsPage.crumb, item: pageUrl },
+  ],
+};
+const structuredData = empty ? [breadcrumb] : [itemList, breadcrumb];
+
+function memoryText(cap: (typeof caps)[number]): string {
+  const parts: string[] = [];
+  if (cap.ramGb !== undefined) parts.push(`${cap.ramGb} ${e.capabilities.ram}`);
+  if (cap.vramGb !== undefined) parts.push(`${cap.vramGb} ${e.capabilities.vram}`);
+  else if (cap.gpu) parts.push(e.capabilities.gpu);
+  return parts.length > 0 ? parts.join(' · ') : '—';
+}
+---
+
+<BaseLayout title={e.capsPage.title} description={e.capsPage.description} surface={exp.surface} structuredData={structuredData} expId="facetmedia" noindex={empty}>
+  <div class="exp fm-caps-page" style={`--essence: ${exp.essenceHex}`}>
+    <nav class="wrap fm-crumbs" aria-label="Breadcrumb">
+      <ol>
+        <li><a href={homeUrl}>UniverLab</a></li>
+        <li><a href={productUrl} translate="no">{exp.name}</a></li>
+        <li aria-current="page">{e.capsPage.crumb}</li>
+      </ol>
+    </nav>
+    <section class="wrap section fm-index fm-cap-index">
+      {empty ? (
+        <div class="sub">
+          <span class="label">{e.subproject.kicker}</span>
+          <h3><a href={e.subproject.link}>{e.subproject.name}</a></h3>
+          <p>{e.subproject.body}</p>
+        </div>
+      ) : (
+        <>
+          <h1 class="fm-headline">{e.capsPage.headline}</h1>
+          <p class="fm-lede">{e.capsPage.lede}</p>
+          <div class="fm-finder" data-fm-controls hidden>
+            <label class="fm-q-label" for="fm-q">{e.capsPage.searchLabel}</label>
+            <input
+              id="fm-q"
+              class="fm-q"
+              type="search"
+              autocomplete="off"
+              maxlength="200"
+              placeholder={e.capsPage.searchPlaceholder}
+            />
+            <div class="fm-chips" data-fm-facets role="group" aria-label={e.capsPage.facetLabel}>
+              <button type="button" class="fm-chip" data-facet="all" aria-pressed="true">
+                <span class="fm-chip-label">{e.capsPage.facetAll}</span>{' '}
+                <span class="fm-chip-count">({caps.length})</span>
+              </button>
+              {facets.map((f) => (
+                <button type="button" class="fm-chip" data-facet={f.facet} aria-pressed="false">
+                  <span class="fm-chip-label">{f.label}</span>{' '}
+                  <span class="fm-chip-count">({f.caps.length})</span>
+                </button>
+              ))}
+            </div>
+            <div class="fm-chips" data-fm-gpu role="group" aria-label={e.capsPage.gpuLabel}>
+              <button type="button" class="fm-chip" data-gpu="all" aria-pressed="true">
+                <span class="fm-chip-label">{e.capsPage.gpuAll}</span>
+              </button>
+              <button type="button" class="fm-chip" data-gpu="cpu" aria-pressed="false">
+                <span class="fm-chip-label">{e.capsPage.gpuCpu}</span>
+              </button>
+              <button type="button" class="fm-chip" data-gpu="gpu" aria-pressed="false">
+                <span class="fm-chip-label">{e.capsPage.gpuYes}</span>
+              </button>
+            </div>
+          </div>
+          <p
+            id="fm-count"
+            class="fm-count"
+            role="status"
+            aria-live="polite"
+            data-template={e.capsPage.countLine}
+            data-closest-template={e.capsPage.closestLine}
+          >{e.capsPage.countLine.replace('{n}', String(caps.length)).replace('{total}', String(caps.length))}</p>
+          <div id="fm-empty" class="fm-empty" hidden>
+            <p class="fm-empty-title">{e.capsPage.emptyTitle}</p>
+            <p>{e.capsPage.emptyBody}</p>
+            <p class="fm-empty-actions">
+              <button type="button" id="fm-clear" class="fm-chip">{e.capsPage.clearFilters}</button>{' '}
+              <a href={issuesUrl}>{e.capsPage.askIssue}</a>
+            </p>
+          </div>
+          <script type="application/json" id="fm-index" set:html={JSON.stringify(finderIndex)}></script>
+          {facets.map((f) => (
+            <section class="fm-group" id={`facet-${f.facet}`} data-facet={f.facet} data-collapsed="false" aria-labelledby={`facet-${f.facet}-head`}>
+              <h2 class="fm-facet-head" id={`facet-${f.facet}-head`}>
+                <button
+                  type="button"
+                  class="fm-group-toggle"
+                  aria-expanded="true"
+                  aria-controls={`fm-list-${f.facet}`}
+                ><span class="fm-group-label">{f.label}</span>{' '}<span class="fm-group-count">({f.caps.length})</span></button>
+              </h2>
+              <p class="fm-cmd">
+                <code translate="no">{facetPullCommand(f.facet)}</code>
+                <button
+                  type="button"
+                  class="copy-btn"
+                  data-cmd={facetPullCommand(f.facet)}
+                  data-copy={e.capabilities.copy}
+                  data-copied={e.capabilities.copied}
+                  aria-label={e.capabilities.copy}
+                  title={e.capabilities.copy}
+                ><span class="copy-icon" set:html={iconSvg(copy, { size: 16 })} /></button>
+              </p>
+              <ol class="fm-cap-list" id={`fm-list-${f.facet}`}>
+                {f.caps.map((cap, i) => (
+                  <li class="fm-cap" data-id={cap.id} data-gpu={cap.gpu ? '1' : ''}>
+                    <button
+                      type="button"
+                      class="fm-cap-toggle"
+                      aria-expanded="true"
+                      aria-controls={`fm-body-${f.facet}-${i}`}
+                    >
+                      <span class="fm-facet">{f.label}</span>
+                      <span class="fm-cap-name">{plainName(capabilitySummary(cap, lang))}</span>
+                      <code class="fm-cap-id" translate="no">{cap.id}</code>
+                      {cap.gpu && <span class="fm-gpu">{e.capsPage.gpuMark}</span>}
+                    </button>
+                    <div class="fm-cap-body" id={`fm-body-${f.facet}-${i}`}>
+                      <p class="fm-cap-sum">{capabilitySummary(cap, lang)}</p>
+                      <dl class="fm-cap-meta">
+                        <div><dt>{e.capsPage.detail.tool}</dt><dd translate="no">{cap.tool}</dd></div>
+                        <div><dt>{e.capsPage.detail.kind}</dt><dd>{cap.kind}</dd></div>
+                        <div><dt>{e.capsPage.detail.memory}</dt><dd>{memoryText(cap)}</dd></div>
+                      </dl>
+                      <p class="fm-cmd">
+                        <span class="fm-cmd-label">{e.capsPage.detail.install}</span>
+                        <code translate="no">{facetPackagePullCommand(cap.id.split('.')[0])}</code>
+                        <button
+                          type="button"
+                          class="copy-btn"
+                          data-cmd={facetPackagePullCommand(cap.id.split('.')[0])}
+                          data-copy={e.capabilities.copy}
+                          data-copied={e.capabilities.copied}
+                          aria-label={e.capabilities.copy}
+                          title={e.capabilities.copy}
+                        ><span class="copy-icon" set:html={iconSvg(copy, { size: 16 })} /></button>
+                      </p>
+                      <p class="fm-cmd">
+                        <span class="fm-cmd-label">{e.capsPage.detail.try}</span>
+                        <code translate="no">{facetTryCommand(cap.id)}</code>
+                        <button
+                          type="button"
+                          class="copy-btn"
+                          data-cmd={facetTryCommand(cap.id)}
+                          data-copy={e.capabilities.copy}
+                          data-copied={e.capabilities.copied}
+                          aria-label={e.capabilities.copy}
+                          title={e.capabilities.copy}
+                        ><span class="copy-icon" set:html={iconSvg(copy, { size: 16 })} /></button>
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          ))}
+          <ol id="fm-flat" class="fm-cap-list fm-flat" hidden></ol>
+        </>
+      )}
+    </section>
+  </div>
+</BaseLayout>
+
+<script>
+  import { bindFacetCopy } from '../../lib/facet-copy';
+  import { bindFacetFinder } from '../../lib/facet-finder';
+  const root = document.querySelector('.fm-cap-index');
+  bindFacetCopy(root);
+  bindFacetFinder(root);
+</script>
+
+<style>
+  .fm-crumbs ol {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.5rem;
+    list-style: none;
+    margin: 0;
+    padding: 0.75rem 0;
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    color: var(--surface-ink-dim);
+  }
+  .fm-crumbs li + li::before {
+    content: '›';
+    margin-right: 0.5rem;
+  }
+  .fm-crumbs a {
+    color: var(--surface-ink-dim);
+  }
+  .fm-headline {
+    font-family: var(--font-serif);
+    text-transform: uppercase;
+    font-size: clamp(34px, 9vw, 72px);
+    line-height: 0.92;
+    text-wrap: balance;
+    color: var(--surface-ink);
+    border-radius: 0;
+  }
+  .fm-lede {
+    max-width: 60ch;
+    color: var(--surface-ink-dim);
+    margin: 1rem 0 0;
+  }
+  .fm-finder {
+    margin-top: 1rem;
+  }
+  .fm-finder[hidden] {
+    display: none;
+  }
+  .fm-q-label {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    color: var(--surface-ink);
+    margin-bottom: 0.4rem;
+  }
+  .fm-q {
+    width: 100%;
+    min-height: 44px;
+    font-size: 16px;
+    padding: 0.55rem 0.8rem;
+    color: var(--surface-ink);
+    background: transparent;
+    border: 1px solid var(--surface-line);
+    border-radius: 6px;
+  }
+  .fm-chips {
+    display: flex;
+    gap: 0.5rem;
+    overflow-x: auto;
+    padding: 0.4rem 0 0;
+    scrollbar-width: thin;
+  }
+  .fm-chip {
+    flex: none;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    background: none;
+    border: 1px solid var(--surface-line);
+    color: var(--surface-ink-dim);
+    padding: 0.4rem 0.8rem;
+    cursor: pointer;
+    border-radius: 999px;
+  }
+  .fm-chip[aria-pressed='true'] {
+    background: var(--surface-ink);
+    border-color: var(--surface-ink);
+    color: var(--surface-bg);
+  }
+  .fm-chip:focus-visible,
+  .fm-q:focus-visible,
+  .fm-cap-toggle:focus-visible,
+  .fm-group-toggle:focus-visible {
+    outline: 2px solid var(--surface-ink);
+    outline-offset: 2px;
+  }
+  .fm-count {
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    color: var(--surface-ink-dim);
+    margin: 0.5rem 0 0;
+  }
+  .fm-empty[hidden] {
+    display: none;
+  }
+  .fm-empty {
+    border: 1px solid var(--surface-line);
+    border-radius: 6px;
+    padding: 1rem 1.25rem;
+    margin-top: 1rem;
+    color: var(--surface-ink);
+  }
+  .fm-empty-title {
+    font-family: var(--font-mono);
+    margin: 0 0 0.4rem;
+  }
+  .fm-empty p {
+    margin: 0 0 0.4rem;
+    color: var(--surface-ink-dim);
+  }
+  .fm-empty-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem 1rem;
+    margin: 0.8rem 0 0;
+  }
+  .fm-empty-actions a {
+    color: var(--surface-ink);
+  }
+  .fm-group {
+    padding-top: 0.75rem;
+    border-top: 3px double var(--surface-line);
+    margin-top: 0.75rem;
+  }
+  .fm-group[hidden] {
+    display: none;
+  }
+  .fm-facet-head {
+    font-family: var(--font-mono);
+    color: var(--surface-ink-dim);
+    margin: 0 0 0.25rem;
+    font-size: 13px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .fm-group-toggle {
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    color: inherit;
+    background: none;
+    border: 0;
+    padding: 0;
+    min-height: 44px;
+    cursor: pointer;
+    text-align: left;
+  }
+  .fm-cap-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .fm-cap {
+    border-bottom: 1px solid var(--surface-line);
+    color: var(--surface-ink);
+  }
+  .fm-cap[hidden] {
+    display: none;
+  }
+  .fm-cap-toggle {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 0.2rem 0.8rem;
+    width: 100%;
+    min-height: 44px;
+    padding: 0.3rem 0;
+    background: none;
+    border: 0;
+    cursor: pointer;
+    text-align: left;
+    color: var(--surface-ink);
+  }
+  .fm-facet {
+    display: none;
+    flex: none;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--surface-ink-faint);
+    border: 1px solid var(--surface-line);
+    border-radius: 4px;
+    padding: 2px 6px;
+  }
+  /* In the flat ranked list each row carries its facet as a small label. */
+  #fm-flat .fm-facet {
+    display: inline-block;
+  }
+  #fm-flat[hidden] {
+    display: none;
+  }
+  .fm-flat {
+    border-top: 3px double var(--surface-line);
+    margin-top: 0.75rem;
+  }
+  .fm-cap-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .fm-cap-id {
+    flex: none;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--surface-ink-dim);
+    overflow-wrap: anywhere;
+  }
+  .fm-gpu {
+    flex: none;
+    padding: 0 0.4rem;
+    border: 1px solid var(--surface-line);
+    border-radius: 4px;
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    color: var(--surface-ink-dim);
+  }
+  .fm-cap-body {
+    padding: 0 0 1rem;
+  }
+  .fm-cap-sum {
+    margin: 0 0 0.7rem;
+    max-width: 70ch;
+    color: var(--surface-ink);
+  }
+  .fm-cap-meta {
+    margin: 0 0 0.7rem;
+    display: grid;
+    gap: 0.25rem;
+  }
+  .fm-cap-meta > div {
+    display: grid;
+    grid-template-columns: 7rem 1fr;
+    gap: 0 0.8rem;
+    font-size: 13px;
+  }
+  .fm-cap-meta dt {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--surface-ink-faint);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .fm-cap-meta dd {
+    margin: 0;
+    color: var(--surface-ink-dim);
+    overflow-wrap: anywhere;
+  }
+  .fm-cmd {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin: 0 0 0.4rem;
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    color: var(--surface-ink-dim);
+  }
+  .fm-cmd-label {
+    flex-basis: 100%;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--surface-ink-faint);
+  }
+  .fm-cmd code, .fm-cap-id {
+    background: color-mix(in srgb, var(--surface-ink) 7%, transparent);
+    padding: 2px 6px;
+  }
+  .fm-cmd code {
+    overflow-wrap: anywhere;
+    min-width: 0;
+  }
+  /* Same chip as the encyclopedia's copy button, in this page's palette: the
+     bench roles are the parchment ground's ink and vanish on the dark facet
+     surface (--bench-line is 1.01:1 here). */
+  .copy-btn { flex: none; }
+  .copy-btn { font-family: var(--font-mono); font-size: 11px; background: none; border: 1px solid var(--surface-line); color: var(--surface-ink-dim); padding: 2px 6px; cursor: pointer; border-radius: 4px; display: inline-flex; align-items: center; }
+  .copy-btn .copy-icon { display: inline-flex; width: 16px; height: 16px; line-height: 0; }
+  .copy-btn .copy-icon > svg, .copy-btn .copy-icon morph-icon { width: 16px; height: 16px; display: block; }
+  .copy-btn .copy-icon[data-icon='check'] { color: var(--surface-ink); }
+  /* Idle page: each group shows its first three capabilities; opening the
+     group lists the rest. Filtering opens every group with matches. */
+  .fm-group[data-collapsed='true'] .fm-cap-list > li:nth-child(n+4) {
+    display: none;
+  }
+  @media (max-width: 47.99rem) {
+    .fm-headline {
+      font-size: clamp(30px, 8vw, 44px);
+    }
+    .fm-cap-meta > div {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

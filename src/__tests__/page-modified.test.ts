@@ -13,7 +13,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 
-import { pageModified } from '../lib/doc-last-modified';
+import { experimentModified, newestDate, pageContentModified, pageModified } from '../lib/doc-last-modified';
 import { pageFileForUrl, sitemapSerialize } from '../lib/sitemap-lastmod';
 import { experimentAppNode, webSiteNode } from '../lib/structured-data';
 import type { Experiment } from '../lib/experiments';
@@ -110,6 +110,38 @@ describe('pageFileForUrl', () => {
     expect(pageFileForUrl('https://univerlab.org/experiments/')).toBeNull();
     expect(pageFileForUrl('https://univerlab.org/es/experiments/')).toBeNull();
     expect(pageFileForUrl('https://univerlab.org/not-an-experiment/')).toBeNull();
+  });
+});
+
+describe('pageContentModified', () => {
+  it('a newer commit in the view the page renders dates the page', () => {
+    const { dir, cleanup } = makeRepo();
+    try {
+      commitFile(dir, 'src/pages/es/letria.astro', "---\nimport Letria from '../../views/experiments/Letria.astro';\n---\n<Letria />\n", OLD);
+      commitFile(dir, 'src/views/experiments/Letria.astro', 'v2', NEW);
+      expect(Date.parse(pageContentModified('src/pages/es/letria.astro', dir) ?? '')).toBe(Date.parse(NEW));
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('an experiment is dated by its own block of copy, not by its neighbour’s', () => {
+    const { dir, cleanup } = makeRepo();
+    const copy = (a: string, b: string) => `export const x = {\n    letria: {\n      t: '${a}',\n    },\n    'quorum': {\n      t: '${b}',\n    },\n};\n`;
+    try {
+      for (const id of ['letria', 'quorum']) commitFile(dir, `src/pages/${id}.astro`, 'v1', OLD);
+      commitFile(dir, 'src/i18n/en-experiments.ts', copy('a', 'b'), OLD);
+      commitFile(dir, 'src/i18n/en-experiments.ts', copy('a', 'c'), NEW);
+      expect(Date.parse(experimentModified('quorum', 'en', dir) ?? '')).toBe(Date.parse(NEW));
+      expect(Date.parse(experimentModified('letria', 'en', dir) ?? '')).toBe(Date.parse(OLD));
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('newestDate skips empty and unreadable values', () => {
+    expect(newestDate(OLD, null, 'x', NEW, undefined)).toBe(NEW);
+    expect(newestDate(null, undefined)).toBeNull();
   });
 });
 
@@ -221,10 +253,10 @@ describe('JSON-LD dateModified', () => {
     const home = execFileSync('cat', [resolve(ROOT, 'src/views/Home.astro')], { encoding: 'utf8' });
     const layout = execFileSync('cat', [resolve(ROOT, 'src/layouts/ExperimentLayout.astro')], { encoding: 'utf8' });
     // Home: en and es are different files, so each locale asks for its own.
-    expect(home).toContain("pageModified(lang === 'es' ? 'src/pages/es/index.astro' : 'src/pages/index.astro')");
+    expect(home).toContain("pageContentModified(lang === 'es' ? 'src/pages/es/index.astro' : 'src/pages/index.astro')");
     expect(home).toContain('webSiteNode(');
     // Experiment pages: the es twin's file dates the es page.
-    expect(layout).toContain("pageModified(`src/pages/${lang === 'es' ? 'es/' : ''}${id}.astro`)");
+    expect(layout).toContain("newestDate(experimentModified(id, lang), release?.publishedAt)");
     expect(layout).toContain('dateModified: modified');
   });
 });

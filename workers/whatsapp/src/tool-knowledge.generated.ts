@@ -16,6 +16,7 @@ export const TOOL_KNOWLEDGE: ToolKnowledgeEntry[] = [
   { id: "canopy", docsIndex: "https://univerlab.org/canopy/docs/", installPage: "https://univerlab.org/canopy/docs/installation/", pages: [
     { slug: "agents", title: "Agents", url: "https://univerlab.org/canopy/docs/agents/" },
     { slug: "cli-reference", title: "CLI Reference", url: "https://univerlab.org/canopy/docs/cli-reference/" },
+    { slug: "common-tasks", title: "Common tasks", url: "https://univerlab.org/canopy/docs/common-tasks/" },
     { slug: "first-graph", title: "Your First Graph", url: "https://univerlab.org/canopy/docs/first-graph/" },
     { slug: "global-harness-pil", title: "Global Harness PIL Snippet", url: "https://univerlab.org/canopy/docs/global-harness-pil/" },
     { slug: "graphs", title: "Graphs", url: "https://univerlab.org/canopy/docs/graphs/" },
@@ -29,7 +30,7 @@ export const TOOL_KNOWLEDGE: ToolKnowledgeEntry[] = [
     { slug: "graphs-templates", title: "Template Variables", url: "https://univerlab.org/canopy/docs/graphs-templates/" },
     { slug: "index", title: "Canopy", url: "https://univerlab.org/canopy/docs/" },
     { slug: "installation", title: "Installation", url: "https://univerlab.org/canopy/docs/installation/" },
-    { slug: "intelligence-and-sync", title: "Intelligence & Sync", url: "https://univerlab.org/canopy/docs/intelligence-and-sync/" },
+    { slug: "intelligence", title: "Intelligence", url: "https://univerlab.org/canopy/docs/intelligence/" },
     { slug: "mcp-tools", title: "MCP Tools", url: "https://univerlab.org/canopy/docs/mcp-tools/" },
     { slug: "network-and-privacy", title: "Network and Privacy", url: "https://univerlab.org/canopy/docs/network-and-privacy/" },
     { slug: "quickstart", title: "Quick Start", url: "https://univerlab.org/canopy/docs/quickstart/" },

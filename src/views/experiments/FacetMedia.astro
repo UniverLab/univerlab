@@ -1,13 +1,11 @@
 ---
 import ExperimentLayout from '../../layouts/ExperimentLayout.astro';
-import { getLang, useTranslations } from '../../i18n';
+import { getLang, localizePath, useTranslations } from '../../i18n';
 import { byId } from '../../lib/experiments';
 import {
   readFacetCatalog,
   groupFacetCapabilities,
   facetLabelsFor,
-  capabilitySummary,
-  facetTryCommand,
   facetPullCommand,
   facetFaqItems,
 } from '../../lib/catalogs';
@@ -19,7 +17,8 @@ const e = t.experiments['facetmedia'];
 const exp = byId('facetmedia');
 const { caps, facets: regFacets } = readFacetCatalog();
 const facets = groupFacetCapabilities(caps, facetLabelsFor(regFacets, lang));
-const groups = [{ facet: 'all', label: e.capabilities.all, caps }, ...facets];
+// The capability list lives on its own page; this one keeps a summary and a link.
+const indexHref = localizePath('/facetmedia/capabilities/', lang);
 const resolvedFaq = facetFaqItems(e.faq.items, caps, lang);
 
 // The record beside every asset, laid out over 10 lines as in the mockup.
@@ -49,72 +48,30 @@ const recordHtml = [
     </div>
   </Fragment>
 
-  <section id="capacidades" class="wrap section fm-index fm-cap" data-fm-tabs>
+  <section id="capacidades" class="wrap section fm-cap">
     {caps.length > 0 ? (
       <>
-        <div class="thumbs" role="tablist" aria-label={e.capabilities.tabsAria}>
-          {groups.map((g, j) => (
-            <button
-              type="button"
-              role="tab"
-              id={`fm-tab-${g.facet}`}
-              aria-controls={`fm-panel-${g.facet}`}
-              aria-selected={j === 0 ? 'true' : 'false'}
-              tabindex={j === 0 ? 0 : -1}
-            >{g.label} ({g.caps.length})</button>
+        <h2 class="fm-cap-title">{e.capabilities.title}</h2>
+        <ul class="fm-sum">
+          {facets.map((f) => (
+            <li class="fm-sum-row">
+              <a class="fm-sum-name" href={`${indexHref}?facet=${f.facet}`}>{f.label} ({f.caps.length})</a>
+              <p class="fm-cmd">
+                <code translate="no">{facetPullCommand(f.facet)}</code>
+                <button
+                  type="button"
+                  class="copy-btn"
+                  data-cmd={facetPullCommand(f.facet)}
+                  data-copy={e.capabilities.copy}
+                  data-copied={e.capabilities.copied}
+                  aria-label={e.capabilities.copy}
+                  title={e.capabilities.copy}
+                ><span class="copy-icon" set:html={iconSvg(copy, { size: 16 })} /></button>
+              </p>
+            </li>
           ))}
-        </div>
-        <div class="fm-panels">
-          {groups.map((g) => (
-            <div
-              class="fm-panel"
-              role="tabpanel"
-              id={`fm-panel-${g.facet}`}
-              aria-labelledby={`fm-tab-${g.facet}`}
-              tabindex="0"
-            >
-              <h2 class="fm-panel-head">{g.label} ({g.caps.length})</h2>
-              {g.facet !== 'all' && (
-                <p class="fm-cmd">
-                  <code translate="no">{facetPullCommand(g.facet)}</code>
-                  <button
-                    type="button"
-                    class="copy-btn"
-                    data-cmd={facetPullCommand(g.facet)}
-                    data-copy={e.capabilities.copy}
-                    data-copied={e.capabilities.copied}
-                    aria-label={e.capabilities.copy}
-                    title={e.capabilities.copy}
-                  ><span class="copy-icon" set:html={iconSvg(copy, { size: 16 })} /></button>
-                </p>
-              )}
-              <div class="fm-row fm-head">
-                {e.capabilities.columns.map((c) => <span>{c}</span>)}
-              </div>
-              {g.caps.map((cap, i) => (
-                <div class="fm-row">
-                  <span class="fm-no">{String(i + 1).padStart(2, '0')}</span>
-                  <span translate="no">{cap.id}</span>
-                  <span>{cap.tool}</span>
-                  <span>{cap.kind}</span>
-                  <span>{capabilitySummary(cap, lang)}{cap.gpu && (<span class="fm-gpu">{e.capabilities.gpu}{cap.vramGb ? ` · ${cap.vramGb} ${e.capabilities.vram}` : ''}</span>)}</span>
-                  <span class="fm-try">
-                    <code translate="no">{facetTryCommand(cap.id)}</code>
-                    <button
-                      type="button"
-                      class="copy-btn"
-                      data-cmd={facetTryCommand(cap.id)}
-                      data-copy={e.capabilities.copy}
-                      data-copied={e.capabilities.copied}
-                      aria-label={e.capabilities.copy}
-                      title={e.capabilities.copy}
-                    ><span class="copy-icon" set:html={iconSvg(copy, { size: 16 })} /></button>
-                  </span>
-                </div>
-              ))}
-            </div>
-          ))}
-        </div>
+        </ul>
+        <p class="fm-sum-all"><a class="btn ghost" href={indexHref}>{e.capabilities.indexLink}</a></p>
       </>
     ) : (
       <div class="sub">
@@ -160,58 +117,8 @@ const recordHtml = [
 </ExperimentLayout>
 
 <script>
-  import { COPY_DONE_MS, setCopyState } from '../../lib/copy-morph';
-  (function () {
-    // Copy a facet install or capability try command. On success the icon
-    // morphs to a check and the accessible name reads "Copied"; when the
-    // Clipboard API is missing or the context is insecure, the write rejects
-    // and the button is left untouched.
-    document.querySelectorAll('[data-fm-tabs] .copy-btn').forEach(function (btn) {
-      var label = btn.getAttribute('aria-label') || '';
-      btn.addEventListener('click', async function () {
-        var cmd = btn.getAttribute('data-cmd') || '';
-        try { await navigator.clipboard.writeText(cmd); } catch { return; }
-        var copied = btn.getAttribute('data-copied') || '';
-        setCopyState(btn, true);
-        if (copied) btn.setAttribute('aria-label', copied);
-        setTimeout(function () {
-          setCopyState(btn, false);
-          if (label) btn.setAttribute('aria-label', label);
-        }, COPY_DONE_MS);
-      });
-    });
-    var root = document.querySelector('[data-fm-tabs]');
-    if (!root) return;
-    var tabs = Array.prototype.slice.call(root.querySelectorAll('[role=tab]'));
-    var panels = Array.prototype.slice.call(root.querySelectorAll('[role=tabpanel]'));
-    if (!tabs.length || tabs.length !== panels.length) return;
-    function select(i) {
-      tabs.forEach(function (btn, j) {
-        var on = j === i;
-        btn.setAttribute('aria-selected', on ? 'true' : 'false');
-        btn.tabIndex = on ? 0 : -1;
-      });
-      panels.forEach(function (p, j) { p.hidden = j !== i; });
-    }
-    tabs.forEach(function (btn, i) {
-      btn.addEventListener('click', function () { select(i); });
-      btn.addEventListener('keydown', function (ev) {
-        var k = ev.key;
-        var n = tabs.length;
-        var next = -1;
-        if (k === 'ArrowRight') next = (i + 1) % n;
-        else if (k === 'ArrowLeft') next = (i - 1 + n) % n;
-        else if (k === 'Home') next = 0;
-        else if (k === 'End') next = n - 1;
-        else return;
-        ev.preventDefault();
-        select(next);
-        tabs[next].focus();
-      });
-    });
-    root.setAttribute('data-ready', '');
-    select(0);
-  })();
+  import { bindFacetCopy } from '../../lib/facet-copy';
+  bindFacetCopy(document.querySelector('#capacidades'));
 </script>
 
 <style>
@@ -236,36 +143,48 @@ const recordHtml = [
     display: grid;
     gap: 0;
   }
-  .fm-index .fm-row {
+  .fm-cap-title {
+    font-family: var(--font-mono);
+    color: var(--surface-ink-dim);
+    margin: 0 0 1rem;
+    font-size: 13px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .fm-sum {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .fm-sum-row {
     display: grid;
-    grid-template-columns: 3rem 1.4fr 0.8fr 1.6fr 1fr 1.8fr;
-    gap: 0 1rem;
-    padding: 0.6rem 0;
+    gap: 0.3rem;
+    padding: 0.7rem 0;
     border-bottom: 1px solid var(--surface-line);
     color: var(--surface-ink);
-    border-radius: 0;
+  }
+  .fm-sum-name {
+    font-family: var(--font-mono);
+    color: var(--surface-ink);
+    justify-self: start;
+  }
+  .fm-sum-all {
+    margin: 1.5rem 0 0;
   }
   .fm-cmd {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 6px;
-    margin: 0 0 0.5rem;
+    margin: 0;
     font-family: var(--font-mono);
     font-size: 12.5px;
     color: var(--surface-ink-dim);
   }
-  .fm-cmd code, .fm-try code {
+  .fm-cmd code {
     background: color-mix(in srgb, var(--surface-ink) 7%, transparent);
     padding: 2px 6px;
     overflow-wrap: anywhere;
-  }
-  .fm-try {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    min-width: 0;
-    font-family: var(--font-mono);
-    font-size: 12.5px;
   }
   /* Same chip as the encyclopedia's copy button, in this page's palette: the
      bench roles are the parchment ground's ink and vanish on the dark facet
@@ -275,36 +194,6 @@ const recordHtml = [
   .copy-btn .copy-icon { display: inline-flex; width: 16px; height: 16px; line-height: 0; }
   .copy-btn .copy-icon > svg, .copy-btn .copy-icon morph-icon { width: 16px; height: 16px; display: block; }
   .copy-btn .copy-icon[data-icon='check'] { color: var(--surface-ink); }
-  .fm-index .fm-head {
-    font-family: var(--font-mono);
-    color: var(--surface-ink-faint);
-    border-bottom: 1px solid var(--surface-line);
-  }
-  .fm-index .fm-no {
-    font-family: var(--font-mono);
-    color: var(--surface-ink-dim);
-  }
-  .fm-gpu {
-    display: inline-block;
-    margin-left: 0.5rem;
-    padding: 0 0.4rem;
-    border: 1px solid var(--surface-line);
-    border-radius: 4px;
-    font-family: var(--font-mono);
-    font-size: 0.68rem;
-    text-transform: uppercase;
-    color: var(--surface-ink-dim);
-  }
-  .fm-cap .thumbs { display: flex; justify-content: center; gap: 0; flex-wrap: wrap; overflow-x: auto; }
-  .fm-cap .thumbs button { font-family: 'Old Standard TT', serif; font-size: 15px; letter-spacing: 0.04em; color: var(--surface-ink); background: color-mix(in srgb, var(--surface-ink) 6%, transparent); border: 1px solid var(--surface-line); border-bottom: 0; border-radius: 10px 10px 0 0; padding: 6px 16px 5px; margin: 0 2px; cursor: pointer; flex: none; }
-  .fm-cap .thumbs button[aria-selected="true"] { background: var(--surface-ink); color: var(--surface-bg); }
-  .fm-panels { border-top: 3px double var(--surface-line); padding-top: 18px; }
-  .fm-panel[hidden] { display: none; }
-  .fm-panel-head { font-family: var(--font-mono); color: var(--surface-ink-dim); margin: 0 0 0.5rem; font-size: 13px; letter-spacing: 0.06em; text-transform: uppercase; }
-  @media (max-width: 520px) {
-    .fm-cap .thumbs { justify-content: flex-start; flex-wrap: nowrap; }
-    .fm-cap .thumbs button { font-size: 13px; padding: 5px 9px 4px; margin: 0 1px; }
-  }
   .ok {
     color: var(--essence);
   }
@@ -388,37 +277,6 @@ const recordHtml = [
     color: var(--surface-ink-dim);
   }
   @media (max-width: 47.99rem) {
-    .fm-index .fm-head {
-      display: none;
-    }
-    .fm-index .fm-row {
-      grid-template-columns: auto 1fr;
-      grid-template-areas:
-        "no name"
-        "tool out"
-        "sum sum"
-        "try try";
-      gap: 0.2rem 0.6rem;
-    }
-    .fm-index .fm-no {
-      grid-area: no;
-    }
-    .fm-index .fm-row > span:nth-child(2) {
-      grid-area: name;
-    }
-    .fm-index .fm-row > span:nth-child(3) {
-      grid-area: tool;
-    }
-    .fm-index .fm-row > span:nth-child(4) {
-      grid-area: out;
-    }
-    .fm-index .fm-row > span:nth-child(5) {
-      grid-area: sum;
-    }
-    .fm-index .fm-try {
-      grid-area: try;
-      flex-wrap: wrap;
-    }
     .fm-hero-text {
       min-width: 0;
       max-width: 100%;

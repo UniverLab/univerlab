@@ -27,7 +27,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { isAbsolute, relative, resolve } from 'node:path';
+import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { DOCS_BASES } from '../data/docs-bases';
 
 /** Build cwd is the project root (npm scripts and jest both run from there). */
@@ -182,4 +182,53 @@ export function pageModified(path: string, root: string = ROOT): string | null {
   }
   pageCache.set(key, value);
   return value;
+}
+
+/** The later of several ISO dates; empty and unreadable values are ignored. */
+export function newestDate(...dates: (string | null | undefined)[]): string | null {
+  let newest: string | null = null;
+  for (const date of dates) {
+    if (!date || Number.isNaN(Date.parse(date))) continue;
+    if (newest === null || Date.parse(date) > Date.parse(newest)) newest = date;
+  }
+  return newest;
+}
+
+/**
+ * When a page's content last changed: the newest commit among the page file
+ * and the view it renders. The files under `src/pages` only import a view and
+ * hardly ever change, so their own date says nothing about what is read there.
+ */
+export function pageContentModified(path: string, root: string = ROOT): string | null {
+  const own = pageModified(path, root);
+  if (own === null) return null;
+  let view: string | undefined;
+  try {
+    view = /from\s+['"](\.[^'"]*\/views\/[^'"]+\.astro)['"]/.exec(readFileSync(resolve(root, path), 'utf8'))?.[1];
+  } catch {
+    return own;
+  }
+  return view ? newestDate(own, pageModified(relative(root, resolve(root, dirname(path), view)), root)) : own;
+}
+
+/**
+ * When an experiment's landing page last changed: its page file, its view, or
+ * its own block of copy in the dictionary. The dictionary holds every
+ * experiment, so git is asked for that block's lines, not for the whole file.
+ */
+export function experimentModified(id: string, lang: 'en' | 'es', root: string = ROOT): string | null {
+  const page = pageContentModified(`src/pages/${lang === 'es' ? 'es/' : ''}${id}.astro`, root);
+  if (page === null) return null;
+  const key = `${root}\n${lang}:${id}`;
+  let copy = pageCache.get(key);
+  if (copy === undefined) {
+    try {
+      const block = `/^    '\\{0,1\\}${id}'\\{0,1\\}: {/,/^    },/:src/i18n/${lang}-experiments.ts`;
+      copy = gitIn(root, ['log', '-1', '-s', '--format=%cI', '-L', block]).trim().split('\n')[0] || null;
+    } catch {
+      copy = null;
+    }
+    pageCache.set(key, copy);
+  }
+  return newestDate(page, copy);
 }

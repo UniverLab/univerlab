@@ -1,4 +1,4 @@
-/** Engraved machine plates (public/bench/plates-v3/) — the hero machine art.
+/** Engraved machine plates (public/bench/plates-v4/) — the hero machine art.
  *
  *  Each experiment has the same machine as a clean engraved plate with a
  *  transparent ground, in a day ink and a night ink at 450 and 900 px tall
@@ -35,7 +35,7 @@ function loadManifest(): { assets: ManifestAsset[] } {
 }
 
 function machineFile(id: string, ink: MachineInk, px: 450 | 900, ext: 'avif' | 'webp'): ManifestAsset {
-  const file = `plates-v3/${id}-${ink}-${px}.${ext}`;
+  const file = `plates-v4/${id}-${ink}-${px}.${ext}`;
   const asset = loadManifest().assets.find((a) => a.kind === 'machine' && a.file === file);
   if (!asset) throw new Error(`Unknown machine plate: ${file}`);
   return asset;
@@ -63,7 +63,7 @@ export function srcsetFor(id: string, ink: MachineInk, ext: 'avif' | 'webp'): st
 
 /** Silhouette of a plate: the filled shape the page ground paints through. */
 export function plateMask(id: string, ink: MachineInk): string {
-  const file = `plates-v3/${id}-${ink}-mask-450.webp`;
+  const file = `plates-v4/${id}-${ink}-mask-450.webp`;
   const asset = loadManifest().assets.find((a) => a.kind === 'machine-mask' && a.file === file);
   if (!asset) throw new Error(`Unknown machine mask: ${file}`);
   return `/bench/${file}`;

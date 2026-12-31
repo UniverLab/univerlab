@@ -13,7 +13,7 @@ import { toBraille, fromBraille, BRAILLE_SENTENCE } from '../lib/braille';
 import { en } from '../i18n/en';
 import { es } from '../i18n/es';
 import { byId } from '../lib/experiments';
-import { TIKTOK_URL, YOUTUBE_URL } from '../lib/social';
+import { INSTAGRAM_URL, TIKTOK_URL, YOUTUBE_URL } from '../lib/social';
 
 const FOOTER = resolve(__dirname, '..', 'components', 'Footer.astro');
 const src = readFileSync(FOOTER, 'utf8');
@@ -317,6 +317,14 @@ describe('Footer — two grouped link headings', () => {
     expect(src.indexOf('https://bsky.app/profile/univerlab.bsky.social')).toBeGreaterThan(src.indexOf("https://github.com/UniverLab'"));
   });
 
+  it('the footer links the lab on Instagram, between Bluesky and TikTok', () => {
+    expect(INSTAGRAM_URL).toBe('https://www.instagram.com/univerlab_org/');
+    expect(src).toMatch(/href: INSTAGRAM_URL,\s+label: 'Instagram',\s+ext: true/);
+    expect(src).toMatch(/brandSvg\(INSTAGRAM_PATH\)/);
+    expect(src.indexOf('href: INSTAGRAM_URL')).toBeGreaterThan(src.indexOf("label: 'Bluesky'"));
+    expect(src.indexOf('href: TIKTOK_URL')).toBeGreaterThan(src.indexOf('href: INSTAGRAM_URL'));
+  });
+
   it('the footer links the lab on TikTok and YouTube', () => {
     expect(TIKTOK_URL).toBe('https://www.tiktok.com/@univerlab');
     expect(YOUTUBE_URL).toBe('https://www.youtube.com/@UniverLab');
@@ -539,11 +547,13 @@ describe('Footer — the logbook replaces GitHub in the work column', () => {
     expect(es.nav.logbook).toBe('Bitácora');
   });
 
-  it('leaves four links in each column', () => {
+  it('leaves four links in each column, the work column plus the articles link while one is published', () => {
     const workAt = src.indexOf('t.footer.groups.work');
     const labAt = src.indexOf('t.footer.groups.lab');
     const groupsEnd = src.indexOf('];', labAt);
-    expect((src.slice(workAt, labAt).match(/\{ href:/g) || []).length).toBe(4);
+    // Work: four static links and the articles link, which is spread in only when an article is published.
+    expect((src.slice(workAt, labAt).match(/\{ href:/g) || []).length).toBe(5);
+    expect(src.slice(workAt, labAt)).toContain("...(hasArticles ? [{ href: localizePath('/articles', lang), label: t.nav.articles }] : [])");
     expect((src.slice(labAt, groupsEnd).match(/\{ href:/g) || []).length).toBe(4);
   });
 

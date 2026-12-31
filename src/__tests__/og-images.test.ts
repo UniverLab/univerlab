@@ -77,7 +77,7 @@ describe('OG images', () => {
         'pergamino',
         'OldStandardTT-Bold',
         'EBGaramond-Regular',
-        'plates-v3/',
+        'plates-v4/',
         `plate('workbench')`,
       ]) {
         expect(src).toContain(marker);

@@ -14,7 +14,7 @@
  * `@id` that makes it referenceable; the rest of the fields are unchanged.
  */
 import type { Experiment } from './experiments';
-import { TIKTOK_URL, YOUTUBE_URL } from './social';
+import { INSTAGRAM_URL, TIKTOK_URL, YOUTUBE_URL } from './social';
 import { PRICES, type PriceKey, type Prices } from './prices';
 
 /** Canonical URLs are trailing-slash (`trailingSlash` in astro.config.mjs), so
@@ -57,7 +57,7 @@ export function organizationNode(site: URL, description: string): Record<string,
     url: site.href,
     logo: new URL('/favicon.svg', site).href,
     description,
-    sameAs: ['https://github.com/UniverLab', 'https://x.com/UniverLab', 'https://bsky.app/profile/univerlab.bsky.social', TIKTOK_URL, YOUTUBE_URL],
+    sameAs: ['https://github.com/UniverLab', 'https://x.com/UniverLab', 'https://bsky.app/profile/univerlab.bsky.social', INSTAGRAM_URL, TIKTOK_URL, YOUTUBE_URL],
   };
 }
 
@@ -210,5 +210,39 @@ export function faqPageSchema(entries: [string, string][]): Record<string, unkno
         text: answer,
       },
     })),
+  };
+}
+
+/**
+ * The `Article` node of an evergreen article. `author` references the founder
+ * node by `@id`; `about` references the tool's application node when the article
+ * names a tool, keyed by the tool's landing page (the same id the experiment
+ * page itself declares). `url` is the article's canonical URL.
+ */
+export function articleNode(
+  site: URL,
+  o: {
+    url: string;
+    lang: 'en' | 'es';
+    headline: string;
+    description: string;
+    published: string;
+    updated: string;
+    tool?: string;
+  },
+): Record<string, unknown> {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    headline: o.headline,
+    description: o.description,
+    url: o.url,
+    mainEntityOfPage: o.url,
+    datePublished: o.published,
+    dateModified: o.updated,
+    inLanguage: o.lang,
+    author: { '@id': founderId(site) },
+    publisher: { '@id': orgId(site) },
+    ...(o.tool ? { about: { '@id': experimentAppId(new URL(`/${o.tool}/`, site).href) } } : {}),
   };
 }
